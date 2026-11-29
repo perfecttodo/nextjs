@@ -1,0 +1,148 @@
+const PluginManager = (() => {
+  const STATE_KEY = 'reading_plugins_enabled_v1';
+  let enabledMap = {};
+  try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
+
+  // 兼容舊版 localStorage 狀態遷移
+  if (localStorage.getItem('reading_watermark') === 'true' && enabledMap.watermark === undefined) {
+    enabledMap.watermark = true;
+  }
+  try {
+    const oldGd = JSON.parse(localStorage.getItem('reading_gdrive_cfg_v1') || '{}');
+    if (oldGd.enabled && enabledMap.gdrive === undefined) enabledMap.gdrive = true;
+  } catch (e) {}
+
+  const registry = new Map(); // id -> { meta, instance, loaded, loadingPromise }
+
+  function saveState() {
+    localStorage.setItem(STATE_KEY, JSON.stringify(enabledMap));
+  }
+
+  function registerMeta(meta) {
+    registry.set(meta.id, { meta, instance: null, loaded: false, loadingPromise: null });
+    if (enabledMap[meta.id]) {
+      enable(meta.id, true);
+    }
+  }
+
+  function define(id, pluginImpl) {
+    const entry = registry.get(id);
+    if (!entry) return;
+    entry.instance = pluginImpl;
+    entry.loaded = true;
+    if (enabledMap[id] && typeof pluginImpl.mount === 'function') {
+      pluginImpl.mount(getContext());
+    }
+  }
+
+  function getContext() {
+    return {
+      getSlot: (name) => document.querySelector(`[data-plugin-slot="${name}"]`),
+      showToast: (msg, ms) => typeof CustomUI !== 'undefined' && CustomUI.showToast(msg, ms),
+      showPrompt: (opts) => typeof CustomUI !== 'undefined' ? CustomUI.showPrompt(opts) : Promise.resolve(null),
+      getLangKey: () => {
+        if (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && VOICE_PREFS.at(voiceIdx)?.id === 'en') return 'en';
+        if (typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined') return SCRIPT_PREFS.at(scriptIdx)?.id || 'hk';
+        return 'hk';
+      }
+    };
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src + '?v=' + Date.now();
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  async function enable(id, silent = false) {
+    const entry = registry.get(id);
+    if (!entry) return;
+    enabledMap[id] = true;
+    saveState();
+
+    if (!entry.loaded) {
+      if (!entry.loadingPromise) {
+        entry.loadingPromise = loadScript(entry.meta.src).catch((err) => {
+          entry.loadingPromise = null;
+          enabledMap[id] = false;
+          saveState();
+          renderSettingsSection();
+          if (!silent) getContext().showToast(`⚠️ 插件「${getTitle(entry.meta)}」載入失敗`);
+          throw err;
+        });
+      }
+      await entry.loadingPromise;
+    } else if (entry.instance && typeof entry.instance.mount === 'function') {
+      entry.instance.mount(getContext());
+    }
+    renderSettingsSection();
+    if (!silent) getContext().showToast(`✅ 已啟用插件：${getTitle(entry.meta)}`);
+  }
+
+  function disable(id) {
+    const entry = registry.get(id);
+    if (!entry) return;
+    enabledMap[id] = false;
+    saveState();
+    if (entry.loaded && entry.instance && typeof entry.instance.unmount === 'function') {
+      entry.instance.unmount(getContext());
+    }
+    renderSettingsSection();
+    getContext().showToast(`⏹️ 已停用插件：${getTitle(entry.meta)}`);
+  }
+
+  function toggle(id) {
+    if (enabledMap[id]) disable(id);
+    else enable(id);
+  }
+
+  function getTitle(meta) {
+    const lang = getContext().getLangKey();
+    return (meta.titles && meta.titles[lang]) || meta.titles?.hk || meta.id;
+  }
+
+  function getDesc(meta) {
+    const lang = getContext().getLangKey();
+    return (meta.descs && meta.descs[lang]) || meta.descs?.hk || '';
+  }
+
+  function renderSettingsSection() {
+    const host = document.getElementById('plugin-settings-container');
+    if (!host) return;
+    const lang = getContext().getLangKey();
+    const headerTxt = lang === 'en' ? '🧩 Extensions & Plugins' : (lang === 'cn' ? '🧩 扩展插件中心' : '🧩 擴展插件中心');
+
+    let html = `<div style="margin-top:14px;padding-top:12px;border-top:2px dashed #E2E8F0;text-align:left;">
+      <div style="font-size:15px;font-weight:900;color:#334155;margin-bottom:8px;">${headerTxt}</div>`;
+
+    for (const [id, entry] of registry.entries()) {
+      const on = !!enabledMap[id];
+      const btnTxt = on ? (lang === 'en' ? 'Enabled' : (lang === 'cn' ? '已启用' : '已啟用')) : (lang === 'en' ? 'Enable' : (lang === 'cn' ? '启用' : '啟用'));
+      html += `
+        <div class="setting-row" style="align-items:center;gap:10px;padding:8px 0;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:15px;font-weight:800;color:#1E293B;">${getTitle(entry.meta)}</div>
+            <div style="font-size:12px;color:#64748B;line-height:1.4;">${getDesc(entry.meta)}</div>
+          </div>
+          <button type="button" class="btn-speed" style="flex-shrink:0;background:${on ? '#0284C7' : '#F1F5F9'};color:${on ? '#FFF' : '#64748B'};border-color:${on ? '#0284C7' : '#CBD5E1'};" onclick="PluginManager.toggle('${id}')">${btnTxt}</button>
+        </div>`;
+    }
+    html += `</div>`;
+    host.innerHTML = html;
+  }
+
+  function notifyHook(hookName, payload) {
+    for (const [id, entry] of registry.entries()) {
+      if (enabledMap[id] && entry.loaded && entry.instance && typeof entry.instance[hookName] === 'function') {
+        entry.instance[hookName](payload, getContext());
+      }
+    }
+  }
+
+  return { registerMeta, define, enable, disable, toggle, isEnabled: (id) => !!enabledMap[id], renderSettingsSection, notifyHook };
+})();

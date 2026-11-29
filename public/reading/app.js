@@ -176,7 +176,7 @@ document.getElementById('btn-confirm-save').addEventListener('click', async () =
 
 // 父母錄音管理中心邏輯
 document.getElementById('btn-open-manager').addEventListener('click', () => {
-  if (typeof GDriveSync !== 'undefined') GDriveSync.renderPanel();
+  
   openManagerModal();
 });
 modalManager.addEventListener('click', (e) => { if (e.target === modalManager) { managerList.querySelectorAll('audio').forEach(a => a.pause()); modalManager.classList.add('hidden'); } });
@@ -193,8 +193,9 @@ async function openManagerModal() {
 
 let managerFilterLabel = 'ALL';
 async function renderManagerList() {
-  if (typeof GDriveSync !== 'undefined') GDriveSync.renderPanel();
-  if (typeof GDriveSync !== 'undefined') GDriveSync.renderPanel();
+  if (typeof PluginManager !== 'undefined') PluginManager.notifyHook('onManagerRender');
+  
+  
   const allList = await ParentVoice.getAllRecordings();
   const filterBar = document.getElementById('manager-filter-bar');
   if (filterBar) {
@@ -242,7 +243,7 @@ window.setManagerFilter = async (lbl) => {
 
 
 window.playRecInStory = async (recId) => {
-  if (typeof GDriveSync !== 'undefined') GDriveSync.renderPanel();
+  
   const allList = await ParentVoice.getAllRecordings();
   const targetRec = allList.find(r => r.id === recId);
   if (!targetRec) return;
@@ -432,7 +433,7 @@ document.getElementById('btn-watermark')?.addEventListener('click', () => {
 });
 
 // 頁面初始化時，僅當使用者先前已開啟浮水印才載入檔案
-if (watermarkEnabled) ensureWatermarkLoaded(true);
+
 
 function syncSoundFxUI() {
   const btn = document.getElementById('btn-sound-fx');
@@ -451,7 +452,7 @@ document.getElementById('btn-sound-fx')?.addEventListener('click', () => {
 
 function applyUiLanguage() {
   if (typeof syncSoundFxUI === 'function') syncSoundFxUI();
-  if (typeof syncWatermarkUI === 'function') syncWatermarkUI();
+  if (typeof PluginManager !== 'undefined') PluginManager.renderSettingsSection();
   const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
   setTxt('#view-list .top-bar h1', tUI('appTitle'));
   setTxt('#btn-open-guide', tUI('guideBtn')); setTxt('#modal-guide h3', tUI('guideTitle')); setTxt('#modal-guide .btn-manager-bottom-close', tUI('guideBtnStart')); setTxt('#btn-open-manager', tUI('recLibrary'));
@@ -1588,25 +1589,31 @@ viewReader?.addEventListener('touchend', (e) => {
 
 
 
-(function injectWatermarkSettingRow() {
-  const rows = document.querySelectorAll('#modal-settings .setting-row');
-  const lastRow = rows.length ? rows[rows.length - 1] : null;
-  if (!lastRow || document.getElementById('btn-watermark')) return;
-
-  const row = document.createElement('div');
-  row.className = 'setting-row';
-  row.innerHTML = '<label id="lbl-watermark">🏷️ 來源浮水印</label><button type="button" id="btn-watermark" class="btn-speed" style="border-color:#CBD5E1;background:#F1F5F9;color:#64748B;">關閉</button>';
-  lastRow.after(row);
-
-  document.getElementById('btn-watermark').addEventListener('click', () => {
-    watermarkEnabled = !watermarkEnabled;
-    localStorage.setItem('reading_watermark', watermarkEnabled);
-    ensureWatermarkLoaded(watermarkEnabled);
-    if (typeof syncWatermarkUI === 'function') syncWatermarkUI();
-  });
-  if (typeof syncWatermarkUI === 'function') syncWatermarkUI();
-})();
-
+function ensurePluginSettingsRendered() {
+  const modal = document.getElementById('modal-settings');
+  if (!modal) return;
+  let host = document.getElementById('plugin-settings-container');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'plugin-settings-container';
+  }
+  host.style.position = 'static';
+  const allRows = modal.querySelectorAll('.setting-row');
+  let lastBaseRow = null;
+  for (let i = 0; i < allRows.length; i++) {
+    if (!allRows[i].closest('#plugin-settings-container')) {
+      lastBaseRow = allRows[i];
+    }
+  }
+  if (lastBaseRow) {
+    lastBaseRow.after(host);
+  }
+  if (typeof PluginManager !== 'undefined') {
+    PluginManager.renderSettingsSection();
+  }
+}
+document.getElementById('btn-open-settings')?.addEventListener('click', ensurePluginSettingsRendered);
+ensurePluginSettingsRendered();
 
 // 統一安全事件委派：徹底消除內聯 onclick 字串引號轉義導致的 SyntaxError
 document.body.addEventListener('click', (e) => {
@@ -1618,3 +1625,9 @@ document.body.addEventListener('click', (e) => {
     window[act](recId);
   }
 });
+
+if (typeof PluginManager !== 'undefined') {
+  PluginManager.registerMeta({ id: 'watermark', src: './plugins/watermark.js', titles: { hk: '🏷️ 來源浮水印', tw: '🏷️ 來源浮水印', cn: '🏷️ 来源水印', en: '🏷️ Source Watermark' }, descs: { hk: '螢幕右側顯示微模糊網站來源標記', tw: '螢幕右側顯示微模糊網站來源標記', cn: '屏幕右侧显示微模糊网站来源标记', en: 'Subtle vertical source mark on right edge' } });
+  PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js', titles: { hk: '☁️ Google Drive 同步', tw: '☁️ Google Drive 同步', cn: '☁️ Google Drive 同步', en: '☁️ Google Drive Sync' }, descs: { hk: '啟用後可在錄音庫備份或還原家庭錄音', tw: '啟用後可在錄音庫備份或還原家庭錄音', cn: '启用后可在录音库备份或还原家庭录音', en: 'Backup & restore recordings via Google Drive' } });
+  PluginManager.renderSettingsSection();
+}
