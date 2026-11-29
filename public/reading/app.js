@@ -1609,7 +1609,7 @@ viewReader?.addEventListener('touchend', (e) => {
 
 
 // 統一安全事件委派：徹底消除內聯 onclick 字串引號轉義導致的 SyntaxError
-document.getElementById('modal-manager')?.addEventListener('click', (e) => {
+document.body.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-mgr-act]');
   if (!btn) return;
   const act = btn.dataset.mgrAct;
