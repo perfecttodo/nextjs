@@ -452,7 +452,7 @@ document.getElementById('btn-sound-fx')?.addEventListener('click', () => {
 
 function applyUiLanguage() {
   if (typeof syncSoundFxUI === 'function') syncSoundFxUI();
-  if (typeof PluginManager !== 'undefined') PluginManager.renderSettingsSection();
+  if (typeof PluginManager !== 'undefined') { PluginManager.renderSettingsSection(); PluginManager.notifyHook('onLangChange'); }
   const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
   setTxt('#view-list .top-bar h1', tUI('appTitle'));
   setTxt('#btn-open-guide', tUI('guideBtn')); setTxt('#modal-guide h3', tUI('guideTitle')); setTxt('#modal-guide .btn-manager-bottom-close', tUI('guideBtnStart')); setTxt('#btn-open-manager', tUI('recLibrary'));
@@ -954,6 +954,7 @@ function stopTtsPlayback() {
 
 
 function triggerStarCelebration() {
+  if (typeof PluginManager !== 'undefined') PluginManager.notifyHook('onStoryComplete');
   if (typeof SoundFX !== "undefined") SoundFX.play("celebrate");
   // 移除舊的未結束動畫層
   const old = document.querySelector('.star-celebration-layer');
@@ -1609,7 +1610,18 @@ function ensurePluginSettingsRendered() {
     lastBaseRow.after(host);
   }
   if (typeof PluginManager !== 'undefined') {
-    PluginManager.renderSettingsSection();
+    PluginManager.registerMeta({
+    id: 'leaderboard',
+    src: './plugins/leaderboard.js',
+    titles: { hk: '🏆 家庭閱讀排行榜', tw: '🏆 家庭閱讀排行榜', cn: '🏆 家庭阅读排行榜', en: '🏆 Reading Leaderboard' },
+    descs: {
+      hk: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',
+      tw: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',
+      cn: '根据家庭成员录音与完读次数统计星星积分与奖牌排名',
+      en: 'Track family reading stars, recordings & medals'
+    }
+  });
+  PluginManager.renderSettingsSection();
   }
 }
 document.getElementById('btn-open-settings')?.addEventListener('click', ensurePluginSettingsRendered);
@@ -1629,5 +1641,16 @@ document.body.addEventListener('click', (e) => {
 if (typeof PluginManager !== 'undefined') {
   PluginManager.registerMeta({ id: 'watermark', src: './plugins/watermark.js', titles: { hk: '🏷️ 來源浮水印', tw: '🏷️ 來源浮水印', cn: '🏷️ 来源水印', en: '🏷️ Source Watermark' }, descs: { hk: '螢幕右側顯示微模糊網站來源標記', tw: '螢幕右側顯示微模糊網站來源標記', cn: '屏幕右侧显示微模糊网站来源标记', en: 'Subtle vertical source mark on right edge' } });
   PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js', titles: { hk: '☁️ Google Drive 同步', tw: '☁️ Google Drive 同步', cn: '☁️ Google Drive 同步', en: '☁️ Google Drive Sync' }, descs: { hk: '啟用後可在錄音庫備份或還原家庭錄音', tw: '啟用後可在錄音庫備份或還原家庭錄音', cn: '启用后可在录音库备份或还原家庭录音', en: 'Backup & restore recordings via Google Drive' } });
+  PluginManager.registerMeta({
+    id: 'leaderboard',
+    src: './plugins/leaderboard.js',
+    titles: { hk: '🏆 家庭閱讀排行榜', tw: '🏆 家庭閱讀排行榜', cn: '🏆 家庭阅读排行榜', en: '🏆 Reading Leaderboard' },
+    descs: {
+      hk: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',
+      tw: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',
+      cn: '根据家庭成员录音与完读次数统计星星积分与奖牌排名',
+      en: 'Track family reading stars, recordings & medals'
+    }
+  });
   PluginManager.renderSettingsSection();
 }
