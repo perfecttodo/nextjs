@@ -10,6 +10,46 @@ const CustomUI = (() => {
     toastTimer = setTimeout(() => el.classList.remove('show'), duration);
   }
 
+  function attachClearButton(dlgInput, showClear) {
+    if (!dlgInput) return;
+    let wrap = dlgInput.parentElement;
+    if (!wrap || !wrap.classList.contains('dlg-input-wrap')) {
+      wrap = document.createElement('div');
+      wrap.className = 'dlg-input-wrap';
+      Object.assign(wrap.style, { position: 'relative', width: '100%', display: 'inline-block' });
+      dlgInput.parentNode.insertBefore(wrap, dlgInput);
+      wrap.appendChild(dlgInput);
+      dlgInput.style.paddingRight = '36px';
+      dlgInput.style.boxSizing = 'border-box';
+
+      const clr = document.createElement('button');
+      clr.id = 'dlg-btn-clear';
+      clr.type = 'button';
+      clr.textContent = '✕';
+      clr.setAttribute('aria-label', '清空');
+      Object.assign(clr.style, {
+        position: 'absolute', right: '8px', top: '42%', transform: 'translateY(-50%)',
+        width: '22px', height: '22px', borderRadius: '50%', border: 'none',
+        background: '#E2E8F0', color: '#475569', fontSize: '12px', fontWeight: 'bold',
+        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '0', lineHeight: '1', zIndex: '5'
+      });
+      clr.onclick = () => {
+        dlgInput.value = '';
+        clr.style.display = 'none';
+        dlgInput.focus();
+      };
+      dlgInput.addEventListener('input', () => {
+        clr.style.display = dlgInput.value ? 'flex' : 'none';
+      });
+      wrap.appendChild(clr);
+    }
+    const clrBtn = document.getElementById('dlg-btn-clear');
+    if (clrBtn) {
+      clrBtn.style.display = (showClear && dlgInput.value) ? 'flex' : 'none';
+    }
+  }
+
   function showConfirm({ title = '確認操作', desc = '', okText = '確定', cancelText = '取消', isDanger = false }) {
     return new Promise((resolve) => {
       const modal = document.getElementById('modal-dialog');
@@ -25,6 +65,7 @@ const CustomUI = (() => {
       dlgDesc.textContent = desc;
       dlgExtra.innerHTML = '';
       dlgInput.classList.add('hidden');
+      attachClearButton(dlgInput, false);
       btnDel.classList.add('hidden');
       btnCancel.classList.remove('hidden');
       btnOk.textContent = okText;
@@ -64,7 +105,7 @@ const CustomUI = (() => {
           suggestions.map(s => `<button type="button" class="btn-mini quick-sug-btn" style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;">${s}</button>`).join('') +
           `</div>`;
         dlgExtra.querySelectorAll('.quick-sug-btn').forEach(btn => {
-          btn.onclick = () => { dlgInput.value = btn.textContent; };
+          btn.onclick = () => { dlgInput.value = btn.textContent; attachClearButton(dlgInput, true); };
         });
       } else {
         dlgExtra.innerHTML = '';
@@ -72,6 +113,7 @@ const CustomUI = (() => {
       dlgInput.classList.remove('hidden');
       dlgInput.value = defaultValue;
       dlgInput.placeholder = placeholder;
+      attachClearButton(dlgInput, true);
       btnDel.classList.add('hidden');
       btnCancel.classList.remove('hidden');
       btnOk.textContent = okText;
@@ -112,6 +154,7 @@ const CustomUI = (() => {
       dlgInput.classList.remove('hidden');
       dlgInput.value = member ? member.name : '';
       dlgInput.placeholder = '輸入名稱（例如：大哥哥、二寶、婆婆）';
+      attachClearButton(dlgInput, true);
 
       const avatars = ['👨', '👩', '👦', '👧', '👶', '🧒', '👴', '👵', '🧑‍🏫', '🐣'];
       dlgExtra.innerHTML = `
