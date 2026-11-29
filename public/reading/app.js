@@ -726,6 +726,7 @@ function renderStoryList(stories) {
 }
 
 async function openStory(id, autoPlay = false) {
+  _scrollLockUntil = 0;
   viewList.classList.remove('active'); viewReader.classList.add('active'); recordPanel.classList.add('hidden');
   storyContent.innerHTML = '載入故事中...';
   const res = await fetch(`${DETAIL_API(id)}?t=${Date.now()}`);
@@ -1089,7 +1090,10 @@ function highlightSentenceRange(startIdx, endIdx, focusIdx) {
     if (el) el.classList.add('sentence-active');
   }
   const focusEl = storyContent.querySelector(`.token[data-idx="${focusIdx}"]`);
-  if (focusEl) focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (focusEl) {
+    focusEl.classList.add('active');
+    if (typeof ensureTokenInView === 'function') ensureTokenInView(focusEl);
+  }
 }
 
 btnReadAlong.addEventListener('click', () => { isReadingAlong ? stopReadAlong() : startReadAlong(); });
@@ -1304,17 +1308,41 @@ btnLoop.addEventListener('click', () => {
 function highlightToken(idx) {
   storyContent.querySelectorAll('.token.active, .token.sentence-active').forEach(el => el.classList.remove('active', 'sentence-active'));
   const target = storyContent.querySelector(`.token[data-idx="${idx}"]`);
-  if (target) { target.classList.add('active'); target.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  if (target) { target.classList.add('active'); ensureTokenInView(target); }
 }
 
 let _lastHighlightedIdx = -1;
+let _scrollLockUntil = 0;
+
 function ensureTokenInView(el) {
-  if (!el || useParentVoice) return;
+  if (!el) return;
+  const now = performance.now();
+  if (now < _scrollLockUntil) return; // 嚴格遵守 1.2 秒冷卻鎖，絕不連續觸發二次滾動
+
   const rect = el.getBoundingClientRect();
-  const topSafe = 110;
-  const bottomSafe = window.innerHeight - 130;
-  if (rect.top < topSafe || rect.bottom > bottomSafe) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const topBar = document.querySelector('#view-reader .top-bar');
+  const dockBar = document.querySelector('#view-reader .control-dock');
+  const safeTop = (topBar ? topBar.getBoundingClientRect().bottom : 90) + 16;
+  const safeBottom = (dockBar ? dockBar.getBoundingClientRect().top : (window.innerHeight - 130)) - 28;
+
+  // 若仍在安全可視區內，完全靜止
+  if (rect.top >= safeTop && rect.bottom <= safeBottom) return;
+
+  const targetOffsetInView = safeTop + (safeBottom - safeTop) * 0.25;
+  const deltaY = Math.round(rect.top - targetOffsetInView);
+
+  // 忽略極微小位移 (< 16px)，避免在邊界處反覆微調閃動
+  if (Math.abs(deltaY) < 16) return;
+
+  _scrollLockUntil = now + 1200;
+
+  const readerContainer = document.getElementById('view-reader');
+  const isReaderScrollable = readerContainer && readerContainer.scrollHeight > readerContainer.clientHeight + 10;
+
+  if (isReaderScrollable) {
+    readerContainer.scrollTo({ top: Math.max(0, Math.round(readerContainer.scrollTop + deltaY)), behavior: 'smooth' });
+  } else {
+    window.scrollTo({ top: Math.max(0, Math.round(window.scrollY + deltaY)), behavior: 'smooth' });
   }
 }
 
@@ -1543,7 +1571,7 @@ function openQuickStorySwitcher() {
 
   setTimeout(() => {
     const activeItem = document.querySelector('#quick-story-list .quick-story-item.active');
-    if (activeItem) activeItem.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  // [已統一交由 ensureTokenInView 防抖滾動] if (activeItem) activeItem.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, 50);
 }
 

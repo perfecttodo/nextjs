@@ -953,3 +953,34 @@ span.token.active::after {
   margin-bottom: 16px !important;
   box-shadow: 0 -8px 16px rgba(255, 255, 255, 0.95) !important;
 }
+
+/* 徹底消除字詞高亮切換時的行高重排（Layout Shift）與滾動條寬度抖動 */
+html, body, #view-reader {
+  scrollbar-gutter: stable;
+}
+
+#story-content span.token,
+#story-content span.token.active,
+#story-content span.token.sentence-active {
+  display: inline-block !important;
+  line-height: 1.85 !important;
+  padding: 2px 5px !important;
+  margin: 2px 1px !important;
+  border: none !important;
+  transform: none !important;
+  vertical-align: baseline !important;
+}
+
+/* 恢復清晰醒目的字詞明黃色高亮與整句底色，同時保持零重排穩定行高 */
+#story-content span.token.sentence-active {
+  background-color: #FEF9C3 !important;
+  border-radius: 6px !important;
+}
+
+#story-content span.token.active {
+  background-color: #FDE047 !important;
+  color: #92400E !important;
+  font-weight: 900 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35) !important;
+}

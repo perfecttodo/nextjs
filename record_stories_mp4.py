@@ -31,6 +31,19 @@ for arg in sys.argv[1:]:
 VIEWPORT = {"width": 480, "height": 960} if ORIENTATION == "portrait" else {"width": 1280, "height": 720}
 FPS = 25
 
+# 注入的稳定化样式：禁用动画/过渡，锁定滚动与缩放
+STABILIZE_CSS = """
+*, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+}
+html, body {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+}
+"""
+
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -52,8 +65,28 @@ def sanitize_filename(name):
     return re.sub(r'[\\/*?:"<>|\s]+', "_", name).strip("_")
 
 
+async def stabilize_page(page):
+    """等待字体就绪、强制重排、锁定滚动位置，减少帧间抖动。"""
+    # 等待字体加载完成
+    try:
+        await page.evaluate("() => document.fonts.ready")
+    except Exception:
+        pass
+    # 强制一次同步布局与重绘
+    await page.evaluate("""() => {
+        // 锁定滚动到顶部（或当前可见位置），避免录制期间自动滚动
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+        // 强制读取布局属性触发同步重排
+        void document.body.offsetHeight;
+    }""")
+    # 等待两帧，确保渲染稳定
+    await page.evaluate("""() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))""")
+
+
 async def capture_frames(page, frame_dir, duration_sec):
-    """在 duration_sec 秒内，按 FPS 逐帧截图保存为 JPEG。"""
+    """按 FPS 逐帧截图，每帧前强制同步渲染，减少晃动。"""
     os.makedirs(frame_dir, exist_ok=True)
     total_frames = int(duration_sec * FPS)
     interval = 1.0 / FPS
@@ -63,7 +96,17 @@ async def capture_frames(page, frame_dir, duration_sec):
         now = time.time()
         if target_time > now:
             await asyncio.sleep(target_time - now)
-        await page.screenshot(path=os.path.join(frame_dir, f"{i:05d}.jpg"), type="jpeg", quality=85)
+        # 每帧截图前强制一帧渲染同步，并锁定滚动
+        await page.evaluate("""() => new Promise(r => {
+            window.scrollTo(0, 0);
+            requestAnimationFrame(() => r());
+        })""")
+        await page.screenshot(
+            path=os.path.join(frame_dir, f"{i:05d}.jpg"),
+            type="jpeg",
+            quality=85,
+            animations="disabled"  # Playwright 自带：截图时禁用 CSS 动画/过渡
+        )
     print(f"   📸 已捕获 {total_frames} 帧（目标 {duration_sec:.1f}s）", flush=True)
 
 
@@ -117,6 +160,9 @@ async def record_all():
         await page.reload(wait_until="domcontentloaded")
         await page.wait_for_selector("#story-grid .story-card", timeout=10000)
 
+        # 全局注入稳定化样式
+        await page.add_style_tag(content=STABILIZE_CSS)
+
         for idx, st in enumerate(stories, 1):
             sid = st["id"]
             raw_title = st["titles"].get(LANG) or st["titles"].get("hk") or sid
@@ -135,6 +181,10 @@ async def record_all():
             await page.evaluate(f"openStory('{sid}', false)")
             await page.wait_for_selector("#view-reader.active", timeout=10000)
             await page.wait_for_timeout(400)
+
+            # 进入故事后再次注入稳定化样式（reader 视图可能是动态创建的）
+            await page.add_style_tag(content=STABILIZE_CSS)
+            await stabilize_page(page)
 
             # 先点击播放（产生用户手势），再建立录制链路
             await page.click("#btn-play-tts")
