@@ -203,7 +203,7 @@ async function renderManagerList() {
       uniqueLabels.map(lbl => {
         const cnt = allList.filter(r => r.label === lbl).length;
         const active = managerFilterLabel === lbl;
-        return `<button class="btn-mini" style="background:${active ? '#F59E0B' : '#FEF3C7'};color:${active ? '#fff' : '#92400E'};" onclick="setManagerFilter('${lbl.replace(/'/g, "\'")}')">${lbl} (${cnt})</button>`;
+        return `<button class="btn-mini" style="background:${active ? '#F59E0B' : '#FEF3C7'};color:${active ? '#fff' : '#92400E'};" data-mgr-act="setManagerFilter" data-rec-id="${lbl.replace(/'/g, "\'")}">${lbl} (${cnt})</button>`;
       }).join('');
   }
   const list = managerFilterLabel === 'ALL' ? allList : allList.filter(r => r.label === managerFilterLabel);
@@ -225,10 +225,10 @@ async function renderManagerList() {
         </div>
         <audio controls playsinline src="${url}" style="width:100%;height:40px;" onloadedmetadata="if(isFinite(this.duration)){const el=document.getElementById('dur-${rec.id}');if(el)el.textContent=formatSecMMSS(this.duration);}"></audio>
         <div class="rec-item-btns">
-          <button class="btn-mini" style="background:#FEF3C7;color:#B45309;border:1px solid #F59E0B;" onclick="playRecInStory('${rec.id}')">▶️ 故事播放</button>
+          <button class="btn-mini" style="background:#FEF3C7;color:#B45309;border:1px solid #F59E0B;" data-mgr-act="playRecInStory" data-rec-id="${rec.id}">▶️ 故事播放</button>
           <a class="btn-mini" style="background:#DCFCE7;color:#15803D;text-decoration:none;display:inline-flex;align-items:center;" href="${url}" download="${rec.storyTitle}_${rec.label}.${ext}">⬇️ 下載</a>
           <button class="btn-mini" style="background:#E0F2FE;color:#0369A1;" onclick="handleRenameRec('${rec.id}', '${rec.label.replace(/'/g, "\'")}')">✏️ 改名</button>
-          <button class="btn-mini" style="background:#FEE2E2;color:#B91C1C;" onclick="handleDeleteRec('${rec.id}')">🗑️ 刪除</button>
+          <button class="btn-mini" style="background:#FEE2E2;color:#B91C1C;" data-mgr-act="handleDeleteRec" data-rec-id="${rec.id}">🗑️ 刪除</button>
         </div>
       </div>`;
   }).join('');
@@ -601,7 +601,7 @@ function renderFamilyBar() {
   const tutorTag = VOICE_PREFS.at(voiceIdx).id === 'en' ? 'Tutor' : '輔導';
 
   bar.innerHTML = members.map(m => `
-    <button class="member-chip ${m.id === active.id ? 'active' : ''}" onclick="switchFamilyMember('${m.id}')">
+    <button class="member-chip ${m.id === active.id ? 'active' : ''}" data-mgr-act="switchFamilyMember" data-rec-id="${m.id}">
       <span>${m.avatar} ${FamilyManager.getDisplayName(m)}</span>
       ${m.canTutor ? `<span class="role-tag">${tutorTag}</span>` : ''}
     </button>
@@ -712,7 +712,7 @@ function renderStoryList(stories) {
   storyGrid.innerHTML = filtered.map(s => {
     const lvl = s.level || 1;
     return `
-    <div class="story-card" onclick="openStory('${s.id}')">
+    <div class="story-card" data-mgr-act="openStory" data-rec-id="${s.id}">
       <img src="${s.cover || svg}" alt="${getDisplayTitle(s)}">
       <h3>${getDisplayTitle(s)}</h3>
       <div>
@@ -1486,7 +1486,7 @@ window.renderQuickStoryList = () => {
     ];
     tabsEl.innerHTML = tabDefs.map(t => {
       const act = String(switcherFilterLv) === t.id;
-      return `<button type="button" class="btn-mini" style="flex-shrink:0;padding:6px 12px;border-radius:14px;background:${act ? '#F59E0B' : '#F1F5F9'};color:${act ? '#FFF' : '#475569'};" onclick="setSwitcherLv('${t.id}')">${t.label}</button>`;
+      return `<button type="button" class="btn-mini" style="flex-shrink:0;padding:6px 12px;border-radius:14px;background:${act ? '#F59E0B' : '#F1F5F9'};color:${act ? '#FFF' : '#475569'};" data-mgr-act="setSwitcherLv" data-rec-id="${t.id}">${t.label}</button>`;
     }).join('');
   }
 
@@ -1509,7 +1509,7 @@ window.renderQuickStoryList = () => {
     const tText = (st.titles && st.titles[titleKey]) || (st.titles && st.titles.hk) || st.id;
     const lv = st.level || 1;
     return `
-      <div class="quick-story-item ${active ? 'active' : ''}" onclick="selectQuickStory('${st.id}')">
+      <div class="quick-story-item ${active ? 'active' : ''}" data-mgr-act="selectQuickStory" data-rec-id="${st.id}">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <span style="background:${lvlColors[lv] || '#10B981'};color:#fff;font-size:11px;font-weight:bold;padding:3px 7px;border-radius:9px;flex-shrink:0;">Lv.${lv}</span>
           <span style="font-size:15px;font-weight:800;color:#1E293B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${num}. ${tText}</span>
@@ -1606,3 +1606,15 @@ viewReader?.addEventListener('touchend', (e) => {
   });
   if (typeof syncWatermarkUI === 'function') syncWatermarkUI();
 })();
+
+
+// 統一安全事件委派：徹底消除內聯 onclick 字串引號轉義導致的 SyntaxError
+document.getElementById('modal-manager')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-mgr-act]');
+  if (!btn) return;
+  const act = btn.dataset.mgrAct;
+  const recId = btn.dataset.recId;
+  if (typeof window[act] === 'function') {
+    window[act](recId);
+  }
+});
