@@ -1317,24 +1317,27 @@ let _scrollLockUntil = 0;
 function ensureTokenInView(el) {
   if (!el) return;
   const now = performance.now();
-  if (now < _scrollLockUntil) return; // 嚴格遵守 1.2 秒冷卻鎖，絕不連續觸發二次滾動
-
   const rect = el.getBoundingClientRect();
+
   const topBar = document.querySelector('#view-reader .top-bar');
   const dockBar = document.querySelector('#view-reader .control-dock');
-  const safeTop = (topBar ? topBar.getBoundingClientRect().bottom : 90) + 16;
-  const safeBottom = (dockBar ? dockBar.getBoundingClientRect().top : (window.innerHeight - 130)) - 28;
+  const safeTop = (topBar ? topBar.getBoundingClientRect().bottom : 96) + 16;
+  // 提前預警線：在距離底部控制欄上方 115px（約 2 行高度）時就提前觸發滾動，確保後續字詞永不被遮擋
+  const rawDockTop = dockBar ? dockBar.getBoundingClientRect().top : (window.innerHeight - 135);
+  const safeBottom = rawDockTop - 115;
 
-  // 若仍在安全可視區內，完全靜止
+  // 若還在安全區上方或中段，保持完全靜止不晃動
   if (rect.top >= safeTop && rect.bottom <= safeBottom) return;
 
-  const targetOffsetInView = safeTop + (safeBottom - safeTop) * 0.25;
+  // 若已經快貼近底部控制欄（< 55px）或完全掉出畫面外，無視冷卻鎖立即滾動；一般預警線則遵守 850ms 防抖
+  const urgent = rect.bottom > (rawDockTop - 55) || rect.bottom < safeTop;
+  if (!urgent && now < _scrollLockUntil) return;
+
+  const targetOffsetInView = safeTop + (rawDockTop - safeTop) * 0.24;
   const deltaY = Math.round(rect.top - targetOffsetInView);
+  if (Math.abs(deltaY) < 14) return;
 
-  // 忽略極微小位移 (< 16px)，避免在邊界處反覆微調閃動
-  if (Math.abs(deltaY) < 16) return;
-
-  _scrollLockUntil = now + 1200;
+  _scrollLockUntil = now + 850;
 
   const readerContainer = document.getElementById('view-reader');
   const isReaderScrollable = readerContainer && readerContainer.scrollHeight > readerContainer.clientHeight + 10;
