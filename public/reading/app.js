@@ -726,7 +726,7 @@ function renderStoryList(stories) {
 }
 
 async function openStory(id, autoPlay = false) {
-  _scrollLockUntil = 0;
+  _lastCheckedTokenIdx = -1;
   viewList.classList.remove('active'); viewReader.classList.add('active'); recordPanel.classList.add('hidden');
   storyContent.innerHTML = '載入故事中...';
   const res = await fetch(`${DETAIL_API(id)}?t=${Date.now()}`);
@@ -1084,16 +1084,15 @@ function syncHighlightLoop() {
 ttsAudioEl.addEventListener('ended', handleStoryEnded);
 
 function highlightSentenceRange(startIdx, endIdx, focusIdx) {
+  const focusEl = storyContent.querySelector(`.token[data-idx="${focusIdx}"]`);
+  const endEl = storyContent.querySelector(`.token[data-idx="${endIdx}"]`) || focusEl;
+  if (focusEl) ensureTokenInView(focusEl, endEl);
   storyContent.querySelectorAll('.token.active, .token.sentence-active').forEach(el => el.classList.remove('active', 'sentence-active'));
   for (let i = startIdx; i <= endIdx; i++) {
     const el = storyContent.querySelector(`.token[data-idx="${i}"]`);
     if (el) el.classList.add('sentence-active');
   }
-  const focusEl = storyContent.querySelector(`.token[data-idx="${focusIdx}"]`);
-  if (focusEl) {
-    focusEl.classList.add('active');
-    if (typeof ensureTokenInView === 'function') ensureTokenInView(focusEl);
-  }
+  if (focusEl) focusEl.classList.add('active');
 }
 
 btnReadAlong.addEventListener('click', () => { isReadingAlong ? stopReadAlong() : startReadAlong(); });
@@ -1306,46 +1305,64 @@ btnLoop.addEventListener('click', () => {
 });
 
 function highlightToken(idx) {
-  storyContent.querySelectorAll('.token.active, .token.sentence-active').forEach(el => el.classList.remove('active', 'sentence-active'));
   const target = storyContent.querySelector(`.token[data-idx="${idx}"]`);
-  if (target) { target.classList.add('active'); ensureTokenInView(target); }
+  if (target) ensureTokenInView(target);
+  storyContent.querySelectorAll('.token.active, .token.sentence-active').forEach(el => el.classList.remove('active', 'sentence-active'));
+  if (target) target.classList.add('active');
 }
 
 let _lastHighlightedIdx = -1;
-let _scrollLockUntil = 0;
+let _lastCheckedTokenIdx = -1;
 
-function ensureTokenInView(el) {
+function findScrollableAncestor(el) {
+  let cur = el ? el.parentElement : null;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const st = window.getComputedStyle(cur);
+    const oy = st.overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight + 8) {
+      return cur;
+    }
+    cur = cur.parentElement;
+  }
+  return document.scrollingElement || document.documentElement;
+}
+
+function ensureTokenInView(el, endEl = null) {
   if (!el) return;
-  const now = performance.now();
-  const rect = el.getBoundingClientRect();
+  const idx = Number(el.dataset.idx ?? -1);
+  // 同一個 token 在同一播放幀內不重複計算；一旦切換到任何新 token，100% 立即檢查
+  if (idx !== -1 && idx === _lastCheckedTokenIdx) return;
+  _lastCheckedTokenIdx = idx;
 
+  const rect = el.getBoundingClientRect();
+  // 同時預看緊接的後 2 個 token（或整句末尾），確保剛進入新行或接近底部時提前到位
+  const lookAheadEl = endEl || (idx !== -1 ? storyContent.querySelector(`.token[data-idx="${idx + 2}"]`) : null) || el;
+  const aheadRect = lookAheadEl.getBoundingClientRect();
+
+  const vh = (window.visualViewport && window.visualViewport.height) ? window.visualViewport.height : window.innerHeight;
   const topBar = document.querySelector('#view-reader .top-bar');
   const dockBar = document.querySelector('#view-reader .control-dock');
-  const safeTop = (topBar ? topBar.getBoundingClientRect().bottom : 96) + 16;
-  // 提前預警線：在距離底部控制欄上方 115px（約 2 行高度）時就提前觸發滾動，確保後續字詞永不被遮擋
-  const rawDockTop = dockBar ? dockBar.getBoundingClientRect().top : (window.innerHeight - 135);
-  const safeBottom = rawDockTop - 115;
 
-  // 若還在安全區上方或中段，保持完全靜止不晃動
-  if (rect.top >= safeTop && rect.bottom <= safeBottom) return;
+  const safeTop = (topBar ? topBar.getBoundingClientRect().bottom : 88) + 12;
+  const dockTop = (dockBar && dockBar.offsetParent !== null) ? dockBar.getBoundingClientRect().top : vh;
+  const rawBottom = Math.min(vh, dockTop);
+  const safeBottom = rawBottom - 55;
 
-  // 若已經快貼近底部控制欄（< 55px）或完全掉出畫面外，無視冷卻鎖立即滾動；一般預警線則遵守 850ms 防抖
-  const urgent = rect.bottom > (rawDockTop - 55) || rect.bottom < safeTop;
-  if (!urgent && now < _scrollLockUntil) return;
+  // 若當前詞與預看詞均完整處於安全可視範圍內，直接通過、畫面保持絕對靜止
+  if (rect.top >= safeTop && rect.bottom <= safeBottom && aheadRect.bottom <= safeBottom) {
+    return;
+  }
 
-  const targetOffsetInView = safeTop + (rawDockTop - safeTop) * 0.24;
-  const deltaY = Math.round(rect.top - targetOffsetInView);
-  if (Math.abs(deltaY) < 14) return;
+  // 一旦不在安全視圖範圍內，立即將當前詞滾動至安全區上方 24% 的黃金閱讀位
+  const targetY = safeTop + Math.max(32, (rawBottom - safeTop) * 0.24);
+  const deltaY = Math.round(rect.top - targetY);
+  if (Math.abs(deltaY) < 8) return;
 
-  _scrollLockUntil = now + 850;
-
-  const readerContainer = document.getElementById('view-reader');
-  const isReaderScrollable = readerContainer && readerContainer.scrollHeight > readerContainer.clientHeight + 10;
-
-  if (isReaderScrollable) {
-    readerContainer.scrollTo({ top: Math.max(0, Math.round(readerContainer.scrollTop + deltaY)), behavior: 'smooth' });
-  } else {
+  const scroller = findScrollableAncestor(el);
+  if (scroller === document.documentElement || scroller === document.body) {
     window.scrollTo({ top: Math.max(0, Math.round(window.scrollY + deltaY)), behavior: 'smooth' });
+  } else {
+    scroller.scrollTo({ top: Math.max(0, Math.round(scroller.scrollTop + deltaY)), behavior: 'smooth' });
   }
 }
 
