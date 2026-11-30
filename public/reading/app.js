@@ -1330,31 +1330,29 @@ function findScrollableAncestor(el) {
 function ensureTokenInView(el, endEl = null) {
   if (!el) return;
   const idx = Number(el.dataset.idx ?? -1);
-  // 同一個 token 在同一播放幀內不重複計算；一旦切換到任何新 token，100% 立即檢查
   if (idx !== -1 && idx === _lastCheckedTokenIdx) return;
   _lastCheckedTokenIdx = idx;
 
   const rect = el.getBoundingClientRect();
-  // 同時預看緊接的後 2 個 token（或整句末尾），確保剛進入新行或接近底部時提前到位
   const lookAheadEl = endEl || (idx !== -1 ? storyContent.querySelector(`.token[data-idx="${idx + 2}"]`) : null) || el;
   const aheadRect = lookAheadEl.getBoundingClientRect();
 
   const vh = (window.visualViewport && window.visualViewport.height) ? window.visualViewport.height : window.innerHeight;
   const topBar = document.querySelector('#view-reader .top-bar');
-  const dockBar = document.querySelector('#view-reader .control-dock');
+  const footerDock = document.querySelector('footer.control-dock');
 
-  const safeTop = (topBar ? topBar.getBoundingClientRect().bottom : 88) + 12;
-  const dockTop = (dockBar && dockBar.offsetParent !== null) ? dockBar.getBoundingClientRect().top : vh;
-  const rawBottom = Math.min(vh, dockTop);
-  const safeBottom = rawBottom - 55;
+  const safeTop = (topBar && topBar.getBoundingClientRect().height > 0) ? (topBar.getBoundingClientRect().bottom + 14) : 96;
+  // position: fixed 的 footer.control-dock 不能用 offsetParent 判斷，直接取其真實頂部座標 rect.top
+  const footerTop = (footerDock && footerDock.getBoundingClientRect().height > 0) ? footerDock.getBoundingClientRect().top : vh;
+  const rawBottom = Math.min(vh, footerTop);
+  // 在 footer 頂部上方再留 36px 餘量，確保最後一個字的下邊緣完全露在 footer 之上
+  const safeBottom = rawBottom - 36;
 
-  // 若當前詞與預看詞均完整處於安全可視範圍內，直接通過、畫面保持絕對靜止
   if (rect.top >= safeTop && rect.bottom <= safeBottom && aheadRect.bottom <= safeBottom) {
     return;
   }
 
-  // 一旦不在安全視圖範圍內，立即將當前詞滾動至安全區上方 24% 的黃金閱讀位
-  const targetY = safeTop + Math.max(32, (rawBottom - safeTop) * 0.24);
+  const targetY = safeTop + Math.max(30, (safeBottom - safeTop) * 0.25);
   const deltaY = Math.round(rect.top - targetY);
   if (Math.abs(deltaY) < 8) return;
 
