@@ -9,7 +9,7 @@ for arg in sys.argv[1:]:
     elif arg in ("portrait", "landscape"): ORIENTATION = arg
     elif arg.startswith("story_"): TARGET_IDS.add(arg)
 
-VIEWPORT = {"width": 390, "height": 844} if ORIENTATION == "portrait" else {"width": 1200, "height": 720}
+VIEWPORT = {"width": 360, "height": 783} if ORIENTATION == "portrait" else {"width": 1200, "height": 720}
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs): super().__init__(*args, directory=PUBLIC_DIR, **kwargs)
@@ -58,6 +58,95 @@ async def record_all():
             await page.evaluate("window.__activeStoryAudio = null; window.__audioChunks = [];")
             await page.evaluate(f"openStory('{sid}', false)")
             await page.wait_for_selector("#view-reader.active", timeout=10000); await page.wait_for_timeout(400)
+            if ORIENTATION == "portrait":
+                await page.evaluate("""() => {
+                    if (document.getElementById('sim-iphone-notch')) return;
+                    const st = document.createElement('style');
+                    st.textContent = `
+                        /* 模擬真 iPhone safe-area-inset-top：背景無縫貫通頂部，按鈕自動避開靈動島 */
+                        #view-reader .top-bar {
+                            padding-top: 46px !important;
+                            background: linear-gradient(180deg, rgba(255,251,235,0.98) 78%, rgba(255,251,235,0) 100%) !important;
+                        }
+                        #view-reader .control-dock {
+                            padding-bottom: 20px !important;
+                        }
+                    `;
+                    document.head.appendChild(st);
+
+                    const overlay = document.createElement('div');
+                    overlay.id = 'sim-iphone-notch';
+                    overlay.innerHTML = `
+                        <div style="position:fixed;top:0;left:0;right:0;height:44px;background:transparent;z-index:99999;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;pointer-events:none;box-sizing:border-box;">
+                            <span style="font-size:14px;font-weight:700;color:#1E293B;letter-spacing:-0.3px;">9:41</span>
+                            <div style="position:absolute;left:50%;top:10px;transform:translateX(-50%);width:104px;height:26px;background:#09090B;border-radius:16px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;box-sizing:border-box;box-shadow:0 1px 4px rgba(0,0,0,0.22);">
+                                <div style="width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%, #3B82F6 0%, #1E1B4B 60%, #000 100%);border:1px solid #27272A;"></div>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:5px;color:#1E293B;">
+                                <svg width="15" height="10" viewBox="0 0 15 10" fill="currentColor"><rect x="0" y="6" width="2.5" height="4" rx="0.8"/><rect x="4" y="4" width="2.5" height="6" rx="0.8"/><rect x="8" y="2" width="2.5" height="8" rx="0.8"/><rect x="12" y="0" width="2.5" height="10" rx="0.8"/></svg>
+                                <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm-3.6-2.2a5.2 5.2 0 0 1 7.2 0l1.2-1.3a7 7 0 0 0-9.6 0l1.2 1.3zm-2.8-2.8a9.2 9.2 0 0 1 12.8 0l1.2-1.3a11 11 0 0 0-15.2 0l1.2 1.3z"/></svg>
+                                <div style="width:22px;height:11px;border:1.3px solid #1E293B;border-radius:3.5px;padding:1.5px;display:flex;align-items:center;position:relative;box-sizing:border-box;">
+                                    <div style="width:100%;height:100%;background:#1E293B;border-radius:1.5px;"></div>
+                                    <div style="position:absolute;right:-3px;top:3px;width:1.5px;height:3.5px;background:#1E293B;border-radius:0 1px 1px 0;"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="position:fixed;bottom:6px;left:50%;transform:translateX(-50%);width:124px;height:4.5px;background:rgba(30,41,59,0.75);border-radius:99px;z-index:99999;pointer-events:none;"></div>
+                    `;
+                    document.body.appendChild(overlay);
+                }""")
+            if ORIENTATION == "portrait":
+                await page.evaluate("""() => {
+                    if (document.getElementById('sim-iphone-chrome')) return;
+                    const st = document.createElement('style');
+                    st.textContent = `
+                        html, body {
+                            margin: 0 !important;
+                            padding-top: 44px !important;
+                            padding-bottom: 22px !important;
+                            height: 100vh !important;
+                            box-sizing: border-box !important;
+                            background: #FFFBEB !important;
+                            overflow: hidden !important;
+                        }
+                        #view-reader {
+                            position: relative !important;
+                            height: calc(100vh - 66px) !important;
+                            min-height: 0 !important;
+                            overflow-y: auto !important;
+                            box-sizing: border-box !important;
+                        }
+                        #view-reader .top-bar {
+                            position: sticky !important;
+                            top: 0 !important;
+                        }
+                        #view-reader .control-dock {
+                            bottom: 22px !important;
+                        }
+                    `;
+                    document.head.appendChild(st);
+
+                    const overlay = document.createElement('div');
+                    overlay.id = 'sim-iphone-chrome';
+                    overlay.innerHTML = `
+                        <div style="position:fixed;top:0;left:0;right:0;height:44px;background:rgba(255,251,235,0.96);z-index:99999;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;pointer-events:none;box-sizing:border-box;">
+                            <span style="font-size:14px;font-weight:700;color:#1E293B;letter-spacing:-0.3px;">9:41</span>
+                            <div style="position:absolute;left:50%;top:10px;transform:translateX(-50%);width:104px;height:26px;background:#09090B;border-radius:16px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,0.2);">
+                                <div style="width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%, #3B82F6 0%, #1E1B4B 60%, #000 100%);border:1px solid #27272A;"></div>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:5px;color:#1E293B;">
+                                <svg width="15" height="10" viewBox="0 0 15 10" fill="currentColor"><rect x="0" y="6" width="2.5" height="4" rx="0.8"/><rect x="4" y="4" width="2.5" height="6" rx="0.8"/><rect x="8" y="2" width="2.5" height="8" rx="0.8"/><rect x="12" y="0" width="2.5" height="10" rx="0.8"/></svg>
+                                <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm-3.6-2.2a5.2 5.2 0 0 1 7.2 0l1.2-1.3a7 7 0 0 0-9.6 0l1.2 1.3zm-2.8-2.8a9.2 9.2 0 0 1 12.8 0l1.2-1.3a11 11 0 0 0-15.2 0l1.2 1.3z"/></svg>
+                                <div style="width:22px;height:11px;border:1.3px solid #1E293B;border-radius:3.5px;padding:1.5px;display:flex;align-items:center;position:relative;box-sizing:border-box;">
+                                    <div style="width:100%;height:100%;background:#1E293B;border-radius:1.5px;"></div>
+                                    <div style="position:absolute;right:-3px;top:3px;width:1.5px;height:3.5px;background:#1E293B;border-radius:0 1px 1px 0;"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="position:fixed;bottom:6px;left:50%;transform:translateX(-50%);width:124px;height:4.5px;background:rgba(30,41,59,0.75);border-radius:99px;z-index:99999;pointer-events:none;"></div>
+                    `;
+                    document.body.appendChild(overlay);
+                }""")
             await page.evaluate("""() => {
                 if (!document.getElementById('rec-no-anchor')) {
                     const st = document.createElement('style');

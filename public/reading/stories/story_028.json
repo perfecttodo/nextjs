@@ -1351,7 +1351,7 @@
       "exactAudioUrl": "./assets/audio/story_028_cn_exact.mp3",
       "tokens": [
         {
-          "text": "曹沖",
+          "text": "曹冲",
           "text_hk": "曹沖",
           "text_tw": "曹沖",
           "text_cn": "曹冲",
@@ -1363,7 +1363,7 @@
           "exactEnd": 0.722
         },
         {
-          "text": "稱象",
+          "text": "称象",
           "text_hk": "稱象",
           "text_tw": "稱象",
           "text_cn": "称象",
@@ -1387,7 +1387,7 @@
           "exactEnd": 1.736
         },
         {
-          "text": "聰明",
+          "text": "聪明",
           "text_hk": "聰明",
           "text_tw": "聰明",
           "text_cn": "聪明",
@@ -1399,7 +1399,7 @@
           "exactEnd": 2.348
         },
         {
-          "text": "辦法",
+          "text": "办法",
           "text_hk": "辦法",
           "text_tw": "辦法",
           "text_cn": "办法",
@@ -1414,7 +1414,7 @@
           "isBreak": true
         },
         {
-          "text": "古時候",
+          "text": "古时候",
           "text_hk": "古時候",
           "text_tw": "古時候",
           "text_cn": "古时候",
@@ -1438,7 +1438,7 @@
           "exactEnd": 4.734
         },
         {
-          "text": "送來",
+          "text": "送来",
           "text_hk": "送來",
           "text_tw": "送來",
           "text_cn": "送来",
@@ -1450,7 +1450,7 @@
           "exactEnd": 5.356
         },
         {
-          "text": "一頭",
+          "text": "一头",
           "text_hk": "一頭",
           "text_tw": "一頭",
           "text_cn": "一头",
@@ -1509,7 +1509,7 @@
           "exactEnd": 7.704
         },
         {
-          "text": "發愁",
+          "text": "发愁",
           "text_hk": "發愁",
           "text_tw": "發愁",
           "text_cn": "发愁",
@@ -1521,7 +1521,7 @@
           "exactEnd": 8.336
         },
         {
-          "text": "沒有",
+          "text": "没有",
           "text_hk": "沒有",
           "text_tw": "沒有",
           "text_cn": "没有",
@@ -1533,7 +1533,7 @@
           "exactEnd": 8.928
         },
         {
-          "text": "這麼大",
+          "text": "这么大",
           "text_hk": "這麼大",
           "text_tw": "這麼大",
           "text_cn": "这么大",
@@ -1583,7 +1583,7 @@
           "isBreak": true
         },
         {
-          "text": "聰明",
+          "text": "聪明",
           "text_hk": "聰明",
           "text_tw": "聰明",
           "text_cn": "聪明",
@@ -1607,7 +1607,7 @@
           "exactEnd": 12.283
         },
         {
-          "text": "小曹沖",
+          "text": "小曹冲",
           "text_hk": "小曹沖",
           "text_tw": "小曹沖",
           "text_cn": "小曹冲",
@@ -1643,7 +1643,7 @@
           "exactEnd": 14.109
         },
         {
-          "text": "牽上",
+          "text": "牵上",
           "text_hk": "牽上",
           "text_tw": "牽上",
           "text_cn": "牵上",
@@ -1714,7 +1714,7 @@
           "exactEnd": 17.324
         },
         {
-          "text": "畫下",
+          "text": "画下",
           "text_hk": "畫下",
           "text_tw": "畫下",
           "text_cn": "画下",
@@ -1726,7 +1726,7 @@
           "exactEnd": 17.911
         },
         {
-          "text": "一條",
+          "text": "一条",
           "text_hk": "一條",
           "text_tw": "一條",
           "text_cn": "一条",
@@ -1738,7 +1738,7 @@
           "exactEnd": 18.528
         },
         {
-          "text": "記號線",
+          "text": "记号线",
           "text_hk": "記號線",
           "text_tw": "記號線",
           "text_cn": "记号线",
@@ -1800,7 +1800,7 @@
           "exactEnd": 21.781
         },
         {
-          "text": "牽下船",
+          "text": "牵下船",
           "text_hk": "牽下船",
           "text_tw": "牽下船",
           "text_cn": "牵下船",
@@ -1823,7 +1823,7 @@
           "exactEnd": 22.993
         },
         {
-          "text": "改裝",
+          "text": "改装",
           "text_hk": "改裝",
           "text_tw": "改裝",
           "text_cn": "改装",
@@ -1835,7 +1835,7 @@
           "exactEnd": 23.545
         },
         {
-          "text": "石頭",
+          "text": "石头",
           "text_hk": "石頭",
           "text_tw": "石頭",
           "text_cn": "石头",
@@ -1883,7 +1883,7 @@
           "exactEnd": 25.803
         },
         {
-          "text": "記號線",
+          "text": "记号线",
           "text_hk": "記號線",
           "text_tw": "記號線",
           "text_cn": "记号线",
@@ -1906,7 +1906,7 @@
           "exactEnd": 26.88
         },
         {
-          "text": "稱出",
+          "text": "称出",
           "text_hk": "稱出",
           "text_tw": "稱出",
           "text_cn": "称出",
@@ -1918,7 +1918,7 @@
           "exactEnd": 27.487
         },
         {
-          "text": "石頭",
+          "text": "石头",
           "text_hk": "石頭",
           "text_tw": "石頭",
           "text_cn": "石头",

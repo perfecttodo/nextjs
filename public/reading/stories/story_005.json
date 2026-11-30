@@ -1111,7 +1111,7 @@
       "exactAudioUrl": "./assets/audio/story_005_cn_exact.mp3",
       "tokens": [
         {
-          "text": "龜兔",
+          "text": "龟兔",
           "text_hk": "龜兔",
           "text_tw": "龜兔",
           "text_cn": "龟兔",
@@ -1123,7 +1123,7 @@
           "exactEnd": 0.692
         },
         {
-          "text": "賽跑",
+          "text": "赛跑",
           "text_hk": "賽跑",
           "text_tw": "賽跑",
           "text_cn": "赛跑",
@@ -1173,7 +1173,7 @@
           "exactEnd": 3.043
         },
         {
-          "text": "驕傲",
+          "text": "骄傲",
           "text_hk": "驕傲",
           "text_tw": "驕傲",
           "text_cn": "骄傲",
@@ -1233,7 +1233,7 @@
           "exactEnd": 5.588
         },
         {
-          "text": "烏龜",
+          "text": "乌龟",
           "text_hk": "烏龜",
           "text_tw": "烏龜",
           "text_cn": "乌龟",
@@ -1257,7 +1257,7 @@
           "exactEnd": 6.757
         },
         {
-          "text": "比賽",
+          "text": "比赛",
           "text_hk": "比賽",
           "text_tw": "比賽",
           "text_cn": "比赛",
@@ -1366,7 +1366,7 @@
           "exactEnd": 11.546
         },
         {
-          "text": "看見",
+          "text": "看见",
           "text_hk": "看見",
           "text_tw": "看見",
           "text_cn": "看见",
@@ -1378,7 +1378,7 @@
           "exactEnd": 12.128
         },
         {
-          "text": "烏龜",
+          "text": "乌龟",
           "text_hk": "烏龜",
           "text_tw": "烏龜",
           "text_cn": "乌龟",
@@ -1402,7 +1402,7 @@
           "exactEnd": 13.187
         },
         {
-          "text": "這麼",
+          "text": "这么",
           "text_hk": "這麼",
           "text_tw": "這麼",
           "text_cn": "这么",
@@ -1461,7 +1461,7 @@
           "exactEnd": 15.09
         },
         {
-          "text": "大樹",
+          "text": "大树",
           "text_hk": "大樹",
           "text_tw": "大樹",
           "text_cn": "大树",
@@ -1511,7 +1511,7 @@
           "isBreak": true
         },
         {
-          "text": "烏龜",
+          "text": "乌龟",
           "text_hk": "烏龜",
           "text_tw": "烏龜",
           "text_cn": "乌龟",
@@ -1594,7 +1594,7 @@
           "exactEnd": 21.343
         },
         {
-          "text": "最後",
+          "text": "最后",
           "text_hk": "最後",
           "text_tw": "最後",
           "text_cn": "最后",
@@ -1618,7 +1618,7 @@
           "exactEnd": 22.497
         },
         {
-          "text": "贏得了",
+          "text": "赢得了",
           "text_hk": "贏得了",
           "text_tw": "贏得了",
           "text_cn": "赢得了",
@@ -1630,7 +1630,7 @@
           "exactEnd": 23.264
         },
         {
-          "text": "比賽",
+          "text": "比赛",
           "text_hk": "比賽",
           "text_tw": "比賽",
           "text_cn": "比赛",

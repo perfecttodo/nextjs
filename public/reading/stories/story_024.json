@@ -1349,7 +1349,7 @@
       "exactAudioUrl": "./assets/audio/story_024_cn_exact.mp3",
       "tokens": [
         {
-          "text": "茶餐廳",
+          "text": "茶餐厅",
           "text_hk": "茶餐廳",
           "text_tw": "茶餐廳",
           "text_cn": "茶餐厅",
@@ -1459,7 +1459,7 @@
           "exactEnd": 6.216
         },
         {
-          "text": "走進",
+          "text": "走进",
           "text_hk": "走進",
           "text_tw": "走進",
           "text_cn": "走进",
@@ -1471,7 +1471,7 @@
           "exactEnd": 6.813
         },
         {
-          "text": "熱鬧",
+          "text": "热闹",
           "text_hk": "熱鬧",
           "text_tw": "熱鬧",
           "text_cn": "热闹",
@@ -1507,7 +1507,7 @@
           "exactEnd": 8.429
         },
         {
-          "text": "茶餐廳",
+          "text": "茶餐厅",
           "text_hk": "茶餐廳",
           "text_tw": "茶餐廳",
           "text_cn": "茶餐厅",
@@ -1557,7 +1557,7 @@
           "isBreak": true
         },
         {
-          "text": "剛",
+          "text": "刚",
           "text_hk": "剛",
           "text_tw": "剛",
           "text_cn": "刚",
@@ -1569,7 +1569,7 @@
           "exactEnd": 11.587
         },
         {
-          "text": "出爐",
+          "text": "出炉",
           "text_hk": "出爐",
           "text_tw": "出爐",
           "text_cn": "出炉",
@@ -1593,7 +1593,7 @@
           "exactEnd": 12.586
         },
         {
-          "text": "菠蘿油",
+          "text": "菠萝油",
           "text_hk": "菠蘿油",
           "text_tw": "菠蘿油",
           "text_cn": "菠萝油",
@@ -1617,7 +1617,7 @@
           "exactEnd": 13.985
         },
         {
-          "text": "金黃",
+          "text": "金黄",
           "text_hk": "金黃",
           "text_tw": "金黃",
           "text_cn": "金黄",
@@ -1664,7 +1664,7 @@
           "exactEnd": 16.121
         },
         {
-          "text": "熱騰騰",
+          "text": "热腾腾",
           "text_hk": "熱騰騰",
           "text_tw": "熱騰騰",
           "text_cn": "热腾腾",
@@ -1723,7 +1723,7 @@
           "exactEnd": 19.109
         },
         {
-          "text": "香氣",
+          "text": "香气",
           "text_hk": "香氣",
           "text_tw": "香氣",
           "text_cn": "香气",
@@ -1735,7 +1735,7 @@
           "exactEnd": 19.751
         },
         {
-          "text": "撲鼻",
+          "text": "扑鼻",
           "text_hk": "撲鼻",
           "text_tw": "撲鼻",
           "text_cn": "扑鼻",
@@ -1821,7 +1821,7 @@
           "exactEnd": 24.133
         },
         {
-          "text": "點餐",
+          "text": "点餐",
           "text_hk": "點餐",
           "text_tw": "點餐",
           "text_cn": "点餐",
@@ -1856,7 +1856,7 @@
           "exactEnd": 25.337
         },
         {
-          "text": "盤子",
+          "text": "盘子",
           "text_hk": "盤子",
           "text_tw": "盤子",
           "text_cn": "盘子",
@@ -1868,7 +1868,7 @@
           "exactEnd": 25.949
         },
         {
-          "text": "裡",
+          "text": "里",
           "text_hk": "裡",
           "text_tw": "裡",
           "text_cn": "里",
@@ -1939,7 +1939,7 @@
           "exactEnd": 28.744
         },
         {
-          "text": "個",
+          "text": "个",
           "text_hk": "個",
           "text_tw": "個",
           "text_cn": "个",
@@ -1963,7 +1963,7 @@
           "exactEnd": 29.788
         },
         {
-          "text": "糧食",
+          "text": "粮食",
           "text_hk": "糧食",
           "text_tw": "糧食",
           "text_cn": "粮食",

@@ -1301,7 +1301,7 @@
       "exactAudioUrl": "./assets/audio/story_006_cn_exact.mp3",
       "tokens": [
         {
-          "text": "三隻",
+          "text": "三只",
           "text_hk": "三隻",
           "text_tw": "三隻",
           "text_cn": "三只",
@@ -1313,7 +1313,7 @@
           "exactEnd": 0.752
         },
         {
-          "text": "小豬",
+          "text": "小猪",
           "text_hk": "小豬",
           "text_tw": "小豬",
           "text_cn": "小猪",
@@ -1340,7 +1340,7 @@
           "exactEnd": 2.616
         },
         {
-          "text": "裡",
+          "text": "里",
           "text_hk": "裡",
           "text_tw": "裡",
           "text_cn": "里",
@@ -1364,7 +1364,7 @@
           "exactEnd": 3.575
         },
         {
-          "text": "三隻",
+          "text": "三只",
           "text_hk": "三隻",
           "text_tw": "三隻",
           "text_cn": "三只",
@@ -1376,7 +1376,7 @@
           "exactEnd": 4.257
         },
         {
-          "text": "小豬",
+          "text": "小猪",
           "text_hk": "小豬",
           "text_tw": "小豬",
           "text_cn": "小猪",
@@ -1399,7 +1399,7 @@
           "exactEnd": 5.174
         },
         {
-          "text": "牠們",
+          "text": "牠们",
           "text_hk": "牠們",
           "text_tw": "牠們",
           "text_cn": "它们",
@@ -1411,7 +1411,7 @@
           "exactEnd": 5.676
         },
         {
-          "text": "決定",
+          "text": "决定",
           "text_hk": "決定",
           "text_tw": "決定",
           "text_cn": "决定",
@@ -1435,7 +1435,7 @@
           "exactEnd": 6.895
         },
         {
-          "text": "蓋",
+          "text": "盖",
           "text_hk": "蓋",
           "text_tw": "蓋",
           "text_cn": "盖",
@@ -1447,7 +1447,7 @@
           "exactEnd": 7.282
         },
         {
-          "text": "一間",
+          "text": "一间",
           "text_hk": "一間",
           "text_tw": "一間",
           "text_cn": "一间",
@@ -1459,7 +1459,7 @@
           "exactEnd": 7.879
         },
         {
-          "text": "堅固",
+          "text": "坚固",
           "text_hk": "堅固",
           "text_tw": "堅固",
           "text_cn": "坚固",
@@ -1509,7 +1509,7 @@
           "isBreak": true
         },
         {
-          "text": "豬大哥",
+          "text": "猪大哥",
           "text_hk": "豬大哥",
           "text_tw": "豬大哥",
           "text_cn": "猪大哥",
@@ -1545,7 +1545,7 @@
           "exactEnd": 12.396
         },
         {
-          "text": "蓋",
+          "text": "盖",
           "text_hk": "蓋",
           "text_tw": "蓋",
           "text_cn": "盖",
@@ -1580,7 +1580,7 @@
           "exactEnd": 13.6
         },
         {
-          "text": "豬二哥",
+          "text": "猪二哥",
           "text_hk": "豬二哥",
           "text_tw": "豬二哥",
           "text_cn": "猪二哥",
@@ -1604,7 +1604,7 @@
           "exactEnd": 14.684
         },
         {
-          "text": "木頭",
+          "text": "木头",
           "text_hk": "木頭",
           "text_tw": "木頭",
           "text_cn": "木头",
@@ -1616,7 +1616,7 @@
           "exactEnd": 15.226
         },
         {
-          "text": "蓋",
+          "text": "盖",
           "text_hk": "蓋",
           "text_tw": "蓋",
           "text_cn": "盖",
@@ -1663,7 +1663,7 @@
           "exactEnd": 16.992
         },
         {
-          "text": "豬小弟",
+          "text": "猪小弟",
           "text_hk": "豬小弟",
           "text_tw": "豬小弟",
           "text_cn": "猪小弟",
@@ -1687,7 +1687,7 @@
           "exactEnd": 18.161
         },
         {
-          "text": "磚頭",
+          "text": "砖头",
           "text_hk": "磚頭",
           "text_tw": "磚頭",
           "text_cn": "砖头",
@@ -1711,7 +1711,7 @@
           "exactEnd": 19.32
         },
         {
-          "text": "蓋",
+          "text": "盖",
           "text_hk": "蓋",
           "text_tw": "蓋",
           "text_cn": "盖",
@@ -1749,7 +1749,7 @@
           "exactEnd": 21.399
         },
         {
-          "text": "來了",
+          "text": "来了",
           "text_hk": "來了",
           "text_tw": "來了",
           "text_cn": "来了",
@@ -1808,7 +1808,7 @@
           "exactEnd": 24.172
         },
         {
-          "text": "木頭屋",
+          "text": "木头屋",
           "text_hk": "木頭屋",
           "text_tw": "木頭屋",
           "text_cn": "木头屋",
@@ -1831,7 +1831,7 @@
           "exactEnd": 25.179
         },
         {
-          "text": "最後",
+          "text": "最后",
           "text_hk": "最後",
           "text_tw": "最後",
           "text_cn": "最后",
@@ -1843,7 +1843,7 @@
           "exactEnd": 25.746
         },
         {
-          "text": "三隻",
+          "text": "三只",
           "text_hk": "三隻",
           "text_tw": "三隻",
           "text_cn": "三只",
@@ -1855,7 +1855,7 @@
           "exactEnd": 26.428
         },
         {
-          "text": "小豬",
+          "text": "小猪",
           "text_hk": "小豬",
           "text_tw": "小豬",
           "text_cn": "小猪",
@@ -1879,7 +1879,7 @@
           "exactEnd": 27.442
         },
         {
-          "text": "躲進了",
+          "text": "躲进了",
           "text_hk": "躲進了",
           "text_tw": "躲進了",
           "text_cn": "躲进了",
@@ -1915,7 +1915,7 @@
           "exactEnd": 29.163
         },
         {
-          "text": "磚頭屋",
+          "text": "砖头屋",
           "text_hk": "磚頭屋",
           "text_tw": "磚頭屋",
           "text_cn": "砖头屋",

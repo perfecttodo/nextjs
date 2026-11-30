@@ -991,7 +991,7 @@
       "exactAudioUrl": "./assets/audio/story_020_cn_exact.mp3",
       "tokens": [
         {
-          "text": "情緒",
+          "text": "情绪",
           "text_hk": "情緒",
           "text_tw": "情緒",
           "text_cn": "情绪",
@@ -1003,7 +1003,7 @@
           "exactEnd": 0.762
         },
         {
-          "text": "小怪獸",
+          "text": "小怪兽",
           "text_hk": "小怪獸",
           "text_tw": "小怪獸",
           "text_cn": "小怪兽",
@@ -1018,7 +1018,7 @@
           "isBreak": true
         },
         {
-          "text": "心裡",
+          "text": "心里",
           "text_hk": "心裡",
           "text_tw": "心裡",
           "text_cn": "心里",
@@ -1042,7 +1042,7 @@
           "exactEnd": 3.353
         },
         {
-          "text": "情緒",
+          "text": "情绪",
           "text_hk": "情緒",
           "text_tw": "情緒",
           "text_cn": "情绪",
@@ -1054,7 +1054,7 @@
           "exactEnd": 4.045
         },
         {
-          "text": "小怪獸",
+          "text": "小怪兽",
           "text_hk": "小怪獸",
           "text_tw": "小怪獸",
           "text_cn": "小怪兽",
@@ -1077,7 +1077,7 @@
           "exactEnd": 5.177
         },
         {
-          "text": "開心",
+          "text": "开心",
           "text_hk": "開心",
           "text_tw": "開心",
           "text_cn": "开心",
@@ -1089,7 +1089,7 @@
           "exactEnd": 5.759
         },
         {
-          "text": "時候",
+          "text": "时候",
           "text_hk": "時候",
           "text_tw": "時候",
           "text_cn": "时候",
@@ -1113,7 +1113,7 @@
           "exactEnd": 6.808
         },
         {
-          "text": "溫暖",
+          "text": "温暖",
           "text_hk": "温暖",
           "text_tw": "溫暖",
           "text_cn": "温暖",
@@ -1137,7 +1137,7 @@
           "exactEnd": 7.812
         },
         {
-          "text": "黃色",
+          "text": "黄色",
           "text_hk": "黃色",
           "text_tw": "黃色",
           "text_cn": "黄色",
@@ -1163,7 +1163,7 @@
           "isBreak": true
         },
         {
-          "text": "積木",
+          "text": "积木",
           "text_hk": "積木",
           "text_tw": "積木",
           "text_cn": "积木",
@@ -1199,7 +1199,7 @@
           "exactEnd": 10.735
         },
         {
-          "text": "生氣",
+          "text": "生气",
           "text_hk": "生氣",
           "text_tw": "生氣",
           "text_cn": "生气",
@@ -1222,7 +1222,7 @@
           "exactEnd": 11.697
         },
         {
-          "text": "小怪獸",
+          "text": "小怪兽",
           "text_hk": "小怪獸",
           "text_tw": "小怪獸",
           "text_cn": "小怪兽",
@@ -1246,7 +1246,7 @@
           "exactEnd": 12.936
         },
         {
-          "text": "變成了",
+          "text": "变成了",
           "text_hk": "變成了",
           "text_tw": "變成了",
           "text_cn": "变成了",
@@ -1258,7 +1258,7 @@
           "exactEnd": 13.718
         },
         {
-          "text": "噴火",
+          "text": "喷火",
           "text_hk": "噴火",
           "text_tw": "噴火",
           "text_cn": "喷火",
@@ -1282,7 +1282,7 @@
           "exactEnd": 14.767
         },
         {
-          "text": "紅色",
+          "text": "红色",
           "text_hk": "紅色",
           "text_tw": "紅色",
           "text_cn": "红色",
@@ -1320,7 +1320,7 @@
           "exactEnd": 16.861
         },
         {
-          "text": "吸氣",
+          "text": "吸气",
           "text_hk": "吸氣",
           "text_tw": "吸氣",
           "text_cn": "吸气",
@@ -1343,7 +1343,7 @@
           "exactEnd": 17.813
         },
         {
-          "text": "吐氣",
+          "text": "吐气",
           "text_hk": "吐氣",
           "text_tw": "吐氣",
           "text_cn": "吐气",
@@ -1355,7 +1355,7 @@
           "exactEnd": 18.42
         },
         {
-          "text": "三秒鐘",
+          "text": "三秒钟",
           "text_hk": "三秒鐘",
           "text_tw": "三秒鐘",
           "text_cn": "三秒钟",
@@ -1378,7 +1378,7 @@
           "exactEnd": 19.527
         },
         {
-          "text": "小怪獸",
+          "text": "小怪兽",
           "text_hk": "小怪獸",
           "text_tw": "小怪獸",
           "text_cn": "小怪兽",
@@ -1402,7 +1402,7 @@
           "exactEnd": 20.771
         },
         {
-          "text": "變回",
+          "text": "变回",
           "text_hk": "變回",
           "text_tw": "變回",
           "text_cn": "变回",
@@ -1414,7 +1414,7 @@
           "exactEnd": 21.413
         },
         {
-          "text": "平靜",
+          "text": "平静",
           "text_hk": "平靜",
           "text_tw": "平靜",
           "text_cn": "平静",
@@ -1426,7 +1426,7 @@
           "exactEnd": 22.05
         },
         {
-          "text": "快樂",
+          "text": "快乐",
           "text_hk": "快樂",
           "text_tw": "快樂",
           "text_cn": "快乐",
@@ -1450,7 +1450,7 @@
           "exactEnd": 23.004
         },
         {
-          "text": "綠色",
+          "text": "绿色",
           "text_hk": "綠色",
           "text_tw": "綠色",
           "text_cn": "绿色",

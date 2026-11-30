@@ -1481,7 +1481,7 @@
       "exactAudioUrl": "./assets/audio/story_014_cn_exact.mp3",
       "tokens": [
         {
-          "text": "小豬",
+          "text": "小猪",
           "text_hk": "小豬",
           "text_tw": "小豬",
           "text_cn": "小猪",
@@ -1505,7 +1505,7 @@
           "exactEnd": 1.114
         },
         {
-          "text": "三個",
+          "text": "三个",
           "text_hk": "三個",
           "text_tw": "三個",
           "text_cn": "三个",
@@ -1517,7 +1517,7 @@
           "exactEnd": 1.741
         },
         {
-          "text": "撲滿",
+          "text": "扑满",
           "text_hk": "撲滿",
           "text_tw": "撲滿",
           "text_cn": "扑满",
@@ -1532,7 +1532,7 @@
           "isBreak": true
         },
         {
-          "text": "豬媽媽",
+          "text": "猪妈妈",
           "text_hk": "豬媽媽",
           "text_tw": "豬媽媽",
           "text_cn": "猪妈妈",
@@ -1544,7 +1544,7 @@
           "exactEnd": 3.605
         },
         {
-          "text": "送給",
+          "text": "送给",
           "text_hk": "送給",
           "text_tw": "送給",
           "text_cn": "送给",
@@ -1556,7 +1556,7 @@
           "exactEnd": 4.227
         },
         {
-          "text": "小豬",
+          "text": "小猪",
           "text_hk": "小豬",
           "text_tw": "小豬",
           "text_cn": "小猪",
@@ -1568,7 +1568,7 @@
           "exactEnd": 4.894
         },
         {
-          "text": "三個",
+          "text": "三个",
           "text_hk": "三個",
           "text_tw": "三個",
           "text_cn": "三个",
@@ -1604,7 +1604,7 @@
           "exactEnd": 6.58
         },
         {
-          "text": "撲滿",
+          "text": "扑满",
           "text_hk": "撲滿",
           "text_tw": "撲滿",
           "text_cn": "扑满",
@@ -1639,7 +1639,7 @@
           "exactEnd": 8.044
         },
         {
-          "text": "分別",
+          "text": "分别",
           "text_hk": "分別",
           "text_tw": "分別",
           "text_cn": "分别",
@@ -1651,7 +1651,7 @@
           "exactEnd": 8.641
         },
         {
-          "text": "寫著",
+          "text": "写著",
           "text_hk": "寫著",
           "text_tw": "寫著",
           "text_cn": "写著",
@@ -1674,7 +1674,7 @@
           "exactEnd": 9.558
         },
         {
-          "text": "花費",
+          "text": "花费",
           "text_hk": "花費",
           "text_tw": "花費",
           "text_cn": "花费",
@@ -1719,7 +1719,7 @@
           "exactEnd": 10.795
         },
         {
-          "text": "儲蓄",
+          "text": "储蓄",
           "text_hk": "儲蓄",
           "text_tw": "儲蓄",
           "text_cn": "储蓄",
@@ -1826,7 +1826,7 @@
           "exactEnd": 15.265
         },
         {
-          "text": "零用錢",
+          "text": "零用钱",
           "text_hk": "零用錢",
           "text_tw": "零用錢",
           "text_cn": "零用钱",
@@ -1849,7 +1849,7 @@
           "exactEnd": 16.372
         },
         {
-          "text": "小豬",
+          "text": "小猪",
           "text_hk": "小豬",
           "text_tw": "小豬",
           "text_cn": "小猪",
@@ -1861,7 +1861,7 @@
           "exactEnd": 17.009
         },
         {
-          "text": "都會",
+          "text": "都会",
           "text_hk": "都會",
           "text_tw": "都會",
           "text_cn": "都会",
@@ -1885,7 +1885,7 @@
           "exactEnd": 17.973
         },
         {
-          "text": "硬幣",
+          "text": "硬币",
           "text_hk": "硬幣",
           "text_tw": "硬幣",
           "text_cn": "硬币",
@@ -1909,7 +1909,7 @@
           "exactEnd": 19.242
         },
         {
-          "text": "放進",
+          "text": "放进",
           "text_hk": "放進",
           "text_tw": "放進",
           "text_cn": "放进",
@@ -1921,7 +1921,7 @@
           "exactEnd": 19.814
         },
         {
-          "text": "三個",
+          "text": "三个",
           "text_hk": "三個",
           "text_tw": "三個",
           "text_cn": "三个",
@@ -1945,7 +1945,7 @@
           "exactEnd": 21.028
         },
         {
-          "text": "裡",
+          "text": "里",
           "text_hk": "裡",
           "text_tw": "裡",
           "text_cn": "里",
@@ -1971,7 +1971,7 @@
           "isBreak": true
         },
         {
-          "text": "小豬",
+          "text": "小猪",
           "text_hk": "小豬",
           "text_tw": "小豬",
           "text_cn": "小猪",
@@ -1995,7 +1995,7 @@
           "exactEnd": 23.379
         },
         {
-          "text": "買到了",
+          "text": "买到了",
           "text_hk": "買到了",
           "text_tw": "買到了",
           "text_cn": "买到了",
@@ -2007,7 +2007,7 @@
           "exactEnd": 24.126
         },
         {
-          "text": "心愛",
+          "text": "心爱",
           "text_hk": "心愛",
           "text_tw": "心愛",
           "text_cn": "心爱",
@@ -2031,7 +2031,7 @@
           "exactEnd": 25.09
         },
         {
-          "text": "貼紙",
+          "text": "贴纸",
           "text_hk": "貼紙",
           "text_tw": "貼紙",
           "text_cn": "贴纸",
@@ -2066,7 +2066,7 @@
           "exactEnd": 26.764
         },
         {
-          "text": "買",
+          "text": "买",
           "text_hk": "買",
           "text_tw": "買",
           "text_cn": "买",
@@ -2078,7 +2078,7 @@
           "exactEnd": 27.131
         },
         {
-          "text": "單車",
+          "text": "单车",
           "text_hk": "單車",
           "text_tw": "單車",
           "text_cn": "单车",
@@ -2102,7 +2102,7 @@
           "exactEnd": 28.16
         },
         {
-          "text": "錢",
+          "text": "钱",
           "text_hk": "錢",
           "text_tw": "錢",
           "text_cn": "钱",
@@ -2125,7 +2125,7 @@
           "exactEnd": 28.842
         },
         {
-          "text": "還",
+          "text": "还",
           "text_hk": "還",
           "text_tw": "還",
           "text_cn": "还",
@@ -2149,7 +2149,7 @@
           "exactEnd": 29.511
         },
         {
-          "text": "買",
+          "text": "买",
           "text_hk": "買",
           "text_tw": "買",
           "text_cn": "买",
@@ -2161,7 +2161,7 @@
           "exactEnd": 29.878
         },
         {
-          "text": "禮物",
+          "text": "礼物",
           "text_hk": "禮物",
           "text_tw": "禮物",
           "text_cn": "礼物",
@@ -2173,7 +2173,7 @@
           "exactEnd": 30.455
         },
         {
-          "text": "送給",
+          "text": "送给",
           "text_hk": "送給",
           "text_tw": "送給",
           "text_cn": "送给",
