@@ -1229,7 +1229,7 @@
       "exactAudioUrl": "./assets/audio/story_013_cn_exact.mp3",
       "tokens": [
         {
-          "text": "小螞蟻",
+          "text": "小蚂蚁",
           "text_hk": "小螞蟻",
           "text_tw": "小螞蟻",
           "text_cn": "小蚂蚁",
@@ -1241,7 +1241,7 @@
           "exactEnd": 0.902
         },
         {
-          "text": "儲糧",
+          "text": "储粮",
           "text_hk": "儲糧",
           "text_tw": "儲糧",
           "text_cn": "储粮",
@@ -1253,7 +1253,7 @@
           "exactEnd": 1.489
         },
         {
-          "text": "過冬",
+          "text": "过冬",
           "text_hk": "過冬",
           "text_tw": "過冬",
           "text_cn": "过冬",
@@ -1280,7 +1280,7 @@
           "exactEnd": 3.243
         },
         {
-          "text": "太陽",
+          "text": "太阳",
           "text_hk": "太陽",
           "text_tw": "太陽",
           "text_cn": "太阳",
@@ -1315,7 +1315,7 @@
           "exactEnd": 4.937
         },
         {
-          "text": "小螞蟻",
+          "text": "小蚂蚁",
           "text_hk": "小螞蟻",
           "text_tw": "小螞蟻",
           "text_cn": "小蚂蚁",
@@ -1339,7 +1339,7 @@
           "exactEnd": 6.386
         },
         {
-          "text": "勤勞",
+          "text": "勤劳",
           "text_hk": "勤勞",
           "text_tw": "勤勞",
           "text_cn": "勤劳",
@@ -1375,7 +1375,7 @@
           "exactEnd": 7.737
         },
         {
-          "text": "麥粒",
+          "text": "麦粒",
           "text_hk": "麥粒",
           "text_tw": "麥粒",
           "text_cn": "麦粒",
@@ -1410,7 +1410,7 @@
           "exactEnd": 9.396
         },
         {
-          "text": "放進",
+          "text": "放进",
           "text_hk": "放進",
           "text_tw": "放進",
           "text_cn": "放进",
@@ -1422,7 +1422,7 @@
           "exactEnd": 9.938
         },
         {
-          "text": "倉庫",
+          "text": "仓库",
           "text_hk": "倉庫",
           "text_tw": "倉庫",
           "text_cn": "仓库",
@@ -1434,7 +1434,7 @@
           "exactEnd": 10.575
         },
         {
-          "text": "存起來",
+          "text": "存起来",
           "text_hk": "存起來",
           "text_tw": "存起來",
           "text_cn": "存起来",
@@ -1460,7 +1460,7 @@
           "isBreak": true
         },
         {
-          "text": "旁邊",
+          "text": "旁边",
           "text_hk": "旁邊",
           "text_tw": "旁邊",
           "text_cn": "旁边",
@@ -1555,7 +1555,7 @@
           "exactEnd": 16.676
         },
         {
-          "text": "小螞蟻",
+          "text": "小蚂蚁",
           "text_hk": "小螞蟻",
           "text_tw": "小螞蟻",
           "text_cn": "小蚂蚁",
@@ -1629,7 +1629,7 @@
           "exactEnd": 20.816
         },
         {
-          "text": "紛飛",
+          "text": "纷飞",
           "text_hk": "紛飛",
           "text_tw": "紛飛",
           "text_cn": "纷飞",
@@ -1641,7 +1641,7 @@
           "exactEnd": 21.363
         },
         {
-          "text": "時",
+          "text": "时",
           "text_hk": "時",
           "text_tw": "時",
           "text_cn": "时",
@@ -1664,7 +1664,7 @@
           "exactEnd": 22.09
         },
         {
-          "text": "小螞蟻",
+          "text": "小蚂蚁",
           "text_hk": "小螞蟻",
           "text_tw": "小螞蟻",
           "text_cn": "小蚂蚁",
@@ -1676,7 +1676,7 @@
           "exactEnd": 22.892
         },
         {
-          "text": "家裡",
+          "text": "家里",
           "text_hk": "家裡",
           "text_tw": "家裡",
           "text_cn": "家里",
@@ -1700,7 +1700,7 @@
           "exactEnd": 23.836
         },
         {
-          "text": "滿滿",
+          "text": "满满",
           "text_hk": "滿滿",
           "text_tw": "滿滿",
           "text_cn": "满满",
@@ -1783,7 +1783,7 @@
           "exactEnd": 27.663
         },
         {
-          "text": "儲蓄",
+          "text": "储蓄",
           "text_hk": "儲蓄",
           "text_tw": "儲蓄",
           "text_cn": "储蓄",

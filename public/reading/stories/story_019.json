@@ -1109,7 +1109,7 @@
       "exactAudioUrl": "./assets/audio/story_019_cn_exact.mp3",
       "tokens": [
         {
-          "text": "紅燈",
+          "text": "红灯",
           "text_hk": "紅燈",
           "text_tw": "紅燈",
           "text_cn": "红灯",
@@ -1144,7 +1144,7 @@
           "exactEnd": 1.279
         },
         {
-          "text": "綠燈",
+          "text": "绿灯",
           "text_hk": "綠燈",
           "text_tw": "綠燈",
           "text_cn": "绿灯",
@@ -1171,7 +1171,7 @@
           "isBreak": true
         },
         {
-          "text": "馬路",
+          "text": "马路",
           "text_hk": "馬路",
           "text_tw": "馬路",
           "text_cn": "马路",
@@ -1195,7 +1195,7 @@
           "exactEnd": 3.777
         },
         {
-          "text": "車子",
+          "text": "车子",
           "text_hk": "車子",
           "text_tw": "車子",
           "text_cn": "车子",
@@ -1230,7 +1230,7 @@
           "exactEnd": 4.991
         },
         {
-          "text": "過",
+          "text": "过",
           "text_hk": "過",
           "text_tw": "過",
           "text_cn": "过",
@@ -1242,7 +1242,7 @@
           "exactEnd": 5.348
         },
         {
-          "text": "馬路",
+          "text": "马路",
           "text_hk": "馬路",
           "text_tw": "馬路",
           "text_cn": "马路",
@@ -1254,7 +1254,7 @@
           "exactEnd": 5.915
         },
         {
-          "text": "時",
+          "text": "时",
           "text_hk": "時",
           "text_tw": "時",
           "text_cn": "时",
@@ -1278,7 +1278,7 @@
           "exactEnd": 6.764
         },
         {
-          "text": "牽好",
+          "text": "牵好",
           "text_hk": "牽好",
           "text_tw": "牽好",
           "text_cn": "牵好",
@@ -1302,7 +1302,7 @@
           "exactEnd": 7.943
         },
         {
-          "text": "媽媽",
+          "text": "妈妈",
           "text_hk": "媽媽",
           "text_tw": "媽媽",
           "text_cn": "妈妈",
@@ -1352,7 +1352,7 @@
           "isBreak": true
         },
         {
-          "text": "看見",
+          "text": "看见",
           "text_hk": "看見",
           "text_tw": "看見",
           "text_cn": "看见",
@@ -1364,7 +1364,7 @@
           "exactEnd": 10.831
         },
         {
-          "text": "紅燈",
+          "text": "红灯",
           "text_hk": "紅燈",
           "text_tw": "紅燈",
           "text_cn": "红灯",
@@ -1376,7 +1376,7 @@
           "exactEnd": 11.373
         },
         {
-          "text": "亮起來",
+          "text": "亮起来",
           "text_hk": "亮起來",
           "text_tw": "亮起來",
           "text_cn": "亮起来",
@@ -1399,7 +1399,7 @@
           "exactEnd": 12.315
         },
         {
-          "text": "我們",
+          "text": "我们",
           "text_hk": "我們",
           "text_tw": "我們",
           "text_cn": "我们",
@@ -1423,7 +1423,7 @@
           "exactEnd": 13.374
         },
         {
-          "text": "腳步",
+          "text": "脚步",
           "text_hk": "腳步",
           "text_tw": "腳步",
           "text_cn": "脚步",
@@ -1485,7 +1485,7 @@
           "exactEnd": 16.802
         },
         {
-          "text": "綠燈",
+          "text": "绿灯",
           "text_hk": "綠燈",
           "text_tw": "綠燈",
           "text_cn": "绿灯",
@@ -1497,7 +1497,7 @@
           "exactEnd": 17.354
         },
         {
-          "text": "亮起來",
+          "text": "亮起来",
           "text_hk": "亮起來",
           "text_tw": "亮起來",
           "text_cn": "亮起来",
@@ -1544,7 +1544,7 @@
           "exactEnd": 19.32
         },
         {
-          "text": "左邊",
+          "text": "左边",
           "text_hk": "左邊",
           "text_tw": "左邊",
           "text_cn": "左边",
@@ -1568,7 +1568,7 @@
           "exactEnd": 20.319
         },
         {
-          "text": "右邊",
+          "text": "右边",
           "text_hk": "右邊",
           "text_tw": "右邊",
           "text_cn": "右边",
@@ -1615,7 +1615,7 @@
           "exactEnd": 22.145
         },
         {
-          "text": "走過",
+          "text": "走过",
           "text_hk": "走過",
           "text_tw": "走過",
           "text_cn": "走过",
@@ -1627,7 +1627,7 @@
           "exactEnd": 22.767
         },
         {
-          "text": "斑馬線",
+          "text": "斑马线",
           "text_hk": "斑馬線",
           "text_tw": "斑馬線",
           "text_cn": "斑马线",

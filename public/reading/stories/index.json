@@ -328,5 +328,60 @@
       "en": "Detective Fox's Elimination Method"
     },
     "cover": "/reading/assets/covers/story_030.png?v=2"
+  },
+  {
+    "id": "story_031",
+    "level": 1,
+    "titles": {
+      "hk": "小松鼠的檸檬汁小攤",
+      "tw": "小松鼠的檸檬汁小攤",
+      "cn": "小松鼠的柠檬汁小摊",
+      "en": "Little Squirrel's Lemonade Stand"
+    },
+    "cover": "/reading/assets/covers/story_031.png?v=2"
+  },
+  {
+    "id": "story_032",
+    "level": 2,
+    "titles": {
+      "hk": "小熊的蜂蜜麵包店",
+      "tw": "小熊的蜂蜜麵包店",
+      "cn": "小熊的蜂蜜面包店",
+      "en": "Little Bear's Honey Bakery"
+    },
+    "cover": "/reading/assets/covers/story_032.png?v=2"
+  },
+  {
+    "id": "story_033",
+    "level": 2,
+    "titles": {
+      "hk": "小狐狸與小刺蝟的市集交換",
+      "tw": "小狐狸與小刺蝟的市集交換",
+      "cn": "小狐狸与小刺猬的市集交换",
+      "en": "The Forest Market Swap"
+    },
+    "cover": "/reading/assets/covers/story_033.png?v=2"
+  },
+  {
+    "id": "story_034",
+    "level": 3,
+    "titles": {
+      "hk": "小河狸的森林快遞公司",
+      "tw": "小河狸的森林快遞公司",
+      "cn": "小河狸的森林快递公司",
+      "en": "Little Beaver's Forest Express"
+    },
+    "cover": "/reading/assets/covers/story_034.png?v=2"
+  },
+  {
+    "id": "story_035",
+    "level": 3,
+    "titles": {
+      "hk": "小豬存錢罐裡的金蘋果樹",
+      "tw": "小豬存錢罐裡的金蘋果樹",
+      "cn": "小猪存钱罐里的金苹果树",
+      "en": "The Golden Apple Tree Investment"
+    },
+    "cover": "/reading/assets/covers/story_035.png?v=2"
   }
 ]

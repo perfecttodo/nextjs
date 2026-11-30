@@ -1327,7 +1327,7 @@
       "exactAudioUrl": "./assets/audio/story_030_cn_exact.mp3",
       "tokens": [
         {
-          "text": "偵探",
+          "text": "侦探",
           "text_hk": "偵探",
           "text_tw": "偵探",
           "text_cn": "侦探",
@@ -1378,7 +1378,7 @@
           "isBreak": true
         },
         {
-          "text": "廚房",
+          "text": "厨房",
           "text_hk": "廚房",
           "text_tw": "廚房",
           "text_cn": "厨房",
@@ -1390,7 +1390,7 @@
           "exactEnd": 3.855
         },
         {
-          "text": "盤子",
+          "text": "盘子",
           "text_hk": "盤子",
           "text_tw": "盤子",
           "text_cn": "盘子",
@@ -1402,7 +1402,7 @@
           "exactEnd": 4.467
         },
         {
-          "text": "裡",
+          "text": "里",
           "text_hk": "裡",
           "text_tw": "裡",
           "text_cn": "里",
@@ -1438,7 +1438,7 @@
           "exactEnd": 5.903
         },
         {
-          "text": "餅乾",
+          "text": "饼干",
           "text_hk": "餅乾",
           "text_tw": "餅乾",
           "text_cn": "饼干",
@@ -1450,7 +1450,7 @@
           "exactEnd": 6.455
         },
         {
-          "text": "不見了",
+          "text": "不见了",
           "text_hk": "不見了",
           "text_tw": "不見了",
           "text_cn": "不见了",
@@ -1473,7 +1473,7 @@
           "exactEnd": 7.432
         },
         {
-          "text": "偵探",
+          "text": "侦探",
           "text_hk": "偵探",
           "text_tw": "偵探",
           "text_cn": "侦探",
@@ -1497,7 +1497,7 @@
           "exactEnd": 8.836
         },
         {
-          "text": "決定",
+          "text": "决定",
           "text_hk": "決定",
           "text_tw": "決定",
           "text_cn": "决定",
@@ -1545,7 +1545,7 @@
           "exactEnd": 11.044
         },
         {
-          "text": "線索",
+          "text": "线索",
           "text_hk": "線索",
           "text_tw": "線索",
           "text_cn": "线索",
@@ -1571,7 +1571,7 @@
           "isBreak": true
         },
         {
-          "text": "小鳥",
+          "text": "小鸟",
           "text_hk": "小鳥",
           "text_tw": "小鳥",
           "text_cn": "小鸟",
@@ -1607,7 +1607,7 @@
           "exactEnd": 14.492
         },
         {
-          "text": "樹枝",
+          "text": "树枝",
           "text_hk": "樹枝",
           "text_tw": "樹枝",
           "text_cn": "树枝",
@@ -1654,7 +1654,7 @@
           "exactEnd": 16.543
         },
         {
-          "text": "小魚",
+          "text": "小鱼",
           "text_hk": "小魚",
           "text_tw": "小魚",
           "text_cn": "小鱼",
@@ -1666,7 +1666,7 @@
           "exactEnd": 17.16
         },
         {
-          "text": "離不開",
+          "text": "离不开",
           "text_hk": "離不開",
           "text_tw": "離不開",
           "text_cn": "离不开",
@@ -1725,7 +1725,7 @@
           "exactEnd": 20.133
         },
         {
-          "text": "牠們",
+          "text": "牠们",
           "text_hk": "牠們",
           "text_tw": "牠們",
           "text_cn": "它们",
@@ -1763,7 +1763,7 @@
           "exactEnd": 22.122
         },
         {
-          "text": "順著",
+          "text": "顺著",
           "text_hk": "順著",
           "text_tw": "順著",
           "text_cn": "顺著",
@@ -1823,7 +1823,7 @@
           "exactEnd": 24.797
         },
         {
-          "text": "麵粉",
+          "text": "面粉",
           "text_hk": "麵粉",
           "text_tw": "麵粉",
           "text_cn": "面粉",
@@ -1835,7 +1835,7 @@
           "exactEnd": 25.454
         },
         {
-          "text": "腳印",
+          "text": "脚印",
           "text_hk": "腳印",
           "text_tw": "腳印",
           "text_cn": "脚印",
@@ -1882,7 +1882,7 @@
           "exactEnd": 27.43
         },
         {
-          "text": "沙發",
+          "text": "沙发",
           "text_hk": "沙發",
           "text_tw": "沙發",
           "text_cn": "沙发",
@@ -1894,7 +1894,7 @@
           "exactEnd": 28.097
         },
         {
-          "text": "後面",
+          "text": "后面",
           "text_hk": "後面",
           "text_tw": "後面",
           "text_cn": "后面",
@@ -1930,7 +1930,7 @@
           "exactEnd": 30.033
         },
         {
-          "text": "餅乾",
+          "text": "饼干",
           "text_hk": "餅乾",
           "text_tw": "餅乾",
           "text_cn": "饼干",

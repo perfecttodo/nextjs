@@ -967,7 +967,7 @@
       "exactAudioUrl": "./assets/audio/story_002_cn_exact.mp3",
       "tokens": [
         {
-          "text": "小鴨子",
+          "text": "小鸭子",
           "text_hk": "小鴨子",
           "text_tw": "小鴨子",
           "text_cn": "小鸭子",
@@ -979,7 +979,7 @@
           "exactEnd": 0.937
         },
         {
-          "text": "學",
+          "text": "学",
           "text_hk": "學",
           "text_tw": "學",
           "text_cn": "学",
@@ -1053,7 +1053,7 @@
           "exactEnd": 4.372
         },
         {
-          "text": "鴨媽媽",
+          "text": "鸭妈妈",
           "text_hk": "鴨媽媽",
           "text_tw": "鴨媽媽",
           "text_cn": "鸭妈妈",
@@ -1065,7 +1065,7 @@
           "exactEnd": 5.099
         },
         {
-          "text": "帶著",
+          "text": "带著",
           "text_hk": "帶著",
           "text_tw": "帶著",
           "text_cn": "带著",
@@ -1077,7 +1077,7 @@
           "exactEnd": 5.686
         },
         {
-          "text": "黃色",
+          "text": "黄色",
           "text_hk": "黃色",
           "text_tw": "黃色",
           "text_cn": "黄色",
@@ -1101,7 +1101,7 @@
           "exactEnd": 6.66
         },
         {
-          "text": "小鴨子",
+          "text": "小鸭子",
           "text_hk": "小鴨子",
           "text_tw": "小鴨子",
           "text_cn": "小鸭子",
@@ -1113,7 +1113,7 @@
           "exactEnd": 7.527
         },
         {
-          "text": "來到",
+          "text": "来到",
           "text_hk": "來到",
           "text_tw": "來到",
           "text_cn": "来到",
@@ -1125,7 +1125,7 @@
           "exactEnd": 8.134
         },
         {
-          "text": "小河邊",
+          "text": "小河边",
           "text_hk": "小河邊",
           "text_tw": "小河邊",
           "text_cn": "小河边",
@@ -1151,7 +1151,7 @@
           "isBreak": true
         },
         {
-          "text": "小鴨子",
+          "text": "小鸭子",
           "text_hk": "小鴨子",
           "text_tw": "小鴨子",
           "text_cn": "小鸭子",
@@ -1163,7 +1163,7 @@
           "exactEnd": 10.723
         },
         {
-          "text": "撲通",
+          "text": "扑通",
           "text_hk": "撲通",
           "text_tw": "撲通",
           "text_cn": "扑通",
@@ -1175,7 +1175,7 @@
           "exactEnd": 11.305
         },
         {
-          "text": "一聲",
+          "text": "一声",
           "text_hk": "一聲",
           "text_tw": "一聲",
           "text_cn": "一声",
@@ -1187,7 +1187,7 @@
           "exactEnd": 11.897
         },
         {
-          "text": "跳進",
+          "text": "跳进",
           "text_hk": "跳進",
           "text_tw": "跳進",
           "text_cn": "跳进",
@@ -1199,7 +1199,7 @@
           "exactEnd": 12.539
         },
         {
-          "text": "水裡",
+          "text": "水里",
           "text_hk": "水裡",
           "text_tw": "水裡",
           "text_cn": "水里",
@@ -1257,7 +1257,7 @@
           "exactEnd": 14.82
         },
         {
-          "text": "學會了",
+          "text": "学会了",
           "text_hk": "學會了",
           "text_tw": "學會了",
           "text_cn": "学会了",
@@ -1295,7 +1295,7 @@
           "isBreak": true
         },
         {
-          "text": "河裡",
+          "text": "河里",
           "text_hk": "河裡",
           "text_tw": "河裡",
           "text_cn": "河里",
@@ -1319,7 +1319,7 @@
           "exactEnd": 18.058
         },
         {
-          "text": "小魚",
+          "text": "小鱼",
           "text_hk": "小魚",
           "text_tw": "小魚",
           "text_cn": "小鱼",
@@ -1331,7 +1331,7 @@
           "exactEnd": 18.705
         },
         {
-          "text": "游過來",
+          "text": "游过来",
           "text_hk": "游過來",
           "text_tw": "游過來",
           "text_cn": "游过来",
@@ -1354,7 +1354,7 @@
           "exactEnd": 19.677
         },
         {
-          "text": "開心",
+          "text": "开心",
           "text_hk": "開心",
           "text_tw": "開心",
           "text_cn": "开心",
@@ -1390,7 +1390,7 @@
           "exactEnd": 21.023
         },
         {
-          "text": "小鴨子",
+          "text": "小鸭子",
           "text_hk": "小鴨子",
           "text_tw": "小鴨子",
           "text_cn": "小鸭子",
@@ -1414,7 +1414,7 @@
           "exactEnd": 22.582
         },
         {
-          "text": "轉圈圈",
+          "text": "转圈圈",
           "text_hk": "轉圈圈",
           "text_tw": "轉圈圈",
           "text_cn": "转圈圈",

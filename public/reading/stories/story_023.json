@@ -1207,7 +1207,7 @@
       "exactAudioUrl": "./assets/audio/story_023_cn_exact.mp3",
       "tokens": [
         {
-          "text": "端午節",
+          "text": "端午节",
           "text_hk": "端午節",
           "text_tw": "端午節",
           "text_cn": "端午节",
@@ -1219,7 +1219,7 @@
           "exactEnd": 0.837
         },
         {
-          "text": "賽龍舟",
+          "text": "赛龙舟",
           "text_hk": "賽龍舟",
           "text_tw": "賽龍舟",
           "text_cn": "赛龙舟",
@@ -1234,7 +1234,7 @@
           "isBreak": true
         },
         {
-          "text": "農曆",
+          "text": "农历",
           "text_hk": "農曆",
           "text_tw": "農曆",
           "text_cn": "农历",
@@ -1282,7 +1282,7 @@
           "exactEnd": 4.387
         },
         {
-          "text": "端午節",
+          "text": "端午节",
           "text_hk": "端午節",
           "text_tw": "端午節",
           "text_cn": "端午节",
@@ -1305,7 +1305,7 @@
           "exactEnd": 5.404
         },
         {
-          "text": "海邊",
+          "text": "海边",
           "text_hk": "海邊",
           "text_tw": "海邊",
           "text_cn": "海边",
@@ -1317,7 +1317,7 @@
           "exactEnd": 5.981
         },
         {
-          "text": "傳來",
+          "text": "传来",
           "text_hk": "傳來",
           "text_tw": "傳來",
           "text_cn": "传来",
@@ -1329,7 +1329,7 @@
           "exactEnd": 6.583
         },
         {
-          "text": "陣陣",
+          "text": "阵阵",
           "text_hk": "陣陣",
           "text_tw": "陣陣",
           "text_cn": "阵阵",
@@ -1341,7 +1341,7 @@
           "exactEnd": 7.185
         },
         {
-          "text": "響亮",
+          "text": "响亮",
           "text_hk": "響亮",
           "text_tw": "響亮",
           "text_cn": "响亮",
@@ -1365,7 +1365,7 @@
           "exactEnd": 8.184
         },
         {
-          "text": "鑼鼓聲",
+          "text": "锣鼓声",
           "text_hk": "鑼鼓聲",
           "text_tw": "鑼鼓聲",
           "text_cn": "锣鼓声",
@@ -1403,7 +1403,7 @@
           "exactEnd": 10.703
         },
         {
-          "text": "彩繪",
+          "text": "彩绘",
           "text_hk": "彩繪",
           "text_tw": "彩繪",
           "text_cn": "彩绘",
@@ -1415,7 +1415,7 @@
           "exactEnd": 11.345
         },
         {
-          "text": "龍舟",
+          "text": "龙舟",
           "text_hk": "龍舟",
           "text_tw": "龍舟",
           "text_cn": "龙舟",
@@ -1439,7 +1439,7 @@
           "exactEnd": 12.399
         },
         {
-          "text": "離弦",
+          "text": "离弦",
           "text_hk": "離弦",
           "text_tw": "離弦",
           "text_cn": "离弦",
@@ -1486,7 +1486,7 @@
           "exactEnd": 14.095
         },
         {
-          "text": "選手們",
+          "text": "选手们",
           "text_hk": "選手們",
           "text_tw": "選手們",
           "text_cn": "选手们",
@@ -1510,7 +1510,7 @@
           "exactEnd": 15.549
         },
         {
-          "text": "口號",
+          "text": "口号",
           "text_hk": "口號",
           "text_tw": "口號",
           "text_cn": "口号",
@@ -1522,7 +1522,7 @@
           "exactEnd": 16.151
         },
         {
-          "text": "齊心",
+          "text": "齐心",
           "text_hk": "齊心",
           "text_tw": "齊心",
           "text_cn": "齐心",
@@ -1572,7 +1572,7 @@
           "isBreak": true
         },
         {
-          "text": "岸邊",
+          "text": "岸边",
           "text_hk": "岸邊",
           "text_tw": "岸邊",
           "text_cn": "岸边",
@@ -1596,7 +1596,7 @@
           "exactEnd": 19.686
         },
         {
-          "text": "觀眾",
+          "text": "观众",
           "text_hk": "觀眾",
           "text_tw": "觀眾",
           "text_cn": "观众",
@@ -1608,7 +1608,7 @@
           "exactEnd": 20.258
         },
         {
-          "text": "一邊",
+          "text": "一边",
           "text_hk": "一邊",
           "text_tw": "一邊",
           "text_cn": "一边",
@@ -1632,7 +1632,7 @@
           "exactEnd": 21.417
         },
         {
-          "text": "香噴噴",
+          "text": "香喷喷",
           "text_hk": "香噴噴",
           "text_tw": "香噴噴",
           "text_cn": "香喷喷",
@@ -1656,7 +1656,7 @@
           "exactEnd": 22.661
         },
         {
-          "text": "糉子",
+          "text": "粽子",
           "text_hk": "粽子",
           "text_tw": "粽子",
           "text_cn": "粽子",
@@ -1679,7 +1679,7 @@
           "exactEnd": 23.483
         },
         {
-          "text": "一邊",
+          "text": "一边",
           "text_hk": "一邊",
           "text_tw": "一邊",
           "text_cn": "一边",
@@ -1691,7 +1691,7 @@
           "exactEnd": 24.02
         },
         {
-          "text": "大聲",
+          "text": "大声",
           "text_hk": "大聲",
           "text_tw": "大聲",
           "text_cn": "大声",
@@ -1726,7 +1726,7 @@
           "exactEnd": 25.489
         },
         {
-          "text": "展現了",
+          "text": "展现了",
           "text_hk": "展現了",
           "text_tw": "展現了",
           "text_cn": "展现了",
@@ -1738,7 +1738,7 @@
           "exactEnd": 26.246
         },
         {
-          "text": "團結",
+          "text": "团结",
           "text_hk": "團結",
           "text_tw": "團結",
           "text_cn": "团结",
