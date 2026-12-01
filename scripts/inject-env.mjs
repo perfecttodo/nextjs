@@ -10,7 +10,7 @@ const ENV_CONFIG = {
   ENABLED: true,                 // 總開關（設為 false 可一鍵移除所有注入）
   SCRIPT_SRC: "/env-config.js",  // 要注入的腳本路徑
   INCLUDE_DIRS: [],              // 白名單目錄（如 ["hktaxi", "exam"]；留空 [] 表示全站所有目錄）
-  EXCLUDE_DIRS: [],              // 排除目錄（如 ["resume"]）
+  EXCLUDE_DIRS: ['/'],              // 排除目錄（如 ["resume"]）
 };
 // ===================================================
 
