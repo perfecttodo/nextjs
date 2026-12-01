@@ -1685,8 +1685,7 @@ document.body.addEventListener('click', (e) => {
 });
 
 if (typeof PluginManager !== 'undefined') {
-  PluginManager.registerMeta({ id: 'watermark', src: './plugins/watermark.js', titles: { hk: '🏷️ 來源浮水印', tw: '🏷️ 來源浮水印', cn: '🏷️ 来源水印', en: '🏷️ Source Watermark' }, descs: { hk: '螢幕右側顯示微模糊網站來源標記', tw: '螢幕右側顯示微模糊網站來源標記', cn: '屏幕右侧显示微模糊网站来源标记', en: 'Subtle vertical source mark on right edge' } });
-  PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js', titles: { hk: '☁️ Google Drive 同步', tw: '☁️ Google Drive 同步', cn: '☁️ Google Drive 同步', en: '☁️ Google Drive Sync' }, descs: { hk: '啟用後可在錄音庫備份或還原家庭錄音', tw: '啟用後可在錄音庫備份或還原家庭錄音', cn: '启用后可在录音库备份或还原家庭录音', en: 'Backup & restore recordings via Google Drive' } });
+PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js', titles: { hk: '☁️ Google Drive 同步', tw: '☁️ Google Drive 同步', cn: '☁️ Google Drive 同步', en: '☁️ Google Drive Sync' }, descs: { hk: '啟用後可在錄音庫備份或還原家庭錄音', tw: '啟用後可在錄音庫備份或還原家庭錄音', cn: '启用后可在录音库备份或还原家庭录音', en: 'Backup & restore recordings via Google Drive' } });
   PluginManager.registerMeta({
     id: 'leaderboard',
     src: './plugins/leaderboard.js',
