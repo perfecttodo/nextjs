@@ -31,11 +31,11 @@ body.sim-land{width:100vh;height:100vw;transform:rotate(90deg) translateY(-100%)
 .song-item:hover{border-color:#64748b}.song-item.act{background:#1d4ed8;color:#fff;border-color:#60a5fa}
 .drawer select,.opt-btn,.act-btn{width:100%;padding:10px;border-radius:8px;border:none;font-weight:bold;font-size:0.88rem;cursor:pointer}
 .drawer select{background:#0f172a;color:#fff;border:1px solid #475569}.opt-btn{background:#334155;color:#cbd5e1}.opt-btn.on{background:#8b5cf6;color:#fff}
-.pri{background:#3b82f6;color:#fff}.pri:disabled{opacity:0.5}.acc{background:#10b981;color:#064e3b}.rst{background:#475569;color:#fff}
+.act-btn{transition:transform 0.1s,box-shadow 0.2s,filter 0.2s}.act-btn:active{transform:scale(0.95);filter:brightness(1.15)}.pri{background:#3b82f6;color:#fff}.pri.run{background:#1d4ed8;box-shadow:0 0 0 3px rgba(59,130,246,0.65),0 4px 14px rgba(59,130,246,0.5)}.acc{background:#10b981;color:#064e3b}.acc.run{background:#059669;color:#fff;box-shadow:0 0 0 3px rgba(16,185,129,0.65),0 4px 14px rgba(16,185,129,0.5)}.fre{background:#f59e0b;color:#451a03}.fre.run{background:#d97706;color:#fff;box-shadow:0 0 0 3px rgba(245,158,11,0.65),0 4px 14px rgba(245,158,11,0.5)}.rst{background:#475569;color:#fff}.cell.prs .dot,.key.prs{background:#38bdf8!important;color:#0f172a!important;transform:scale(1.08)}
 .pc-tip{font-size:0.74rem;color:#94a3b8;line-height:1.45;margin-top:auto;background:#0f172a;padding:8px;border-radius:6px}
 @media(min-width:900px){.fab,.mask,.rot-btn{display:none!important}.drawer{width:245px;flex-shrink:0}}
 @media(max-width:899px){.pc-tip{display:none}.fab{position:fixed;top:50%;transform:translateY(-50%);z-index:30;background:rgba(30,41,59,0.92);color:#fff;border:1px solid #475569;padding:12px 7px;font-weight:bold;font-size:0.8rem;cursor:pointer;writing-mode:vertical-rl;letter-spacing:2px}.fab-l{left:0;border-radius:0 10px 10px 0;border-left:none}.fab-r{right:0;border-radius:10px 0 0 10px;border-right:none}.drawer{position:fixed;top:0;bottom:0;width:255px;z-index:40;border-radius:0;transition:transform 0.28s}.drw-l{left:0;transform:translateX(-100%)}.drw-l.open{transform:translateX(0)}.drw-r{right:0;transform:translateX(100%)}.drw-r.open{transform:translateX(0)}.mask{position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:35}}
-.hide{display:none!important}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#0f172a;border-radius:4px}::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}::-webkit-scrollbar-thumb:hover{background:#475569}*{scrollbar-width:thin;scrollbar-color:#334155 #0f172a}.hide{display:none!important}
 </style></head>
 <body>
   <div class="top-bar">
@@ -56,6 +56,7 @@ body.sim-land{width:100vh;height:100vw;transform:rotate(90deg) translateY(-100%)
       <h3>🎛️ 播放與控制</h3>
       <button id="bD" class="act-btn pri">🔊 播放示範</button>
       <button id="bP" class="act-btn acc">🎯 模仿練習</button>
+      <button id="bF" class="act-btn fre">🎹 自由模式</button>
       <label>播放速度</label>
       <select id="spd"><option value="0.5">🐢 0.5x 慢速</option><option value="0.75">🚶 0.75x 稍慢</option><option value="1" selected>⚡ 1.0x 原速</option><option value="1.25">🏃 1.25x 稍快</option><option value="1.5">🚀 1.5x 挑戰</option></select>
       <button id="bL" class="opt-btn on">🔁 單曲循環：開啟</button>
@@ -82,38 +83,72 @@ var PNO = [
   { n: 'A#4',f: 466.2, t: 'b', k: 'U' }, { n: 'B4',  f: 493.9, t: 'w', k: 'J' },
   { n: 'C5', f: 523.3, t: 'w', k: 'K' }
 ];
+function uStep(s, f, m) {
+  var stObj = UKE[s - 1];
+  return { k: 'u-' + s + '-' + f, m: m, s: s + '弦' + f + '品', f: stObj.f * Math.pow(2, f / 12) };
+}
+function pStep(n, m) {
+  var pObj = PNO.filter(function(x){ return x.n === n; })[0];
+  return { k: 'p-' + n, m: n, s: m + ' [' + pObj.k + ']', f: pObj.f };
+}
 var DB = {
   uke: [
-    { t: '入門 1：C 大調音階', ms: 500, st: [
-      { k: 'u-3-0', m: 'Do', s: '3弦0品', f: 261.6 }, { k: 'u-3-2', m: 'Re', s: '3弦2品', f: 293.7 },
-      { k: 'u-2-0', m: 'Mi', s: '2弦0品', f: 329.6 }, { k: 'u-2-1', m: 'Fa', s: '2弦1品', f: 349.2 },
-      { k: 'u-2-3', m: 'Sol',s: '2弦3品', f: 392.0 }, { k: 'u-1-0', m: 'La', s: '1弦0品', f: 440.0 },
-      { k: 'u-1-2', m: 'Si', s: '1弦2品', f: 493.9 }, { k: 'u-1-3', m: 'Do5',s: '1弦3品', f: 523.3 }
+    { t: '入門 1：C 大調完整音階 (上行+下行)', ms: 460, st: [
+      uStep(3,0,'Do'),uStep(3,2,'Re'),uStep(2,0,'Mi'),uStep(2,1,'Fa'),uStep(2,3,'Sol'),uStep(1,0,'La'),uStep(1,2,'Si'),uStep(1,3,'Do5'),
+      uStep(1,2,'Si'),uStep(1,0,'La'),uStep(2,3,'Sol'),uStep(2,1,'Fa'),uStep(2,0,'Mi'),uStep(3,2,'Re'),uStep(3,0,'Do')
     ]},
-    { t: '入門 2：小星星單音', ms: 480, st: [
-      { k: 'u-3-0', m: 'Do', s: '3弦0品', f: 261.6 }, { k: 'u-3-0', m: 'Do', s: '3弦0品', f: 261.6 },
-      { k: 'u-2-3', m: 'Sol',s: '2弦3品', f: 392.0 }, { k: 'u-2-3', m: 'Sol',s: '2弦3品', f: 392.0 },
-      { k: 'u-1-0', m: 'La', s: '1弦0品', f: 440.0 }, { k: 'u-1-0', m: 'La', s: '1弦0品', f: 440.0 },
-      { k: 'u-2-3', m: 'Sol',s: '2弦3品', f: 392.0 }
+    { t: '入門 2：小星星 (完整三段式)', ms: 440, st: [
+      uStep(3,0,'Do'),uStep(3,0,'Do'),uStep(2,3,'Sol'),uStep(2,3,'Sol'),uStep(1,0,'La'),uStep(1,0,'La'),uStep(2,3,'Sol'),
+      uStep(2,1,'Fa'),uStep(2,1,'Fa'),uStep(2,0,'Mi'),uStep(2,0,'Mi'),uStep(3,2,'Re'),uStep(3,2,'Re'),uStep(3,0,'Do'),
+      uStep(2,3,'Sol'),uStep(2,3,'Sol'),uStep(2,1,'Fa'),uStep(2,1,'Fa'),uStep(2,0,'Mi'),uStep(2,0,'Mi'),uStep(3,2,'Re'),
+      uStep(2,3,'Sol'),uStep(2,3,'Sol'),uStep(2,1,'Fa'),uStep(2,1,'Fa'),uStep(2,0,'Mi'),uStep(2,0,'Mi'),uStep(3,2,'Re'),
+      uStep(3,0,'Do'),uStep(3,0,'Do'),uStep(2,3,'Sol'),uStep(2,3,'Sol'),uStep(1,0,'La'),uStep(1,0,'La'),uStep(2,3,'Sol'),
+      uStep(2,1,'Fa'),uStep(2,1,'Fa'),uStep(2,0,'Mi'),uStep(2,0,'Mi'),uStep(3,2,'Re'),uStep(3,2,'Re'),uStep(3,0,'Do')
     ]},
-    { t: '進階 1：C-Am-F-G 分解', ms: 440, st: [
-      { k: 'u-3-0', m: 'C',  s: '3弦0品', f: 261.6 }, { k: 'u-2-0', m: 'C',  s: '2弦0品', f: 329.6 },
-      { k: 'u-1-3', m: 'C',  s: '1弦3品', f: 523.3 }, { k: 'u-4-2', m: 'Am', s: '4弦2品', f: 440.0 },
-      { k: 'u-3-0', m: 'Am', s: '3弦0品', f: 261.6 }, { k: 'u-1-0', m: 'Am', s: '1弦0品', f: 440.0 }
+    { t: '進階 1：C-Am-F-G 完整四和弦分解', ms: 400, st: [
+      uStep(3,0,'C'),uStep(2,0,'C'),uStep(1,3,'C'),uStep(2,0,'C'),
+      uStep(4,2,'Am'),uStep(3,0,'Am'),uStep(1,0,'Am'),uStep(3,0,'Am'),
+      uStep(4,2,'F'),uStep(2,1,'F'),uStep(1,0,'F'),uStep(2,1,'F'),
+      uStep(3,2,'G'),uStep(1,2,'G'),uStep(2,3,'G'),uStep(1,2,'G')
+    ]},
+    { t: '進階 2：蘭花草 (完整主歌旋律)', ms: 420, st: [
+      uStep(2,0,'Mi'),uStep(1,0,'La'),uStep(1,0,'La'),uStep(1,0,'La'),uStep(1,0,'La'),uStep(2,3,'Sol'),uStep(2,1,'Fa'),uStep(2,0,'Mi'),
+      uStep(2,1,'Fa'),uStep(2,0,'Mi'),uStep(3,2,'Re'),uStep(3,0,'Do'),uStep(3,2,'Re'),uStep(2,0,'Mi'),
+      uStep(2,0,'Mi'),uStep(1,0,'La'),uStep(1,0,'La'),uStep(1,0,'La'),uStep(1,0,'La'),uStep(2,3,'Sol'),uStep(2,1,'Fa'),uStep(2,0,'Mi'),
+      uStep(2,1,'Fa'),uStep(2,0,'Mi'),uStep(3,2,'Re'),uStep(3,2,'Re'),uStep(3,0,'Do')
+    ]},
+    { t: '進階 3：送別 / 長亭外 (完整版)', ms: 460, st: [
+      uStep(2,3,'Sol'),uStep(2,0,'Mi'),uStep(2,3,'Sol'),uStep(1,3,'Do5'),uStep(1,0,'La'),uStep(1,3,'Do5'),uStep(2,3,'Sol'),
+      uStep(2,3,'Sol'),uStep(3,0,'Do'),uStep(3,2,'Re'),uStep(2,0,'Mi'),uStep(3,2,'Re'),uStep(3,0,'Do'),uStep(3,2,'Re'),
+      uStep(2,3,'Sol'),uStep(2,0,'Mi'),uStep(2,3,'Sol'),uStep(1,3,'Do5'),uStep(1,2,'Si'),uStep(1,0,'La'),uStep(1,3,'Do5'),uStep(2,3,'Sol'),
+      uStep(2,3,'Sol'),uStep(3,2,'Re'),uStep(2,0,'Mi'),uStep(2,1,'Fa'),uStep(4,2,'Si7'),uStep(3,0,'Do')
     ]}
   ],
   pno: [
-    { t: '入門 1：C 大調音階', ms: 480, st: [
-      { k: 'p-C4', m: 'C4', s: 'Do [A]', f: 261.6 }, { k: 'p-D4', m: 'D4', s: 'Re [S]', f: 293.7 },
-      { k: 'p-E4', m: 'E4', s: 'Mi [D]', f: 329.6 }, { k: 'p-F4', m: 'F4', s: 'Fa [F]', f: 349.2 },
-      { k: 'p-G4', m: 'G4', s: 'Sol [G]',f: 392.0 }, { k: 'p-A4', m: 'A4', s: 'La [H]', f: 440.0 },
-      { k: 'p-B4', m: 'B4', s: 'Si [J]', f: 493.9 }, { k: 'p-C5', m: 'C5', s: 'Do5 [K]',f: 523.3 }
+    { t: '入門 1：C 大調完整音階 (上行+下行)', ms: 450, st: [
+      pStep('C4','Do'),pStep('D4','Re'),pStep('E4','Mi'),pStep('F4','Fa'),pStep('G4','Sol'),pStep('A4','La'),pStep('B4','Si'),pStep('C5','Do5'),
+      pStep('B4','Si'),pStep('A4','La'),pStep('G4','Sol'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('D4','Re'),pStep('C4','Do')
     ]},
-    { t: '入門 2：小星星旋律', ms: 480, st: [
-      { k: 'p-C4', m: 'C4', s: 'Do [A]', f: 261.6 }, { k: 'p-C4', m: 'C4', s: 'Do [A]', f: 261.6 },
-      { k: 'p-G4', m: 'G4', s: 'Sol [G]',f: 392.0 }, { k: 'p-G4', m: 'G4', s: 'Sol [G]',f: 392.0 },
-      { k: 'p-A4', m: 'A4', s: 'La [H]', f: 440.0 }, { k: 'p-A4', m: 'A4', s: 'La [H]', f: 440.0 },
-      { k: 'p-G4', m: 'G4', s: 'Sol [G]',f: 392.0 }
+    { t: '入門 2：小星星 (完整三段式)', ms: 440, st: [
+      pStep('C4','Do'),pStep('C4','Do'),pStep('G4','Sol'),pStep('G4','Sol'),pStep('A4','La'),pStep('A4','La'),pStep('G4','Sol'),
+      pStep('F4','Fa'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('E4','Mi'),pStep('D4','Re'),pStep('D4','Re'),pStep('C4','Do'),
+      pStep('G4','Sol'),pStep('G4','Sol'),pStep('F4','Fa'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('E4','Mi'),pStep('D4','Re'),
+      pStep('G4','Sol'),pStep('G4','Sol'),pStep('F4','Fa'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('E4','Mi'),pStep('D4','Re'),
+      pStep('C4','Do'),pStep('C4','Do'),pStep('G4','Sol'),pStep('G4','Sol'),pStep('A4','La'),pStep('A4','La'),pStep('G4','Sol'),
+      pStep('F4','Fa'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('E4','Mi'),pStep('D4','Re'),pStep('D4','Re'),pStep('C4','Do')
+    ]},
+    { t: '進階 1：歡樂頌 (貝多芬完整主題)', ms: 400, st: [
+      pStep('E4','Mi'),pStep('E4','Mi'),pStep('F4','Fa'),pStep('G4','Sol'),pStep('G4','Sol'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('D4','Re'),
+      pStep('C4','Do'),pStep('C4','Do'),pStep('D4','Re'),pStep('E4','Mi'),pStep('E4','Mi'),pStep('D4','Re'),pStep('D4','Re'),
+      pStep('E4','Mi'),pStep('E4','Mi'),pStep('F4','Fa'),pStep('G4','Sol'),pStep('G4','Sol'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('D4','Re'),
+      pStep('C4','Do'),pStep('C4','Do'),pStep('D4','Re'),pStep('E4','Mi'),pStep('D4','Re'),pStep('C4','Do'),pStep('C4','Do')
+    ]},
+    { t: '進階 2：兩隻老虎 (完整四樂句)', ms: 420, st: [
+      pStep('C4','Do'),pStep('D4','Re'),pStep('E4','Mi'),pStep('C4','Do'),pStep('C4','Do'),pStep('D4','Re'),pStep('E4','Mi'),pStep('C4','Do'),
+      pStep('E4','Mi'),pStep('F4','Fa'),pStep('G4','Sol'),pStep('E4','Mi'),pStep('F4','Fa'),pStep('G4','Sol'),
+      pStep('G4','Sol'),pStep('A4','La'),pStep('G4','Sol'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('C4','Do'),
+      pStep('G4','Sol'),pStep('A4','La'),pStep('G4','Sol'),pStep('F4','Fa'),pStep('E4','Mi'),pStep('C4','Do'),
+      pStep('C4','Do'),pStep('G4','Sol'),pStep('C4','Do'),pStep('C4','Do'),pStep('G4','Sol'),pStep('C4','Do')
     ]}
   ]
 };
@@ -134,7 +169,13 @@ function toggleLand() {
   if (el.requestFullscreen) { el.requestFullscreen().then(function(){ if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function(){ document.body.classList.add('sim-land'); }); }).catch(function(){ document.body.classList.toggle('sim-land'); }); }
   else { document.body.classList.toggle('sim-land'); }
 }
-function stop() { while (tms.length) clearTimeout(tms.pop()); document.getElementById('bD').disabled = false; }
+function setBtnState(m){
+    var bd=document.getElementById("bD"),bp=document.getElementById("bP"),bf=document.getElementById("bF");
+    if(bd){bd.classList.toggle("run",m==="demo");bd.textContent=m==="demo"?"🔊 示範播放中...":"🔊 播放示範";}
+    if(bp){bp.classList.toggle("run",m==="prac");bp.textContent=m==="prac"?"🎯 模仿練習中...":"🎯 模仿練習";}
+    if(bf){bf.classList.toggle("run",m==="free");bf.textContent=m==="free"?"🎹 自由模式中...":"🎹 自由模式";}
+  }
+  function stop() { while (tms.length) clearTimeout(tms.pop()); setBtnState('idle'); }
 function clr() {
   document.querySelectorAll('.cell,.key').forEach(function(e){ e.classList.remove('hint','demo'); });
   document.querySelectorAll('.card').forEach(function(e){ e.classList.remove('act','err'); });
@@ -142,18 +183,16 @@ function clr() {
 function ui(m) { if (m) document.getElementById('msg').textContent = m; document.getElementById('prg').textContent = idx + '/' + (song ? song.st.length : 0); }
 function lightStep(stepIndex) {
   clr();
-  var st = song.st[stepIndex];
-  if (!st) return;
+  var st = song.st[stepIndex]; if (!st) return;
   var card = document.getElementById('c-' + stepIndex);
   if (card) { card.classList.add('act'); card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }
-  var el = document.getElementById(st.k);
-  if (el) { el.classList.add('hint'); }
+  var el = document.getElementById(st.k); if (el) el.classList.add('hint');
   ui('🎯 第 ' + (stepIndex + 1) + '/' + song.st.length + ' 步：請按 ' + st.s);
 }
 function load(i) {
   stop(); curIdx = parseInt(i, 10) || 0;
   song = DB[inst][curIdx] || DB[inst][0];
-  idx = 0; mode = 'prac';
+  idx = 0; mode = 'prac'; setBtnState('prac');
   document.querySelectorAll('.song-item').forEach(function(el, k){ el.classList.toggle('act', k === curIdx); });
   var b = document.getElementById('steps'); b.innerHTML = '';
   for (var k = 0; k < song.st.length; k++) {
@@ -174,7 +213,7 @@ function demo() {
     d.innerHTML = '<b>' + x.m + '</b><br><small>' + x.s + '</small>';
     b.appendChild(d);
   }
-  idx = 0; mode = 'demo'; document.getElementById('bD').disabled = true;
+  idx = 0; mode = 'demo'; setBtnState('demo');
   var ms = Math.round(song.ms / rate);
   ui('🔊 示範播放中 (' + rate + 'x)...');
   for (var i = 0; i < song.st.length; i++) {
@@ -184,39 +223,32 @@ function demo() {
         play(st.f); clr();
         var cd = document.getElementById('c-' + stepIdx);
         if (cd) { cd.classList.add('act'); cd.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }
-        var el = document.getElementById(st.k);
-        if (el) el.classList.add('demo');
+        var el = document.getElementById(st.k); if (el) el.classList.add('demo');
         idx = stepIdx + 1; ui();
         if (stepIdx === song.st.length - 1) {
-          tms.push(setTimeout(function() {
-            if (loop && mode === 'demo') { demo(); }
-            else { load(curIdx); }
-          }, ms));
+          tms.push(setTimeout(function() { if (loop && mode === 'demo') demo(); else load(curIdx); }, ms));
         }
       }, stepIdx * ms));
     })(i);
   }
 }
-function prac() {
-  if (document.activeElement) document.activeElement.blur();
-  closeDrw(); load(curIdx);
-}
+function prac() { if (document.activeElement) document.activeElement.blur(); closeDrw(); load(curIdx); }
+function freeMode() { if (document.activeElement) document.activeElement.blur(); closeDrw(); stop(); clr(); mode = "free"; setBtnState("free"); ui("🎹 自由彈奏模式：隨意撥弦或按鍵創作吧！"); }
 function hit(k, f) {
   play(f);
-  if (mode === 'demo') { stop(); mode = 'prac'; }
-  var exp = song.st[idx];
-  if (!exp) return;
+  var el = document.getElementById(k);
+  if (el) { el.classList.add("prs"); setTimeout(function(){ el.classList.remove("prs"); }, 160); }
+  if (mode === "free") return;
+  if (mode === 'demo') { stop(); mode = 'prac'; setBtnState('prac'); }
+  var exp = song.st[idx]; if (!exp) return;
   var c = document.getElementById('c-' + idx);
   if (k === exp.k) {
     if (c) { c.classList.remove('act', 'err'); c.classList.add('done'); }
     idx++;
     if (idx >= song.st.length) {
       clr(); ui('🎉 完成整首！');
-      if (loop) { tms.push(setTimeout(function(){ load(curIdx); }, 450)); }
-      else { mode = 'idle'; }
-    } else {
-      lightStep(idx);
-    }
+      if (loop) tms.push(setTimeout(function(){ load(curIdx); }, 450)); else { mode = 'idle'; setBtnState('idle'); }
+    } else lightStep(idx);
   } else {
     if (c) { c.classList.add('err'); setTimeout(function(){ c.classList.remove('err'); }, 250); }
     ui('❌ 按錯了，目標是：' + exp.s);
@@ -271,7 +303,8 @@ function sw(t) {
   document.getElementById('spd').onchange = function(e) { rate = parseFloat(e.target.value) || 1; if (mode === 'demo') demo(); };
   document.getElementById('bL').onclick = function() { loop = !loop; this.classList.toggle('on', loop); this.textContent = loop ? '🔁 單曲循環：開啟' : '➡️ 單曲循環：關閉'; };
   document.getElementById('bD').onclick = demo;
-  document.getElementById('bP').onclick = prac;
+  document.getElementById("bP").onclick = prac; document.getElementById("bF").onclick = freeMode;
+  document.getElementById('bF').onclick = freeMode;
   document.getElementById('bR').onclick = function() { load(curIdx); closeDrw(); };
   document.addEventListener('keydown', function(e) {
     if (e.repeat) return;
