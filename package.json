@@ -12,8 +12,9 @@
     "db:seed": "tsx prisma/seed.ts",
     "deploy": "node deploy.js",
     "predev2": "node scripts/inject-all.mjs",
-    "prebuild": "node scripts/inject-all.mjs && node scripts/inject-watermark.mjs",
-    "predev3": "node scripts/inject-all.mjs && node scripts/inject-watermark.mjs"
+    "prebuild": "node scripts/inject-all.mjs && node scripts/inject-watermark.mjs && node scripts/inject-env.mjs",
+    "predev3": "node scripts/inject-all.mjs && node scripts/inject-watermark.mjs",
+    "predev4": "node scripts/inject-env.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.864.0",

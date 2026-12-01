@@ -13,8 +13,11 @@
  *  - currentPlayingFile / UI 同步              → 主程序
  *  - 数据清理（stopIfPlayingFrom）             → Core Adapter.unload
  */
+
+const clientId = localStorage.getItem('GOOGLE_CLIENT_ID');
+const scopes = localStorage.getItem('GOOGLE_SCOPES');
 window.MP3GoogleDriveConfig = {
-    clientId: '549479258392-sqhd7s6eoh4mej72r71ui1apehn31he8.apps.googleusercontent.com'
+    clientId: clientId
 };
 
 (function () {
