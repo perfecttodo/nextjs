@@ -1,14 +1,22 @@
 {
   "uke": [
-    { "id": "uke-scale",    "title": "入門 1：C 大調完整音階",         "file": "uke-scale.json" },
-    { "id": "uke-star",     "title": "入門 2：小星星 (完整三段式)",     "file": "uke-star.json" },
-    { "id": "uke-orchid",   "title": "進階 1：蘭花草 (完整四樂句)",     "file": "uke-orchid.json" },
-    { "id": "uke-farewell", "title": "進階 2：送別 / 長亭外 (完整版)",  "file": "uke-farewell.json" }
+    { "id": "uke-scale",    "title": "入門 1：C 大調完整音階",            "file": "uke-scale.json" },
+    { "id": "uke-star",     "title": "入門 2：小星星 (完整三段式)",        "file": "uke-star.json" },
+    { "id": "uke-orchid",   "title": "進階 1：蘭花草 (完整四樂句)",        "file": "uke-orchid.json" },
+    { "id": "uke-farewell", "title": "進階 2：送別 / 長亭外 (完整版)",     "file": "uke-farewell.json" },
+    { "id": "uke-moon",     "title": "進階 3：月亮代表我的心 (完整版)",    "file": "uke-moon.json" },
+    { "id": "uke-bday",     "title": "進階 4：生日快樂歌 (完整四樂句)",    "file": "uke-bday.json" },
+    { "id": "uke-canon",    "title": "進階 5：卡農 / Canon in C (經典旋律)","file": "uke-canon.json" },
+    { "id": "uke-chords",   "title": "進階 6：C-Am-F-G 流行四和弦分解",  "file": "uke-chords.json" }
   ],
   "pno": [
-    { "id": "pno-scale", "title": "入門 1：C 大調完整音階",         "file": "pno-scale.json" },
-    { "id": "pno-star",  "title": "入門 2：小星星 (完整三段式)",     "file": "pno-star.json" },
-    { "id": "pno-ode",   "title": "進階 1：歡樂頌 (貝多芬完整主題)","file": "pno-ode.json" },
-    { "id": "pno-tiger", "title": "進階 2：兩隻老虎 (完整四樂句)",  "file": "pno-tiger.json" }
+    { "id": "pno-scale", "title": "入門 1：C 大調完整音階",            "file": "pno-scale.json" },
+    { "id": "pno-star",  "title": "入門 2：小星星 (完整三段式)",        "file": "pno-star.json" },
+    { "id": "pno-ode",   "title": "進階 1：歡樂頌 (貝多芬完整主題)",   "file": "pno-ode.json" },
+    { "id": "pno-tiger", "title": "進階 2：兩隻老虎 (完整四樂句)",     "file": "pno-tiger.json" },
+    { "id": "pno-moon",  "title": "進階 3：月亮代表我的心 (完整版)",    "file": "pno-moon.json" },
+    { "id": "pno-canon", "title": "進階 4：卡農 / Canon in C (經典主題)","file": "pno-canon.json" },
+    { "id": "pno-bday",  "title": "進階 5：生日快樂歌 (完整四樂句)",    "file": "pno-bday.json" },
+    { "id": "pno-mary",  "title": "進階 6：瑪麗有隻小綿羊 (完整變奏版)","file": "pno-mary.json" }
   ]
 }
