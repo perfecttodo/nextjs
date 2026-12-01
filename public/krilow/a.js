@@ -223,8 +223,8 @@ function hit(k,f){
   }
   if(mode==='idle'||!song)return;if(mode==='demo'){stop();mode='prac';setBtnState('prac');savePrefs();}
   var exp=song.st[idx];if(!exp)return;var c=document.getElementById('c-'+idx);
-  if(k===exp.k){if(c){c.classList.remove('act','err');c.classList.add('done');}idx++;if(idx>=song.st.length){clr();ui('🎉 完成整首！');if(loop)tms.push(setTimeout(function(){load(curIdx);},450));else{mode='idle';setBtnState('idle');savePrefs();}}else lightStep(idx);}
-  else{if(c){c.classList.add('err');setTimeout(function(){c.classList.remove('err');},250);}ui('❌ 按錯了，目標：'+exp.s);}
+  if(k===exp.k){if(c){c.classList.remove('act','err');c.classList.add('done');}idx++;if(idx>=song.st.length){clr();ui('🎉 太棒啦！你是音樂小天才！');if(loop)tms.push(setTimeout(function(){load(curIdx);},450));else{mode='idle';setBtnState('idle');savePrefs();}}else lightStep(idx);}
+  else{if(c){c.classList.add('err');setTimeout(function(){c.classList.remove('err');},250);}ui('加油！試試看按亮黃燈的：'+exp.s);}
 }
 function sw(t,tIdx,cb){
   inst=t;savePrefs();document.getElementById('tU').classList.toggle('act',t==='uke');document.getElementById('tP').classList.toggle('act',t==='pno');
