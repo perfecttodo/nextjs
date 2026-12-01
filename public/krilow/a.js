@@ -246,7 +246,7 @@ function setHand(h){
   hand=h;savePrefs();applyPrefsUI();buildUkeBoard();
   if(song&&inst==='uke'){
     song.st=song.st.map(function(it){
-      var pts=it.k.split('-'),sN=parseInt(pts,10),fN=parseInt(pts,10),col=hand==='right'?fN:(5-fN);
+      var pts=it.k.split('-'),sN=parseInt(pts.slice(1,2).pop(),10),fN=parseInt(pts.slice(2,3).pop(),10),col=hand==='right'?fN:(5-fN);
       return{k:it.k,m:it.m,s:sN+'弦'+fN+'品 ['+getKs(UKE[sN-1])[col]+']',f:it.f};
     });
     if(mode==='prac')lightStep(idx);
