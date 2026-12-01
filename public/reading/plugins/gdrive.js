@@ -4,16 +4,19 @@ PluginManager.define('gdrive', (() => {
   const NS = 'reading_gdrive_';
   const KEY_TOKEN = NS + 'token';
   const KEY_CFG = NS + 'cfg_v1';
+  const KEY_USER_HINT = NS + 'user_hint'; // 用于静默续期的提示邮箱
 
-  // ★ 硬编码，忽略 localStorage.GOOGLE_SCOPES 里的旧值
-  //   drive.file 是「非受限范围」，无需 Google 审核，invalid_scope 不会再出现
+  // 硬编码 scope，避免 invalid_scope
   const FIXED_SCOPES = 'https://www.googleapis.com/auth/drive.file';
-  const SCOPE_VERSION = 'v2';
+  const SCOPE_VERSION = 'v3-persistent'; // 版本号更新，使旧 token 失效
 
-  // 启动时强制清掉可能残留的旧 token 和旧 scope 配置
+  // 启动时清理旧版本的非持久化 token
   try {
-    localStorage.removeItem(KEY_TOKEN);
-    localStorage.removeItem('GOOGLE_SCOPES');
+    const oldToken = JSON.parse(localStorage.getItem(KEY_TOKEN) || 'null');
+    if (oldToken && oldToken.scopeVersion !== SCOPE_VERSION) {
+      localStorage.removeItem(KEY_TOKEN);
+      console.log('[GDrive] 旧版本 token 已清除，将使用持久化新版本');
+    }
   } catch (e) {}
 
   const state = { authorized: false, uploading: false };
@@ -29,6 +32,7 @@ PluginManager.define('gdrive', (() => {
   let lastStatusMsg = '';
   let lastStatusTone = 'info';
   let gisScriptPromise = null;
+  let firstInteractionHandler = null;
 
   let cfg = Object.assign(
     { folderId: '', folderName: '預設根目錄' },
@@ -39,21 +43,20 @@ PluginManager.define('gdrive', (() => {
     try { localStorage.setItem(KEY_CFG, JSON.stringify(cfg)); } catch (e) {}
   }
 
-  /* ==================== 診斷日誌 ==================== */
+  /* ==================== 诊断日志 ==================== */
 
   (function printDiagnostics() {
     const cid = (localStorage.getItem('GOOGLE_CLIENT_ID') || '').trim();
-    console.log('%c[GDrive 診斷]', 'color:#4F46E5;font-weight:bold', {
+    const hint = localStorage.getItem(KEY_USER_HINT) || '(未设置)';
+    console.log('%c[GDrive 持久化诊断]', 'color:#4F46E5;font-weight:bold', {
       origin: window.location.origin,
       clientId: cid || '(空)',
       clientIdValid: /\.apps\.googleusercontent\.com$/.test(cid),
       scope: FIXED_SCOPES,
       scopeVersion: SCOPE_VERSION,
-      localStorageGOOGLE_SCOPES: localStorage.getItem('GOOGLE_SCOPES')
+      userHint: hint,
+      cachedToken: !!localStorage.getItem(KEY_TOKEN)
     });
-    if (!cid) console.warn('[GDrive] 未設定 GOOGLE_CLIENT_ID，請設定後重新整理');
-    else if (!/\.apps\.googleusercontent\.com$/.test(cid))
-      console.warn('[GDrive] GOOGLE_CLIENT_ID 格式不正確，應以 .apps.googleusercontent.com 結尾');
   })();
 
   /* ==================== 設定 ==================== */
@@ -64,7 +67,7 @@ PluginManager.define('gdrive', (() => {
   }
 
   function getScopes() {
-    return FIXED_SCOPES;  // 永遠只用 drive.file
+    return FIXED_SCOPES;
   }
 
   function setStatus(msg, tone = 'info') {
@@ -82,34 +85,47 @@ PluginManager.define('gdrive', (() => {
     }
   }
 
-  /* ==================== Token ==================== */
+  /* ==================== Token 持久化（核心） ==================== */
 
   function saveToken(token, expiresInSec) {
+    // 提前 60 秒过期，确保不会用到临界 token
     tokenExpiresAt = Date.now() + (expiresInSec || 3600) * 1000 - 60000;
     try {
       localStorage.setItem(KEY_TOKEN, JSON.stringify({
         token,
         expiresAt: tokenExpiresAt,
-        scopeVersion: SCOPE_VERSION
+        scopeVersion: SCOPE_VERSION,
+        savedAt: Date.now()
       }));
-    } catch (e) {}
+      console.log(`[GDrive] Token 已持久化，有效期至 ${new Date(tokenExpiresAt).toLocaleString()}`);
+    } catch (e) {
+      console.warn('[GDrive] Token 持久化失败:', e);
+    }
   }
+
   function loadCachedToken() {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY_TOKEN) || 'null');
-      if (!saved || !saved.token || saved.expiresAt <= Date.now()) return null;
+      if (!saved || !saved.token) return null;
       if (saved.scopeVersion !== SCOPE_VERSION) {
         localStorage.removeItem(KEY_TOKEN);
         return null;
       }
+      if (saved.expiresAt <= Date.now()) {
+        // 已过期，保留记录用于静默续期
+        return null;
+      }
       tokenExpiresAt = saved.expiresAt;
+      console.log(`[GDrive] 从缓存加载 Token，有效期至 ${new Date(tokenExpiresAt).toLocaleString()}`);
       return saved.token;
     } catch (e) { return null; }
   }
+
   function clearCachedToken() {
     tokenExpiresAt = 0;
     try { localStorage.removeItem(KEY_TOKEN); } catch (e) {}
   }
+
   function tokenValid() { return !!accessToken && Date.now() < tokenExpiresAt; }
 
   /* ==================== GIS ==================== */
@@ -169,7 +185,7 @@ PluginManager.define('gdrive', (() => {
     return tokenClient;
   }
 
-  function requestToken(promptMode, timeoutMs) {
+  function requestToken(promptMode, timeoutMs, extraParams = {}) {
     return new Promise((resolve, reject) => {
       const waiter = {
         resolve: v => { clearTimeout(waiter.timer); resolve(v); },
@@ -182,10 +198,12 @@ PluginManager.define('gdrive', (() => {
       }, timeoutMs || 20000);
       tokenWaiters.push(waiter);
 
-      const prompt = promptMode === 'consent' ? 'consent' : '';
+      const params = Object.assign({
+        prompt: promptMode === 'consent' ? 'consent' : ''
+      }, extraParams);
 
       ensureTokenClient().then(() => {
-        try { tokenClient.requestAccessToken({ prompt }); }
+        try { tokenClient.requestAccessToken(params); }
         catch (e) {
           const i = tokenWaiters.indexOf(waiter);
           if (i >= 0) tokenWaiters.splice(i, 1);
@@ -198,6 +216,8 @@ PluginManager.define('gdrive', (() => {
       });
     });
   }
+
+  /* ==================== 静默续期（核心） ==================== */
 
   function renewTokenSilently() {
     if (tokenValid()) return Promise.resolve(accessToken);
@@ -212,7 +232,10 @@ PluginManager.define('gdrive', (() => {
     renewPromise = (async () => {
       if (Date.now() < silentCooldownUntil) throw new Error('靜默續期冷卻中');
       try {
-        const token = await requestToken('', 15000);
+        // ★ 关键：尝试使用用户邮箱 hint 进行静默续期
+        const hint = localStorage.getItem(KEY_USER_HINT) || undefined;
+        const extra = hint ? { hint } : {};
+        const token = await requestToken('', 15000, extra);
         setStatus('✅ Google Drive 授權已自動續期', 'success');
         return token;
       } catch (e) {
@@ -223,14 +246,53 @@ PluginManager.define('gdrive', (() => {
     return renewPromise;
   }
 
+  // ★ 监听首次用户交互，触发静默续期
+  function setupFirstInteractionRenewal() {
+    if (firstInteractionHandler) return; // 避免重复绑定
+    firstInteractionHandler = async () => {
+      // 移除监听器，只触发一次
+      document.removeEventListener('click', firstInteractionHandler);
+      document.removeEventListener('keydown', firstInteractionHandler);
+      document.removeEventListener('touchstart', firstInteractionHandler);
+      firstInteractionHandler = null;
+
+      // 如果 token 仍然有效，无需续期
+      if (tokenValid()) return;
+      console.log('[GDrive] 检测到用户交互，尝试静默续期…');
+      try {
+        await renewTokenSilently();
+      } catch (e) {
+        // 静默续期失败，不打扰用户；UI 会显示未授权状态
+        console.log('[GDrive] 交互时静默续期失败:', e.message);
+      }
+    };
+    document.addEventListener('click', firstInteractionHandler);
+    document.addEventListener('keydown', firstInteractionHandler);
+    document.addEventListener('touchstart', firstInteractionHandler);
+  }
+
   async function ensureAuthorized() {
     if (restorePromise) { try { await restorePromise; } catch (e) {} }
     if (tokenValid()) return accessToken;
-    try { return await renewTokenSilently(); }
-    catch (e) {
+
+    // 尝试从缓存加载
+    const cached = loadCachedToken();
+    if (cached) {
+      accessToken = cached;
+      state.authorized = true;
+      renderManagerSlot();
+      return accessToken;
+    }
+
+    // 尝试静默续期
+    try {
+      return await renewTokenSilently();
+    } catch (e) {
       state.authorized = false;
       renderManagerSlot();
       setStatus('授權已過期或未授權，請點擊「授權 Google Drive」', 'warn');
+      // 设置交互监听，以便用户下次点击时自动尝试续期
+      setupFirstInteractionRenewal();
       throw new Error('請先點擊「授權 Google Drive」完成授權');
     }
   }
@@ -238,19 +300,26 @@ PluginManager.define('gdrive', (() => {
   async function tryRestoreSession() {
     const clientId = getClientId();
     if (!clientId) { renderManagerSlot(); return false; }
+
+    // 1. 先尝试从缓存加载
     const cached = loadCachedToken();
     if (cached) {
       accessToken = cached;
       state.authorized = true;
       renderManagerSlot();
+      console.log('[GDrive] 已从缓存恢复授权');
       return true;
     }
+
+    // 2. 缓存无效，设置交互监听以进行静默续期
     state.authorized = false;
     renderManagerSlot();
+    setupFirstInteractionRenewal();
+    console.log('[GDrive] 未找到有效缓存，将在用户下次交互时尝试静默续期');
     return false;
   }
 
-  /* ==================== 網路層 ==================== */
+  /* ==================== 网络层 ==================== */
 
   const NET_RETRY_DELAYS = [1000, 3000];
   const CONNECT_TIMEOUT = 30000;
@@ -300,8 +369,13 @@ PluginManager.define('gdrive', (() => {
     if (!cid) { setStatus('⚠️ 找不到 localStorage.GOOGLE_CLIENT_ID', 'error'); return; }
     setStatus('正在開啟 Google 授權視窗…', 'info');
     try {
-      await requestToken('consent', 120000);
+      // 手动授权时，可尝试从 hint 预填邮箱
+      const hint = localStorage.getItem(KEY_USER_HINT) || undefined;
+      const extra = hint ? { hint } : {};
+      await requestToken('consent', 120000, extra);
       setStatus('✅ 已授權 Google Drive', 'success');
+      // 授权成功后，保存用户邮箱作为后续静默续期的 hint
+      // 注意：这里无法直接获取邮箱，需在回调中处理或由用户手动设置
     } catch (e) {
       const msg = String((e && e.message) || e);
       if (/invalid_scope/i.test(msg)) {
@@ -503,6 +577,12 @@ PluginManager.define('gdrive', (() => {
       restorePromise = null;
       tokenExpiresAt = 0;
       silentCooldownUntil = 0;
+      if (firstInteractionHandler) {
+        document.removeEventListener('click', firstInteractionHandler);
+        document.removeEventListener('keydown', firstInteractionHandler);
+        document.removeEventListener('touchstart', firstInteractionHandler);
+        firstInteractionHandler = null;
+      }
       const s = document.getElementById('gdrive-plugin-slot');
       if (s) s.innerHTML = '';
     },
