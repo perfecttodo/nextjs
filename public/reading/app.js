@@ -664,7 +664,7 @@ async function init() {
     const res = await fetch(`${LIST_API}?t=${Date.now()}`);
     allStories = await res.json();
     renderStoryList(allStories);
-  } catch (e) { storyGrid.innerHTML = '<p style="text-align:center;width:100%;">請先執行 generate_multilang.py</p>'; }
+  } catch (e) { storyGrid.innerHTML = '<p style="text-align:center;width:100%;">加載出錯，請檢查網絡。 </p>'; }
 }
 
 function getDisplayTitle(storyObj) {
