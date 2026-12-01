@@ -1,10 +1,14 @@
 {
   "uke": [
-    { "id": "uke-scale", "title": "入門 1：C 大調完整音階", "file": "uke-scale.json" },
-    { "id": "uke-star",  "title": "入門 2：小星星完整版",   "file": "uke-star.json" }
+    { "id": "uke-scale",    "title": "入門 1：C 大調完整音階",         "file": "uke-scale.json" },
+    { "id": "uke-star",     "title": "入門 2：小星星 (完整三段式)",     "file": "uke-star.json" },
+    { "id": "uke-orchid",   "title": "進階 1：蘭花草 (完整四樂句)",     "file": "uke-orchid.json" },
+    { "id": "uke-farewell", "title": "進階 2：送別 / 長亭外 (完整版)",  "file": "uke-farewell.json" }
   ],
   "pno": [
-    { "id": "pno-scale", "title": "入門 1：C 大調完整音階", "file": "pno-scale.json" },
-    { "id": "pno-ode",   "title": "進階 1：歡樂頌完整版",   "file": "pno-ode.json" }
+    { "id": "pno-scale", "title": "入門 1：C 大調完整音階",         "file": "pno-scale.json" },
+    { "id": "pno-star",  "title": "入門 2：小星星 (完整三段式)",     "file": "pno-star.json" },
+    { "id": "pno-ode",   "title": "進階 1：歡樂頌 (貝多芬完整主題)","file": "pno-ode.json" },
+    { "id": "pno-tiger", "title": "進階 2：兩隻老虎 (完整四樂句)",  "file": "pno-tiger.json" }
   ]
 }

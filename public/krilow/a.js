@@ -258,7 +258,7 @@ function parseSteps(t,rs){
       var sO=UKE[it.s-1],col=hand==='right'?it.f:(5-it.f);
       return{k:'u-'+it.s+'-'+it.f,m:it.m,s:it.s+'弦'+it.f+'品 ['+getKs(sO)[col]+']',f:sO.f*Math.pow(2,it.f/12)};
     }
-    var p=PNO.filter(function(x){return x.n===it.n;})||{f:261.6,k:''};
+    var p=PNO.filter(function(x){return x.n===it.n;}).pop()||{f:261.6,k:''};
     return{k:'p-'+it.n,m:it.n,s:(it.m||'')+' ['+p.k+']',f:p.f};
   });
 }
