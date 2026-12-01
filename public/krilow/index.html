@@ -56,7 +56,7 @@ body.sim-land{width:100vh;height:100vw;transform:rotate(90deg) translateY(-100%)
       <h3>🎛️ 播放與控制</h3>
       <button id="bD" class="act-btn pri">🔊 播放示範</button>
       <button id="bP" class="act-btn acc">🎯 模仿練習</button>
-      <button id="bF" class="act-btn fre">🎹 自由模式</button>
+      <button id="bF" class="act-btn fre">🎹 自由創作</button>
       <label>播放速度</label>
       <select id="spd"><option value="0.5">🐢 0.5x 慢速</option><option value="0.75">🚶 0.75x 稍慢</option><option value="1" selected>⚡ 1.0x 原速</option><option value="1.25">🏃 1.25x 稍快</option><option value="1.5">🚀 1.5x 挑戰</option></select>
       <button id="bL" class="opt-btn on">🔁 單曲循環：開啟</button>
@@ -89,8 +89,14 @@ function play(f){var C=window.AudioContext||window.webkitAudioContext;if(!C)retu
 function closeDrw(){document.getElementById('drwL').classList.remove('open');document.getElementById('drwR').classList.remove('open');document.getElementById('mask').classList.add('hide');}
 function openDrw(id){closeDrw();document.getElementById(id).classList.add('open');document.getElementById('mask').classList.remove('hide');}
 function toggleLand(){if(document.fullscreenElement){document.exitFullscreen();document.body.classList.remove('sim-land');return;}var el=document.documentElement;if(el.requestFullscreen){el.requestFullscreen().then(function(){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){document.body.classList.add('sim-land');});}).catch(function(){document.body.classList.toggle('sim-land');});}else{document.body.classList.toggle('sim-land');}}
-function setBtnState(m){var bd=document.getElementById('bD'),bp=document.getElementById('bP'),bf=document.getElementById('bF');if(bd){bd.classList.toggle('run',m==='demo');bd.textContent=m==='demo'?'🔊 示範中...':'🔊 播放示範';}if(bp){bp.classList.toggle('run',m==='prac');bp.textContent=m==='prac'?'🎯 練習中...':'🎯 模仿練習';}if(bf){bf.classList.toggle('run',m==='free');bf.textContent=m==='free'?'🎹 創作中...':'🎹 自由模式';}}
-function stop(){while(tms.length)clearTimeout(tms.pop());setBtnState('idle');}
+function setBtnState(m){
+    var bd=document.getElementById("bD"),bp=document.getElementById("bP"),bf=document.getElementById("bF");
+    if(bd){bd.classList.toggle("run",m==="demo");bd.textContent=m==="demo"?"⏹️ 停止示範":"🔊 播放示範";}
+    if(bp){bp.classList.toggle("run",m==="prac");bp.textContent=m==="prac"?"⏹️ 關閉練習":"🎯 模仿練習";}
+    if(bf){bf.classList.toggle("run",m==="free");bf.textContent=m==="free"?"⏹️ 關閉創作":"🎹 自由創作";}
+  }
+  function stop(){while(tms.length)clearTimeout(tms.pop());}
+  function idleMode(){stop();clr();mode="idle";setBtnState("idle");ui("⏸️ 已關閉模式（自由試音中，點擊右側按鈕開啟模式）");}
 function clr(){document.querySelectorAll('.cell,.key').forEach(function(e){e.classList.remove('hint','demo');});document.querySelectorAll('.card').forEach(function(e){e.classList.remove('act','err');});}
 function ui(m){if(m)document.getElementById('msg').textContent=m;document.getElementById('prg').textContent=idx+'/'+(song?song.st.length:0);}
 function lightStep(si){clr();var st=song.st[si];if(!st)return;var cd=document.getElementById('c-'+si);if(cd){cd.classList.add('act');cd.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});}var el=document.getElementById(st.k);if(el)el.classList.add('hint');ui('🎯 第 '+(si+1)+'/'+song.st.length+' 步：請按 '+st.s);}
@@ -107,9 +113,9 @@ function renderFreeSteps(){
   if(b.lastChild&&editPtr===-1)b.lastChild.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
   document.getElementById('prg').textContent='已錄 '+freeRec.length+' 音';
 }
-function freeMode(){if(document.activeElement)document.activeElement.blur();closeDrw();stop();clr();mode='free';freeRec=[];editPtr=-1;renderFreeSteps();setBtnState('free');ui('🎹 自由創作：已清空列表（點卡片覆蓋，點 × 刪除）');}
-function demo(){if(document.activeElement)document.activeElement.blur();closeDrw();stop();var b=document.getElementById('steps');b.innerHTML='';for(var k=0;k<song.st.length;k++){var x=song.st[k],d=document.createElement('div');d.className='card';d.id='c-'+k;d.innerHTML='<b>'+x.m+'</b><br><small>'+x.s+'</small>';b.appendChild(d);}idx=0;mode='demo';setBtnState('demo');var ms=Math.round(song.ms/rate);ui('🔊 示範播放中 ('+rate+'x)...');for(var i=0;i<song.st.length;i++){(function(si){tms.push(setTimeout(function(){var st=song.st[si];play(st.f);clr();var cd=document.getElementById('c-'+si);if(cd){cd.classList.add('act');cd.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});}var el=document.getElementById(st.k);if(el)el.classList.add('demo');idx=si+1;ui();if(si===song.st.length-1)tms.push(setTimeout(function(){if(loop&&mode==='demo')demo();else load(curIdx);},ms));},si*ms));})(i);}}
-function prac(){if(document.activeElement)document.activeElement.blur();closeDrw();load(curIdx);}
+function freeMode(){if(document.activeElement)document.activeElement.blur();closeDrw();if(mode==="free"){idleMode();return;}stop();clr();mode="free";freeRec=[];editPtr=-1;renderFreeSteps();setBtnState("free");ui("🎹 自由創作已開啟：按鍵開始記錄（再按一次按鈕關閉）");}
+function demo(){if(document.activeElement)document.activeElement.blur();closeDrw();if(mode==="demo"){idleMode();return;}stop();var b=document.getElementById('steps');b.innerHTML='';for(var k=0;k<song.st.length;k++){var x=song.st[k],d=document.createElement('div');d.className='card';d.id='c-'+k;d.innerHTML='<b>'+x.m+'</b><br><small>'+x.s+'</small>';b.appendChild(d);}idx=0;mode='demo';setBtnState('demo');var ms=Math.round(song.ms/rate);ui('🔊 示範播放中 ('+rate+'x)...');for(var i=0;i<song.st.length;i++){(function(si){tms.push(setTimeout(function(){var st=song.st[si];play(st.f);clr();var cd=document.getElementById('c-'+si);if(cd){cd.classList.add('act');cd.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});}var el=document.getElementById(st.k);if(el)el.classList.add('demo');idx=si+1;ui();if(si===song.st.length-1)tms.push(setTimeout(function(){if(loop&&mode==='demo')demo();else load(curIdx);},ms));},si*ms));})(i);}}
+function prac(){if(document.activeElement)document.activeElement.blur();closeDrw();if(mode==="prac"){idleMode();return;}load(curIdx);}
 function hit(k,f){
   play(f);var el=document.getElementById(k);if(el){el.classList.add('prs');setTimeout(function(){el.classList.remove('prs');},160);}
   if(mode==='free'){
@@ -119,7 +125,8 @@ function hit(k,f){
     if(editPtr>=0&&editPtr<freeRec.length){freeRec[editPtr]=recObj;editPtr++;if(editPtr>=freeRec.length)editPtr=-1;}else{freeRec.push(recObj);}
     renderFreeSteps();ui(editPtr>=0?'✏️ 已覆蓋！下一位置：第 '+(editPtr+1)+' 音':'🎹 已錄 '+freeRec.length+' 音');return;
   }
-  if(mode==='demo'){stop();mode='prac';setBtnState('prac');}
+  if(mode==="idle")return;
+  if(mode==="demo"){stop();mode="prac";setBtnState("prac");}
   var exp=song.st[idx];if(!exp)return;var c=document.getElementById('c-'+idx);
   if(k===exp.k){if(c){c.classList.remove('act','err');c.classList.add('done');}idx++;if(idx>=song.st.length){clr();ui('🎉 完成整首！');if(loop)tms.push(setTimeout(function(){load(curIdx);},450));else{mode='idle';setBtnState('idle');}}else lightStep(idx);}
   else{if(c){c.classList.add('err');setTimeout(function(){c.classList.remove('err');},250);}ui('❌ 按錯了，目標：'+exp.s);}
