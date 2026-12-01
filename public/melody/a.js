@@ -153,7 +153,7 @@ function load(i,cb){
   if(meta.custom&&meta.data){renderLoadedSong(meta.data);if(cb)cb();return;}
   if(CACHE[meta.id]){renderLoadedSong(CACHE[meta.id]);if(cb)cb();return;}
   ui('⏳ 載入曲譜：'+meta.title+'...');
-  fetch('/krilow/songs/'+meta.file).then(function(r){return r.json();}).then(function(j){
+  fetch('/melody/songs/'+meta.file).then(function(r){return r.json();}).then(function(j){
     var p={t:j.title||meta.title,ms:j.tempo||450,st:parseSteps(inst,j.steps||[])};
     CACHE[meta.id]=p;renderLoadedSong(p);if(cb)cb();
   }).catch(function(){ui('❌ 載入失敗：songs/'+meta.file);});
@@ -373,7 +373,7 @@ function openDrw(id){closeDrw();document.getElementById(id).classList.add('open'
     }
   });
   var sMode=mode,sIdx=curIdx;
-  fetch('/krilow/songs/index.json')
+  fetch('/melody/songs/index.json')
     .then(function(r){return r.json();})
     .then(function(data){
       MANIFEST.uke=data.uke||[];
