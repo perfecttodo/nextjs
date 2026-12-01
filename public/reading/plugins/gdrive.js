@@ -5,21 +5,22 @@ PluginManager.define('gdrive', (() => {
   const KEY_TOKEN = NS + 'token';
   const KEY_CFG = NS + 'cfg_v1';
   const KEY_AUTOSYNC = NS + 'autosync_v1';
+  const KEY_UI = NS + 'ui_v1';
 
   const FIXED_SCOPES = 'https://www.googleapis.com/auth/drive.file';
-  const SCOPE_VERSION = 'v4-logout-autosync';
+  const SCOPE_VERSION = 'v5-cloud-stream';
+  const BLOB_CACHE_SIZE = 5;
 
   try {
-    const oldToken = JSON.parse(localStorage.getItem(KEY_TOKEN) || 'null');
-    if (oldToken && oldToken.scopeVersion !== SCOPE_VERSION) {
-      localStorage.removeItem(KEY_TOKEN);
-    }
+    const t = JSON.parse(localStorage.getItem(KEY_TOKEN) || 'null');
+    if (t && t.scopeVersion !== SCOPE_VERSION) localStorage.removeItem(KEY_TOKEN);
   } catch (e) {}
 
   const state = {
     authorized: false,
     uploading: false,
-    syncing: false
+    syncing: false,
+    injecting: false
   };
 
   let accessToken = null;
@@ -53,26 +54,135 @@ PluginManager.define('gdrive', (() => {
     try { localStorage.setItem(KEY_AUTOSYNC, JSON.stringify(autoSync)); } catch (e) {}
   }
 
-  /* ==================== 診斷 ==================== */
+  // 面板折叠状态（默认展开）
+  let uiState = Object.assign(
+    { collapsed: false },
+    JSON.parse(localStorage.getItem(KEY_UI) || '{}')
+  );
+  function saveUI(patch) {
+    uiState = Object.assign({}, uiState, patch);
+    try { localStorage.setItem(KEY_UI, JSON.stringify(uiState)); } catch (e) {}
+  }
 
-  (function printDiagnostics() {
-    const cid = (localStorage.getItem('GOOGLE_CLIENT_ID') || '').trim();
-    console.log('%c[GDrive 診斷]', 'color:#4F46E5;font-weight:bold', {
-      origin: window.location.origin,
-      clientId: cid || '(空)',
-      scope: FIXED_SCOPES,
-      autosync: autoSync,
-      cachedToken: !!localStorage.getItem(KEY_TOKEN)
-    });
-  })();
+  /* ==================== LRU Blob 緩存 ==================== */
 
-  /* ==================== 基本 ==================== */
+  const blobCache = new Map();
+  function getCachedBlob(fileId) {
+    if (!blobCache.has(fileId)) return null;
+    const blob = blobCache.get(fileId);
+    blobCache.delete(fileId);
+    blobCache.set(fileId, blob);
+    return blob;
+  }
+  function setCachedBlob(fileId, blob) {
+    if (!blob) return;
+    if (blobCache.has(fileId)) blobCache.delete(fileId);
+    blobCache.set(fileId, blob);
+    while (blobCache.size > BLOB_CACHE_SIZE) {
+      const first = blobCache.keys().next().value;
+      blobCache.delete(first);
+    }
+  }
+  function clearBlobCache() { blobCache.clear(); }
+
+  let activeRec = null;
+  function revokeActiveRecUrl() {
+    if (activeRec && activeRec.url) {
+      try { URL.revokeObjectURL(activeRec.url); } catch (e) {}
+      try { delete activeRec.url; } catch (e) { activeRec.url = null; }
+    }
+    activeRec = null;
+  }
+
+  /* ==================== 雲端錄音注入 ==================== */
+
+  let cloudRecordings = [];
+  let originalGetAll = null;
+  let originalActivate = null;
+
+  function installInterceptors() {
+    if (!window.ParentVoice) return false;
+    if (originalGetAll) return true;
+
+    originalGetAll = window.ParentVoice.getAllRecordings.bind(window.ParentVoice);
+    originalActivate = window.ParentVoice.activateRecord.bind(window.ParentVoice);
+
+    window.ParentVoice.getAllRecordings = async function () {
+      const local = await originalGetAll();
+      if (!cloudRecordings.length) return local;
+      const localIds = new Set(local.map(r => String(r.id)));
+      const extra = cloudRecordings.filter(r => !localIds.has(String(r.id)));
+      return local.concat(extra);
+    };
+
+    window.ParentVoice.activateRecord = async function (rec) {
+      if (rec && rec.driveFileId) {
+        if (!rec.url) {
+          try { await ensureDriveUrl(rec); }
+          catch (e) {
+            setStatus('雲端錄音載入失敗：' + e.message, 'error');
+            throw e;
+          }
+        }
+        if (activeRec && activeRec !== rec) revokeActiveRecUrl();
+        activeRec = rec;
+      }
+      return originalActivate(rec);
+    };
+
+    console.log('[GDrive] ParentVoice 攔截已安裝');
+    return true;
+  }
+
+  function uninstallInterceptors() {
+    if (!window.ParentVoice) return;
+    if (originalGetAll) {
+      window.ParentVoice.getAllRecordings = originalGetAll;
+      originalGetAll = null;
+    }
+    if (originalActivate) {
+      window.ParentVoice.activateRecord = originalActivate;
+      originalActivate = null;
+    }
+  }
+
+  function tryInstallInterceptors(retries) {
+    if (installInterceptors()) return;
+    if (retries <= 0) {
+      console.warn('[GDrive] ParentVoice 遲遲未就緒，無法安裝攔截器');
+      return;
+    }
+    setTimeout(() => tryInstallInterceptors(retries - 1), 300);
+  }
+
+  async function ensureDriveUrl(rec) {
+    const fileId = rec.driveFileId;
+    let blob = getCachedBlob(fileId);
+    if (blob) {
+      setStatus('▶️ 從緩存載入「' + (rec.storyTitle || '') + '」', 'info');
+    } else {
+      setStatus('⏳ 從 Drive 串流「' + (rec.storyTitle || '') + '」…', 'info');
+      const res = await driveFetch(
+        `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`
+      );
+      if (!res.ok) throw new Error('下載失敗 HTTP ' + res.status);
+      const p = await res.json();
+      if (!p || !p.audioBase64) throw new Error('雲端檔案格式不正確');
+      const bin = atob(p.audioBase64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      blob = new Blob([arr], { type: p.audioMime || 'audio/webm' });
+      setCachedBlob(fileId, blob);
+    }
+    rec.url = URL.createObjectURL(blob);
+  }
+
+  /* ==================== 設定 ==================== */
 
   function getClientId() {
     try { return (localStorage.getItem('GOOGLE_CLIENT_ID') || '').trim(); }
     catch (e) { return ''; }
   }
-  function getScopes() { return FIXED_SCOPES; }
 
   function setStatus(msg, tone = 'info') {
     lastStatusMsg = msg || '';
@@ -95,19 +205,18 @@ PluginManager.define('gdrive', (() => {
     tokenExpiresAt = Date.now() + (expiresInSec || 3600) * 1000 - 60000;
     try {
       localStorage.setItem(KEY_TOKEN, JSON.stringify({
-        token, expiresAt: tokenExpiresAt,
-        scopeVersion: SCOPE_VERSION, savedAt: Date.now()
+        token, expiresAt: tokenExpiresAt, scopeVersion: SCOPE_VERSION, savedAt: Date.now()
       }));
     } catch (e) {}
   }
   function loadCachedToken() {
     try {
-      const saved = JSON.parse(localStorage.getItem(KEY_TOKEN) || 'null');
-      if (!saved || !saved.token) return null;
-      if (saved.scopeVersion !== SCOPE_VERSION) { localStorage.removeItem(KEY_TOKEN); return null; }
-      if (saved.expiresAt <= Date.now()) return null;
-      tokenExpiresAt = saved.expiresAt;
-      return saved.token;
+      const s = JSON.parse(localStorage.getItem(KEY_TOKEN) || 'null');
+      if (!s || !s.token) return null;
+      if (s.scopeVersion !== SCOPE_VERSION) { localStorage.removeItem(KEY_TOKEN); return null; }
+      if (s.expiresAt <= Date.now()) return null;
+      tokenExpiresAt = s.expiresAt;
+      return s.token;
     } catch (e) { return null; }
   }
   function clearCachedToken() {
@@ -135,14 +244,12 @@ PluginManager.define('gdrive', (() => {
   async function ensureTokenClient() {
     const clientId = getClientId();
     if (!clientId) throw new Error('未設定 GOOGLE_CLIENT_ID');
-    const scopes = getScopes();
-    const key = clientId + '|' + scopes;
+    const key = clientId + '|' + FIXED_SCOPES;
     if (tokenClient && tokenClientKey === key) return tokenClient;
-
     await loadGisScript();
     tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
-      scope: scopes,
+      scope: FIXED_SCOPES,
       callback: (response) => {
         const waiters = tokenWaiters; tokenWaiters = [];
         if (response && response.error) {
@@ -159,18 +266,18 @@ PluginManager.define('gdrive', (() => {
       },
       error_callback: (err) => {
         const waiters = tokenWaiters; tokenWaiters = [];
-        const type = (err && err.type) || 'unknown';
-        const msg = type === 'popup_closed' ? 'popup_closed'
-                  : type === 'popup_failed_to_open' ? 'popup_blocked'
-                  : ((err && err.message) || type);
-        waiters.forEach(w => w.reject(new Error(msg)));
+        const t = (err && err.type) || 'unknown';
+        const m = t === 'popup_closed' ? 'popup_closed'
+                : t === 'popup_failed_to_open' ? 'popup_blocked'
+                : ((err && err.message) || t);
+        waiters.forEach(w => w.reject(new Error(m)));
       }
     });
     tokenClientKey = key;
     return tokenClient;
   }
 
-  function requestToken(promptMode, timeoutMs, extraParams = {}) {
+  function requestToken(promptMode, timeoutMs) {
     return new Promise((resolve, reject) => {
       const waiter = {
         resolve: v => { clearTimeout(waiter.timer); resolve(v); },
@@ -182,11 +289,8 @@ PluginManager.define('gdrive', (() => {
         reject(new Error('授權回應逾時'));
       }, timeoutMs || 20000);
       tokenWaiters.push(waiter);
-
-      const params = Object.assign({ prompt: promptMode === 'consent' ? 'consent' : '' }, extraParams);
-
       ensureTokenClient().then(() => {
-        try { tokenClient.requestAccessToken(params); }
+        try { tokenClient.requestAccessToken({ prompt: promptMode === 'consent' ? 'consent' : '' }); }
         catch (e) {
           const i = tokenWaiters.indexOf(waiter);
           if (i >= 0) tokenWaiters.splice(i, 1);
@@ -237,8 +341,7 @@ PluginManager.define('gdrive', (() => {
   }
 
   async function tryRestoreSession() {
-    const clientId = getClientId();
-    if (!clientId) { renderManagerSlot(); return false; }
+    if (!getClientId()) { renderManagerSlot(); return false; }
     const cached = loadCachedToken();
     if (cached) {
       accessToken = cached;
@@ -289,13 +392,12 @@ PluginManager.define('gdrive', (() => {
     if (res.status === 401) {
       state.authorized = false;
       renderManagerSlot();
-      setStatus('授權已過期，請重新授權。', 'warn');
       throw new Error('Token expired');
     }
     return res;
   }
 
-  /* ==================== 上傳單筆（供手動與自動共用） ==================== */
+  /* ==================== 上傳 ==================== */
 
   async function uploadOneRecording(rec) {
     const b64 = await new Promise(resolve => {
@@ -306,22 +408,28 @@ PluginManager.define('gdrive', (() => {
       };
       rd.readAsDataURL(rec.blob);
     });
-    const data = Object.assign({}, rec, {
-      audioBase64: b64,
-      audioMime: rec.blob.type || 'audio/webm'
-    });
-    delete data.blob;
+
+    const content = { audioBase64: b64, audioMime: rec.blob.type || 'audio/webm' };
 
     const meta = {
       name: `KidsReading_${rec.storyTitle}_${rec.label}_${rec.id}.json`,
-      mimeType: 'application/json'
+      mimeType: 'application/json',
+      appProperties: {
+        recId: String(rec.id),
+        storyId: String(rec.storyId || ''),
+        storyTitle: String(rec.storyTitle || '').slice(0, 4000),
+        langId: String(rec.langId || ''),
+        langLabel: String(rec.langLabel || ''),
+        label: String(rec.label || ''),
+        createdAt: String(rec.createdAt || Date.now())
+      }
     };
     if (cfg.folderId) meta.parents = [cfg.folderId];
 
     const bd = '-------314159265358979';
     const body =
       `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}` +
-      `\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(data)}\r\n--${bd}--`;
+      `\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(content)}\r\n--${bd}--`;
 
     const res = await driveFetch(
       'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
@@ -334,36 +442,118 @@ PluginManager.define('gdrive', (() => {
     return res.ok;
   }
 
-  async function listCloudRecordingIds() {
+  async function uploadSelected() {
+    const ids = Array.from(document.querySelectorAll('.rec-batch-chk:checked')).map(e => e.value);
+    if (!ids.length) return setStatus('⚠️ 請先勾選要上傳的錄音', 'warn');
+    if (state.uploading) return;
+    state.uploading = true;
+    renderManagerSlot();
+    try {
+      const recs = (await ParentVoice.getAllRecordings()).filter(
+        r => ids.includes(r.id) && !r.driveFileId
+      );
+      if (!recs.length) return setStatus('⚠️ 勾選的都是雲端錄音，無需上傳', 'warn');
+      setStatus(`☁️ 正在上傳 ${recs.length} 筆錄音…`, 'info');
+      let ok = 0;
+      for (const rec of recs) {
+        try { if (await uploadOneRecording(rec)) ok++; } catch (e) {}
+      }
+      setStatus(`✅ 已上傳 ${ok} / ${recs.length} 筆`, 'success');
+    } catch (e) { setStatus('上傳失敗：' + e.message, 'error'); }
+    finally { state.uploading = false; renderManagerSlot(); }
+  }
+
+  /* ==================== 注入雲端錄音 ==================== */
+
+  async function listCloudFiles() {
     const pq = cfg.folderId ? `'${cfg.folderId}' in parents and ` : '';
     const q = encodeURIComponent(
       `${pq}name contains 'KidsReading_' and mimeType='application/json' and trashed=false`
     );
     const r = await driveFetch(
-      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=1000`
+      'https://www.googleapis.com/drive/v3/files' +
+      `?q=${q}&fields=files(id,name,appProperties,createdTime,size)&orderBy=createdTime desc&pageSize=200`
     );
-    const files = (await r.json()).files || [];
-    const ids = new Set();
-    files.forEach(f => {
-      const m = f.name.match(/^KidsReading_.*_([^_]+)\.json$/);
-      if (m) ids.add(m[1]);
-    });
-    return { ids, files };
+    const data = await r.json();
+    return data.files || [];
+  }
+
+  function recordFromDriveFile(f) {
+    const ap = f.appProperties || {};
+    let recId = ap.recId || null;
+    let storyTitle = ap.storyTitle || '';
+    let label = ap.label || '';
+    if (!recId) {
+      const m = f.name.match(/^KidsReading_(.*)_([^_]+)\.json$/);
+      if (!m) return null;
+      storyTitle = storyTitle || m[1];
+      label = label || m[2];
+      recId = 'drive_' + f.id;
+    }
+    return {
+      id: recId,
+      storyId: ap.storyId || '',
+      storyTitle: storyTitle || f.name,
+      langId: ap.langId || '',
+      langLabel: ap.langLabel || '',
+      label: label || '',
+      createdAt: Number(ap.createdAt) || new Date(f.createdTime || Date.now()).getTime(),
+      driveFileId: f.id,
+      isCloud: true,
+      blob: null,
+      timings: {},
+      size: Number(f.size) || 0
+    };
+  }
+
+  async function injectCloudRecordings() {
+    if (state.injecting) return;
+    if (!originalGetAll) {
+      setStatus('⚠️ ParentVoice 尚未就緒，請稍後再試', 'warn');
+      return;
+    }
+    state.injecting = true;
+    renderManagerSlot();
+    try {
+      setStatus('⏳ 讀取雲端錄音列表（僅元數據，不下載音頻）…', 'info');
+      const files = await listCloudFiles();
+      const local = await originalGetAll();
+      const localIds = new Set(local.map(x => String(x.id)));
+
+      const next = [];
+      let skipped = 0;
+      for (const f of files) {
+        const rec = recordFromDriveFile(f);
+        if (!rec) { skipped++; continue; }
+        if (localIds.has(String(rec.id))) { skipped++; continue; }
+        next.push(rec);
+      }
+      cloudRecordings = next;
+
+      setStatus(
+        `✅ 已注入 ${next.length} 筆雲端錄音` +
+        (skipped ? `（跳過 ${skipped} 筆已在本地）` : '') +
+        '，本機零佔用，播放時按需串流',
+        'success'
+      );
+      if (typeof renderManagerList === 'function') renderManagerList();
+    } catch (e) {
+      setStatus('注入失敗：' + e.message, 'error');
+    } finally {
+      state.injecting = false;
+      renderManagerSlot();
+    }
   }
 
   /* ==================== 自動同步 ==================== */
 
   function startAutoSync() {
     stopAutoSync();
-    if (!autoSync.enabled) return;
-    if (!state.authorized) return;
+    if (!autoSync.enabled || !state.authorized) return;
     const ms = Math.max(1, Number(autoSync.intervalMin) || 5) * 60 * 1000;
     autoSyncTimer = setInterval(() => {
-      if (state.authorized && tokenValid() && !state.syncing) {
-        performAutoSync();
-      }
+      if (state.authorized && tokenValid() && !state.syncing) performAutoSync();
     }, ms);
-    // 启动后 3 秒先跑一次，尽快对齐云端
     setTimeout(() => {
       if (state.authorized && tokenValid() && !state.syncing) performAutoSync();
     }, 3000);
@@ -374,16 +564,21 @@ PluginManager.define('gdrive', (() => {
   }
 
   async function performAutoSync() {
-    if (state.syncing) return;
-    if (!state.authorized || !tokenValid()) return;
+    if (state.syncing || !state.authorized || !tokenValid()) return;
     state.syncing = true;
     renderManagerSlot();
     try {
       setStatus('🔄 自動同步：檢查雲端…', 'info');
       const all = await ParentVoice.getAllRecordings();
-      const { ids: cloudIds } = await listCloudRecordingIds();
-      const toUpload = all.filter(r => !cloudIds.has(r.id));
-      if (toUpload.length === 0) {
+      const localOnly = all.filter(r => !r.driveFileId);
+      const files = await listCloudFiles();
+      const cloudIds = new Set();
+      for (const f of files) {
+        const ap = f.appProperties || {};
+        if (ap.recId) cloudIds.add(String(ap.recId));
+      }
+      const toUpload = localOnly.filter(r => !cloudIds.has(String(r.id)));
+      if (!toUpload.length) {
         setStatus('🔄 自動同步：雲端已是最新', 'success');
         return;
       }
@@ -394,7 +589,6 @@ PluginManager.define('gdrive', (() => {
         catch (e) { fail++; }
       }
       setStatus(`🔄 自動同步完成：成功 ${ok}，失敗 ${fail}`, fail ? 'warn' : 'success');
-      if (ok > 0 && typeof renderManagerList === 'function') renderManagerList();
     } catch (e) {
       setStatus('🔄 自動同步失敗：' + e.message, 'error');
     } finally {
@@ -411,40 +605,39 @@ PluginManager.define('gdrive', (() => {
   /* ==================== 登出 ==================== */
 
   async function handleLogout() {
-    const confirmed = await new Promise(resolve => {
-      if (typeof CustomUI !== 'undefined' && CustomUI.confirm) {
-        Promise.resolve(CustomUI.confirm({
+    const ok = typeof CustomUI !== 'undefined' && CustomUI.confirm
+      ? await Promise.resolve(CustomUI.confirm({
           title: '登出 Google Drive',
-          message: '將清除本機授權並嘗試撤銷 Google 授權。是否繼續？'
-        })).then(v => resolve(!!v));
-      } else {
-        resolve(window.confirm('確定登出 Google Drive？\n將清除本機授權，並嘗試撤銷 Google 授權。'));
-      }
-    });
-    if (!confirmed) return;
+          message: '將清除本機授權並嘗試撤銷 Google 授權，是否繼續？'
+        }))
+      : window.confirm('確定登出 Google Drive？');
+    if (!ok) return;
 
     stopAutoSync();
     try {
       if (accessToken && window.google && window.google.accounts && window.google.accounts.oauth2) {
         window.google.accounts.oauth2.revoke(accessToken, () => {});
       }
-    } catch (e) { /* 撤銷失敗不影響本地清理 */ }
+    } catch (e) {}
 
+    revokeActiveRecUrl();
+    clearBlobCache();
+    cloudRecordings = [];
     accessToken = null;
     tokenClient = null;
     tokenClientKey = '';
     clearCachedToken();
     state.authorized = false;
     saveAutoSync({ enabled: false });
+    if (typeof renderManagerList === 'function') renderManagerList();
     renderManagerSlot();
     setStatus('👋 已登出 Google Drive', 'success');
   }
 
-  /* ==================== 手動授權 ==================== */
+  /* ==================== 手動授權 / 資料夾 ==================== */
 
   async function triggerManualAuth() {
-    const cid = getClientId();
-    if (!cid) { setStatus('⚠️ 找不到 localStorage.GOOGLE_CLIENT_ID', 'error'); return; }
+    if (!getClientId()) { setStatus('⚠️ 找不到 GOOGLE_CLIENT_ID', 'error'); return; }
     setStatus('正在開啟 Google 授權視窗…', 'info');
     try {
       await requestToken('consent', 120000);
@@ -463,8 +656,6 @@ PluginManager.define('gdrive', (() => {
     }
   }
 
-  /* ==================== 資料夾 ==================== */
-
   async function pickFolder() {
     try {
       setStatus('⏳ 讀取 Drive 資料夾…', 'info');
@@ -472,8 +663,7 @@ PluginManager.define('gdrive', (() => {
       try {
         const q = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and trashed=false");
         const r = await driveFetch(
-          'https://www.googleapis.com/drive/v3/files' +
-          `?q=${q}&fields=files(id,name)&orderBy=name&pageSize=50`
+          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&orderBy=name&pageSize=50`
         );
         if (r.ok) folders = (await r.json()).files || [];
       } catch (e) {}
@@ -505,64 +695,6 @@ PluginManager.define('gdrive', (() => {
     } catch (e) { setStatus('資料夾操作失敗：' + e.message, 'error'); }
   }
 
-  /* ==================== 手動上傳 / 載入 ==================== */
-
-  async function uploadSelected() {
-    const ids = Array.from(document.querySelectorAll('.rec-batch-chk:checked')).map(e => e.value);
-    if (!ids.length) return setStatus('⚠️ 請先勾選要上傳的錄音', 'warn');
-    if (state.uploading) return;
-    state.uploading = true;
-    renderManagerSlot();
-    try {
-      const recs = (await ParentVoice.getAllRecordings()).filter(r => ids.includes(r.id));
-      setStatus(`☁️ 正在上傳 ${recs.length} 筆錄音…`, 'info');
-      let ok = 0;
-      for (const rec of recs) {
-        try { if (await uploadOneRecording(rec)) ok++; } catch (e) {}
-      }
-      setStatus(`✅ 已成功上傳 ${ok} / ${recs.length} 筆`, 'success');
-    } catch (e) { setStatus('上傳失敗：' + e.message, 'error'); }
-    finally { state.uploading = false; renderManagerSlot(); }
-  }
-
-  async function loadFromDrive() {
-    try {
-      setStatus('⏳ 搜尋雲端錄音中…', 'info');
-      const { files } = await listCloudRecordingIds();
-      if (!files.length) return setStatus('ℹ️ 資料夾內沒有錄音備份', 'warn');
-      setStatus(`✅ 找到 ${files.length} 筆雲端錄音`, 'success');
-      const box = document.getElementById('gdrive-cloud-files');
-      if (box) {
-        box.innerHTML =
-          `<div style="font-size:13px;font-weight:bold;color:#0369A1;margin:8px 0 4px;">☁️ 點擊載入到本機：</div>` +
-          files.map(f => `<div style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:6px 10px;border-radius:10px;margin-bottom:4px;border:1px solid #BAE6FD;gap:6px;"><span style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name.replace(/^KidsReading_|\.json$/g, '')}</span><button type="button" class="btn-mini" style="background:#0284C7;color:#fff;flex-shrink:0;" data-gd-import="${f.id}">⬇️ 載入</button></div>`).join('');
-      }
-    } catch (e) { setStatus('讀取列表失敗：' + e.message, 'error'); }
-  }
-
-  async function importOne(fid) {
-    try {
-      setStatus('⏳ 正在下載錄音…', 'info');
-      const r = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fid}?alt=media`);
-      const p = await r.json();
-      if (p && p.audioBase64) {
-        const bin = atob(p.audioBase64), arr = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        await ParentVoice.importRawRecord({
-          id: p.id || ('rec_' + Date.now()),
-          storyId: p.storyId, storyTitle: p.storyTitle,
-          langId: p.langId, langLabel: p.langLabel,
-          label: p.label,
-          blob: new Blob([arr], { type: p.audioMime || 'audio/webm' }),
-          timings: p.timings || {},
-          createdAt: p.createdAt || Date.now()
-        });
-        setStatus(`🎉 已載入「${p.storyTitle}」！`, 'success');
-        if (typeof renderManagerList === 'function') renderManagerList();
-      }
-    } catch (e) { setStatus('載入失敗：' + e.message, 'error'); }
-  }
-
   /* ==================== UI ==================== */
 
   function renderManagerSlot() {
@@ -573,17 +705,11 @@ PluginManager.define('gdrive', (() => {
     const statusColor = lastStatusTone === 'error' ? '#E11D48'
       : (lastStatusTone === 'success' ? '#059669'
       : (lastStatusTone === 'warn' ? '#D97706' : '#475569'));
-
     const intervalOptions = [1, 5, 15, 30, 60].map(m =>
       `<option value="${m}" ${Number(autoSync.intervalMin) === m ? 'selected' : ''}>${m} 分鐘</option>`
     ).join('');
 
-    slot.innerHTML = `<div style="background:#F0F9FF;border:2px solid #BAE6FD;border-radius:16px;padding:10px 12px;margin-bottom:10px;text-align:left;flex-shrink:0;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
-        <span style="font-size:14px;font-weight:bold;color:#0369A1;">☁️ Google Drive 雲端同步</span>
-        <button type="button" class="btn-mini" style="background:#fff;border:1px solid #CBD5E1;color:#475569;" data-gd-act="pick">📁 ${cfg.folderName}</button>
-      </div>
-
+    const body = `
       ${!cid ? `<div style="font-size:12px;color:#E11D48;font-weight:bold;margin-bottom:6px;">⚠️ 尚未偵測到 localStorage.GOOGLE_CLIENT_ID</div>` : ''}
 
       ${cid && !isAuthed ? `<button type="button" class="btn-mini" style="width:100%;background:#4F46E5;color:#fff;padding:8px;font-weight:bold;margin-bottom:6px;" data-gd-act="auth">🔑 授權 Google Drive</button>` : ''}
@@ -591,7 +717,7 @@ PluginManager.define('gdrive', (() => {
       ${isAuthed ? `
         <div style="display:flex;gap:8px;margin-bottom:8px;">
           <button type="button" class="btn-mini" style="flex:1;background:#0284C7;color:#fff;padding:8px;" data-gd-act="upload" ${state.uploading ? 'disabled' : ''}>⬆️ 上傳勾選</button>
-          <button type="button" class="btn-mini" style="flex:1;background:#10B981;color:#fff;padding:8px;" data-gd-act="load">⬇️ 從 Drive 載入</button>
+          <button type="button" class="btn-mini" style="flex:1;background:#8B5CF6;color:#fff;padding:8px;" data-gd-act="inject" ${state.injecting ? 'disabled' : ''}>🔗 注入雲端錄音</button>
         </div>
 
         <div style="background:#fff;border:1px solid #BAE6FD;border-radius:10px;padding:8px;margin-bottom:8px;">
@@ -604,40 +730,55 @@ PluginManager.define('gdrive', (() => {
             <select data-gd-act="autosync-interval" style="font-size:11px;border:1px solid #CBD5E1;border-radius:6px;padding:2px 4px;color:#334155;background:#fff;">${intervalOptions}</select>
           </div>
           <button type="button" class="btn-mini" style="width:100%;background:#F59E0B;color:#fff;padding:6px;font-size:11px;" data-gd-act="sync-now" ${state.syncing ? 'disabled' : ''}>⚡ 立即同步一次</button>
-          <div style="font-size:11px;color:#64748B;margin-top:6px;">開啟後會在背景比對本地與雲端，僅上傳雲端缺的錄音。</div>
+          <div style="font-size:11px;color:#64748B;margin-top:6px;">比對本地與雲端，僅上傳雲端缺的錄音。</div>
         </div>
 
         <button type="button" class="btn-mini" style="width:100%;background:#fff;border:1px solid #FECACA;color:#B91C1C;padding:7px;font-size:11px;" data-gd-act="logout">👋 登出 Google Drive</button>
       ` : ''}
 
       <div id="gdrive-status-line" style="font-size:12px;margin-top:6px;display:${lastStatusMsg ? 'block' : 'none'};color:${statusColor};">${lastStatusMsg}</div>
-      <div id="gdrive-cloud-files"></div>
+    `;
+
+    slot.innerHTML = `<div style="background:#F0F9FF;border:2px solid #BAE6FD;border-radius:16px;padding:10px 12px;margin-bottom:10px;text-align:left;flex-shrink:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span style="font-size:14px;font-weight:bold;color:#0369A1;">☁️ Google Drive 雲端同步</span>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <button type="button" class="btn-mini" style="background:#fff;border:1px solid #CBD5E1;color:#475569;" data-gd-act="pick">📁 ${cfg.folderName}</button>
+          <button type="button" class="btn-mini" style="background:#fff;border:1px solid #CBD5E1;color:#475569;padding:4px 8px;font-size:13px;line-height:1;" data-gd-act="toggle-collapse" title="${uiState.collapsed ? '展開' : '收起'}">${uiState.collapsed ? '▸' : '▾'}</button>
+        </div>
+      </div>
+      <div style="display:${uiState.collapsed ? 'none' : 'block'};margin-top:8px;">${body}</div>
     </div>`;
   }
 
   /* ==================== 事件 ==================== */
 
   document.body.addEventListener('click', (e) => {
-    const actBtn = e.target.closest('[data-gd-act]');
-    if (actBtn) {
-      const a = actBtn.dataset.gdAct;
+    const btn = e.target.closest('[data-gd-act]');
+    if (btn) {
+      const a = btn.dataset.gdAct;
       if (a === 'auth') triggerManualAuth();
       else if (a === 'pick') pickFolder();
       else if (a === 'upload') uploadSelected();
-      else if (a === 'load') loadFromDrive();
+      else if (a === 'inject') injectCloudRecordings();
       else if (a === 'logout') handleLogout();
       else if (a === 'sync-now') triggerManualSyncNow();
+      else if (a === 'toggle-collapse') {
+        saveUI({ collapsed: !uiState.collapsed });
+        renderManagerSlot();
+      }
       else if (a === 'toggle-autosync') {
-        const checked = actBtn.checked;
+        const checked = btn.checked;
+        if (checked && !state.authorized) {
+          setStatus('請先授權再開啟自動同步', 'warn');
+          saveAutoSync({ enabled: false });
+          renderManagerSlot();
+          return;
+        }
         saveAutoSync({ enabled: checked });
         if (checked) {
-          if (!state.authorized) {
-            setStatus('請先授權再開啟自動同步', 'warn');
-            saveAutoSync({ enabled: false });
-          } else {
-            setStatus(`🔁 自動同步已開啟（每 ${autoSync.intervalMin} 分鐘）`, 'success');
-            startAutoSync();
-          }
+          setStatus(`🔁 自動同步已開啟（每 ${autoSync.intervalMin} 分鐘）`, 'success');
+          startAutoSync();
         } else {
           setStatus('🔁 自動同步已關閉', 'warn');
           stopAutoSync();
@@ -645,8 +786,6 @@ PluginManager.define('gdrive', (() => {
         renderManagerSlot();
       }
     }
-    const impBtn = e.target.closest('[data-gd-import]');
-    if (impBtn) importOne(impBtn.dataset.gdImport);
   });
 
   document.body.addEventListener('change', (e) => {
@@ -661,12 +800,20 @@ PluginManager.define('gdrive', (() => {
     }
   });
 
-  /* ==================== 掛載 ==================== */
+  /* ==================== 掛載 / 卸載 ==================== */
 
   return {
-    mount: () => { renderManagerSlot(); tryRestoreSession(); },
+    mount: () => {
+      renderManagerSlot();
+      tryInstallInterceptors(20);
+      tryRestoreSession();
+    },
     unmount: () => {
       stopAutoSync();
+      uninstallInterceptors();
+      revokeActiveRecUrl();
+      clearBlobCache();
+      cloudRecordings = [];
       state.authorized = false;
       state.syncing = false;
       accessToken = null;
