@@ -23,7 +23,7 @@ var DICT={
     win:'🎉 太棒啦！获得 1 颗小星星！',err:'加油！试试看按亮黄灯的：',step:'🎯 请按：'
   },
   'en':{
-    btn:'🌐 EN',title:'🎵 NoteDot',lib:'🎵 NoteDot · Songs',uke:'🎸 Ukulele',pno:'🎹 Piano',
+    btn:'🌐 EN',title:'🎵 Melody',lib:'🎵 Melody · Songs',uke:'🎸 Ukulele',pno:'🎹 Piano',
     hR:'🤚 Right Hand',hL:'🫲 Left (Mirror)',ctrl:'🎛️ Controls',
     demo:'🔊 Demo',stopDemo:'⏹️ Stop Demo',prac:'🎯 Practice',stopPrac:'⏹️ Stop Practice',
     free:'🎹 Freestyle',stopFree:'⏹️ Stop Free',playRec:'▶️ Play Rec',saveRec:'💾 Save Song',

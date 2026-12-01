@@ -14,7 +14,7 @@
  *  - 数据清理（stopIfPlayingFrom）             → Core Adapter.unload
  */
 window.MP3GoogleDriveConfig = {
-    clientId: '802199089900-5n676d4hansnab5c66igukb1mch5m7m1.apps.googleusercontent.com'
+    clientId: '549479258392-sqhd7s6eoh4mej72r71ui1apehn31he8.apps.googleusercontent.com'
 };
 
 (function () {
