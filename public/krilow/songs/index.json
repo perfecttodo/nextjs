@@ -1,0 +1,10 @@
+{
+  "uke": [
+    { "id": "uke-scale", "title": "入門 1：C 大調完整音階", "file": "uke-scale.json" },
+    { "id": "uke-star",  "title": "入門 2：小星星完整版",   "file": "uke-star.json" }
+  ],
+  "pno": [
+    { "id": "pno-scale", "title": "入門 1：C 大調完整音階", "file": "pno-scale.json" },
+    { "id": "pno-ode",   "title": "進階 1：歡樂頌完整版",   "file": "pno-ode.json" }
+  ]
+}
