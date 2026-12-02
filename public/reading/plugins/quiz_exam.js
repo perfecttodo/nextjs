@@ -47,7 +47,78 @@ PluginManager.define('quiz_exam', (() => {
     return isEn ? '_'.repeat(units) : '＿'.repeat(units);
   }
 
+  const REQUIRE_READ_KEY = 'reading_quiz_require_read_v1';
+  const COMPLETED_READ_KEY = 'reading_kid_completed_stories_v1';
+
+  function isRequireReadEnabled() {
+    return localStorage.getItem(REQUIRE_READ_KEY) === 'true';
+  }
+
+  function getCompletedMap() {
+    try { return JSON.parse(localStorage.getItem(COMPLETED_READ_KEY) || '{}'); } catch (e) { return {}; }
+  }
+
+  function getCurLearnerId() {
+    return (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember)
+      ? FamilyManager.getActiveMember().id
+      : 'kid_default';
+  }
+
+  function getCurStory() {
+    if (window.currentStory) return window.currentStory;
+    try { if (typeof currentStory !== 'undefined' && currentStory) return currentStory; } catch (e) {}
+    return null;
+  }
+
+  function hasCompletedCurrentStory() {
+    const st = getCurStory(); if (!st || !st.id) return false;
+    const map = getCompletedMap();
+    const list = map[getCurLearnerId()] || [];
+    return list.includes(st.id);
+  }
+
+  function markCurrentStoryReadDone() {
+    const st = getCurStory(); if (!st || !st.id) return;
+    const map = getCompletedMap();
+    const uid = getCurLearnerId();
+    const list = Array.isArray(map[uid]) ? map[uid] : [];
+    if (!list.includes(st.id)) {
+      list.push(currentStory.id);
+      map[uid] = list;
+      try { localStorage.setItem(COMPLETED_READ_KEY, JSON.stringify(map)); } catch (e) {}
+    }
+    ensureQuizButton();
+    if (isRequireReadEnabled() && typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+      CustomUI.showToast(t('🎉 太棒了！朗讀完成，已解鎖「📝 測驗」！', '🎉 太棒了！朗读完成，已解锁「📝 测验」！', '🎉 Great job! Quiz unlocked!'));
+    }
+  }
+
+  // 在「⚙️ 高級設定」的測驗插件卡片下方注入專屬子設定開關
+  function injectPluginSubSetting() {
+    const body = document.getElementById('adv-settings-body');
+    if (!body || document.getElementById('quiz-plugin-subopt')) return;
+    const btn = body.querySelector("button[onclick*='quiz_exam']");
+    const row = btn ? btn.closest('.setting-row') : null;
+    if (!row) return;
+
+    const sub = document.createElement('div');
+    sub.id = 'quiz-plugin-subopt';
+    sub.style.cssText = 'margin:-2px 0 8px 0;padding:7px 10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;display:flex;align-items:center;justify-content:space-between;gap:8px;';
+    sub.innerHTML = '<label for="chk-quiz-req-read" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;">' +
+      '<input type="checkbox" id="chk-quiz-req-read" ' + (isRequireReadEnabled() ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
+      '<span>🔒 ' + t('需先完成「自己讀」才解鎖測驗', '需先完成「自己读」才解锁测验', 'Require "Read Along" before Quiz') + '</span>' +
+    '</label>';
+    row.insertAdjacentElement('afterend', sub);
+
+    sub.querySelector('#chk-quiz-req-read').addEventListener('change', (e) => {
+      localStorage.setItem(REQUIRE_READ_KEY, e.target.checked ? 'true' : 'false');
+      if (active && e.target.checked && !hasCompletedCurrentStory()) exitQuiz();
+      ensureQuizButton();
+    });
+  }
+
   function ensureQuizButton() {
+    injectPluginSubSetting();
     const readBtn = document.getElementById('btn-read-along');
     if (!readBtn || !readBtn.parentElement) return;
     let qBtn = document.getElementById('btn-story-quiz');
@@ -56,19 +127,32 @@ PluginManager.define('quiz_exam', (() => {
       qBtn.id = 'btn-story-quiz';
       qBtn.type = 'button';
       qBtn.className = readBtn.className;
-      qBtn.style.cssText = 'background:#FEF3C7;color:#92400E;border:2px solid #F59E0B;margin-left:6px;';
+      qBtn.style.marginLeft = '6px';
       readBtn.insertAdjacentElement('afterend', qBtn);
-      qBtn.addEventListener('click', () => { if (active) exitQuiz(); else startQuiz(); });
+      qBtn.addEventListener('click', () => {
+        if (active) { exitQuiz(); return; }
+        if (isRequireReadEnabled() && !hasCompletedCurrentStory()) {
+          if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+            CustomUI.showToast(t('🔒 請先點擊「🎤 自己讀」完成朗讀，即可解鎖測驗！', '🔒 请先点击「🎤 自己读」完成朗读，即可解锁测验！', '🔒 Please finish "Read Along" first to unlock Quiz!'));
+          }
+          return;
+        }
+        startQuiz();
+      });
     }
-    qBtn.innerHTML = '<span class="icon">' + (active ? '🚪' : '📝') + '</span><span class="label">' + (active ? t('退出測驗', '退出测验', 'Exit Quiz') : t('測驗', '测验', 'Quiz')) + '</span>';
-  }
 
-  function setTapToJumpState(enable) {
-    if (typeof tapToJump !== 'undefined') {
-      tapToJump = !!enable;
+    const locked = !active && isRequireReadEnabled() && !hasCompletedCurrentStory();
+    if (locked) {
+      qBtn.style.background = '#F1F5F9';
+      qBtn.style.color = '#64748B';
+      qBtn.style.border = '2px dashed #CBD5E1';
+      qBtn.innerHTML = '<span class="icon">🔒</span><span class="label">' + t('讀完解鎖測驗', '读完解锁测验', 'Read to Unlock') + '</span>';
+    } else {
+      qBtn.style.background = '#FEF3C7';
+      qBtn.style.color = '#92400E';
+      qBtn.style.border = '2px solid #F59E0B';
+      qBtn.innerHTML = '<span class="icon">' + (active ? '🚪' : '📝') + '</span><span class="label">' + (active ? t('退出測驗', '退出测验', 'Exit Quiz') : t('測驗', '测验', 'Quiz')) + '</span>';
     }
-    localStorage.setItem('reading_tapToJump', enable ? 'true' : 'false');
-    if (typeof applyUiLanguage === 'function') applyUiLanguage();
   }
 
   function startQuiz() {
@@ -126,12 +210,37 @@ PluginManager.define('quiz_exam', (() => {
     }
   }, true);
 
+  // 監聽小朋友「自己讀」完成（當錄音試聽面板打開時代表已完成本篇跟讀）
+  const recPanelEl = document.getElementById('record-panel');
+  if (recPanelEl && !recPanelEl.__qzObs) {
+    recPanelEl.__qzObs = true;
+    const obs = new MutationObserver(() => {
+      if (!recPanelEl.classList.contains('hidden')) {
+        markCurrentStoryReadDone();
+      }
+    });
+    obs.observe(recPanelEl, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  // 當打開設定抽屜時確保子設定開關已渲染
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-open-settings, #btn-open-settings-home, #adv-settings-toggle-hdr')) {
+      setTimeout(injectPluginSubSetting, 30);
+    }
+  });
+
   return { sPos, idx: item.idx, el: item.el, origHtml, answer: item.text, units, isEn, userVal: null, bankId: null, correct: null };
     });
 
     bankItems = slots.map((s, i) => ({ id: 'bk_' + i, word: s.answer, usedBySlotPos: null })).sort(() => Math.random() - 0.5);
     highlightActiveSlot();
     renderDockPanel();
+  }
+
+  function setTapToJumpState(enable) {
+    try { if (typeof tapToJump !== 'undefined') tapToJump = !!enable; } catch (e) {}
+    localStorage.setItem('reading_tapToJump', enable ? 'true' : 'false');
+    if (typeof applyUiLanguage === 'function') applyUiLanguage();
   }
 
   function exitQuiz() {
@@ -334,9 +443,11 @@ PluginManager.define('quiz_exam', (() => {
   });
 
   return {
-    mount: () => { ensureQuizButton(); },
+    mount: () => { ensureQuizButton(); injectPluginSubSetting(); },
+    onSettingsRender: () => { injectPluginSubSetting(); },
     unmount: () => { exitQuiz(); const b = document.getElementById('btn-story-quiz'); if (b) b.remove(); },
     onLangChange: () => { ensureQuizButton(); if (active) renderDockPanel(); },
-    onStoryOpen: () => { if (active) exitQuiz(); ensureQuizButton(); }
+    onStoryOpen: () => { if (active) exitQuiz(); ensureQuizButton(); },
+    onStoryComplete: () => { markCurrentStoryReadDone(); }
   };
 })());

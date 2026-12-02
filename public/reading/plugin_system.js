@@ -152,6 +152,7 @@ const PluginManager = (() => {
         renderSettingsSection();
       };
     }
+    notifyHook('onSettingsRender');
   }
 
   function notifyHook(hookName, payload) {
