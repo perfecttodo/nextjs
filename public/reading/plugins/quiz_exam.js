@@ -185,7 +185,7 @@ PluginManager.define('quiz_exam', (() => {
 
     const isEn = getLang() === 'en';
     const candidates = tokenEls
-      .map((el, idx) => ({ el, idx, text: (el.textContent || '').trim() }))
+      .map((el, idx) => ({ el, idx, tokenIdx: el.dataset.idx !== undefined ? Number(el.dataset.idx) : idx, text: (el.textContent || '').trim() }))
       .filter(item => item.text.length > 0 && !isPunctOrSpace(item.text));
 
     if (candidates.length < 3) return;
@@ -241,10 +241,10 @@ PluginManager.define('quiz_exam', (() => {
     }
   });
 
-  return { sPos, idx: item.idx, el: item.el, origHtml, answer: item.text, units, isEn, userVal: null, bankId: null, correct: null };
+  return { sPos, idx: item.idx, tokenIdx: item.tokenIdx, el: item.el, origHtml, answer: item.text, units, isEn, userVal: null, bankId: null, correct: null };
     });
 
-    bankItems = slots.map((s, i) => ({ id: 'bk_' + i, word: s.answer, usedBySlotPos: null })).sort(() => Math.random() - 0.5);
+    bankItems = slots.map((s, i) => ({ id: 'bk_' + i, word: s.answer, tokenIdx: s.tokenIdx, usedBySlotPos: null })).sort(() => Math.random() - 0.5);
     highlightActiveSlot();
     renderDockPanel();
   }
@@ -287,7 +287,34 @@ PluginManager.define('quiz_exam', (() => {
     });
   }
 
-  function speakQuizWord(word) {
+  function speakQuizWord(word, tokenIdx) {
+    try {
+      const rate = (typeof SPEEDS !== 'undefined' && typeof speedIdx !== 'undefined' && SPEEDS[speedIdx]) ? SPEEDS[speedIdx].rate : 1.0;
+      if (typeof tokenIdx === 'number' && !Number.isNaN(tokenIdx)) {
+        if (typeof useParentVoice !== 'undefined' && useParentVoice && typeof ParentVoice !== 'undefined' && ParentVoice.playParentSingleWord) {
+          if (ParentVoice.playParentSingleWord(tokenIdx, rate, () => {})) return;
+        }
+        if (typeof getCurrentTrack === 'function') {
+          const track = getCurrentTrack();
+          const tok = track && track.tokens ? track.tokens[tokenIdx] : null;
+          if (tok && tok.wordAudio) {
+            if (typeof wordPlayer !== 'undefined' && wordPlayer) {
+              wordPlayer.pause();
+              wordPlayer.src = tok.wordAudio;
+              wordPlayer.playbackRate = rate;
+              wordPlayer.play().catch(() => {});
+              return;
+            } else {
+              const a = new Audio(tok.wordAudio);
+              a.playbackRate = rate;
+              a.play().catch(() => {});
+              return;
+            }
+          }
+        }
+      }
+    } catch (e) {}
+
     if (!word || typeof window.speechSynthesis === 'undefined') return;
     try {
       window.speechSynthesis.cancel();
@@ -309,7 +336,7 @@ PluginManager.define('quiz_exam', (() => {
     if (!active || submitted) return;
     const item = bankItems.find(b => b.id === bankId);
     if (!item || item.usedBySlotPos !== null) return;
-    speakQuizWord(item.word);
+    speakQuizWord(item.word, item.tokenIdx);
     const slot = slots[activeSlotPos];
     if (!slot) return;
 
@@ -349,7 +376,7 @@ PluginManager.define('quiz_exam', (() => {
     if (!active || submitted) return;
     const slot = slots[sPos];
     if (!slot) return;
-    if (isSpeakSlotEnabled() && slot.answer) speakQuizWord(slot.answer);
+    if (isSpeakSlotEnabled() && slot.answer) speakQuizWord(slot.answer, slot.tokenIdx);
     if (slot.userVal && !(hintMode && slot.correct)) {
       const prev = bankItems.find(b => b.id === slot.bankId);
       if (prev) prev.usedBySlotPos = null;
