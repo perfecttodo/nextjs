@@ -11,6 +11,8 @@ PluginManager.define('quiz_exam', (() => {
   let bankItems = [];
   let activeSlotPos = 0;
   let submitted = false;
+  let isMutatingOwnDom = false;
+  let regenTimer = null;
 
   function getLang() {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
@@ -202,6 +204,7 @@ PluginManager.define('quiz_exam', (() => {
     activeSlotPos = 0;
     ensureQuizButton();
 
+    isMutatingOwnDom = true;
     slots = picked.map((item, sPos) => {
       const units = countDisplayUnits(item.text, isEn);
       const origHtml = item.el.innerHTML;
@@ -241,12 +244,37 @@ PluginManager.define('quiz_exam', (() => {
     }
   });
 
+  const storyContentEl = document.getElementById('story-content');
+  if (storyContentEl && !storyContentEl.__qzContentObs) {
+    storyContentEl.__qzContentObs = true;
+    const contentObs = new MutationObserver(() => {
+      if (!active || isMutatingOwnDom) return;
+      // 檢查原有空格是否已被主程式切換語言/字形時覆蓋還原
+      const stillHasSlots = storyContentEl.querySelector('[data-quiz-slot]');
+      if (!stillHasSlots) {
+        clearTimeout(regenTimer);
+        regenTimer = setTimeout(() => {
+          if (!active) return;
+          slots = [];
+          bankItems = [];
+          submitted = false;
+          startQuiz();
+          if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+            CustomUI.showToast(t('🔄 已隨語言/字形切換更新測驗題目', '🔄 已随语言/字形切换更新测验题目', '🔄 Quiz updated for new language/script'));
+          }
+        }, 80);
+      }
+    });
+    contentObs.observe(storyContentEl, { childList: true, subtree: true, characterData: true });
+  }
+
   return { sPos, idx: item.idx, tokenIdx: item.tokenIdx, el: item.el, origHtml, answer: item.text, units, isEn, userVal: null, bankId: null, correct: null };
     });
 
     bankItems = slots.map((s, i) => ({ id: 'bk_' + i, word: s.answer, tokenIdx: s.tokenIdx, usedBySlotPos: null })).sort(() => Math.random() - 0.5);
     highlightActiveSlot();
     renderDockPanel();
+    setTimeout(() => { isMutatingOwnDom = false; }, 30);
   }
 
   function setTapToJumpState(enable) {
@@ -256,6 +284,7 @@ PluginManager.define('quiz_exam', (() => {
   }
 
   function exitQuiz() {
+    isMutatingOwnDom = true;
     slots.forEach(s => {
       s.el.innerHTML = s.origHtml;
       s.el.style.cssText = '';
@@ -272,6 +301,7 @@ PluginManager.define('quiz_exam', (() => {
     const dock = document.getElementById('quiz-exam-dock');
     if (dock) dock.remove();
     ensureQuizButton();
+    setTimeout(() => { isMutatingOwnDom = false; }, 30);
   }
   function highlightActiveSlot() {
     slots.forEach((s, i) => {
@@ -490,7 +520,25 @@ PluginManager.define('quiz_exam', (() => {
     mount: () => { ensureQuizButton(); injectPluginSubSetting(); },
     onSettingsRender: () => { injectPluginSubSetting(); },
     unmount: () => { exitQuiz(); const b = document.getElementById('btn-story-quiz'); if (b) b.remove(); },
-    onLangChange: () => { ensureQuizButton(); if (active) renderDockPanel(); },
+    onLangChange: () => {
+      ensureQuizButton();
+      if (active) {
+        slots = [];
+        bankItems = [];
+        submitted = false;
+        setTimeout(() => {
+          if (!active) return;
+          if (isRequireReadEnabled() && !hasCompletedCurrentStory()) {
+            exitQuiz();
+          } else {
+            startQuiz();
+            if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+              CustomUI.showToast(t('🔄 已切換語音並更新測驗題目', '🔄 已切换语音并更新测验题目', '🔄 Voice switched, quiz regenerated'));
+            }
+          }
+        }, 60);
+      }
+    },
     onStoryOpen: () => { if (active) exitQuiz(); ensureQuizButton(); },
     onStoryComplete: () => { markCurrentStoryReadDone(); }
   };
