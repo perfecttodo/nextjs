@@ -1295,3 +1295,51 @@ body::-webkit-scrollbar {
   padding: 8px 16px !important;
   align-items: center !important;
 }
+
+/* ==================== 手機端首頁 header 防變形與工具按鈕單行橫滑優化 ==================== */
+@media (max-width: 680px) {
+  #view-list .top-bar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    text-align: left !important;
+  }
+
+  #view-list .top-bar h1 {
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  #view-list .top-bar .pref-bar {
+    order: 5 !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding-bottom: 2px !important;
+  }
+
+  #view-list .top-bar .pref-bar::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  #view-list .top-bar .pref-bar .btn-speed {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+    border-radius: 10px !important;
+    line-height: 1.2 !important;
+  }
+}
