@@ -985,16 +985,16 @@ html, body, #view-reader {
   box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35) !important;
 }
 
-/* ==================== #modal-settings 側邊滑出抽屜優化 ==================== */
+/* ==================== 純淨版增強：右側設定抽屜 + 成員欄不壓縮 ==================== */
 #modal-settings {
   display: flex !important;
   justify-content: flex-end !important;
   align-items: stretch !important;
   padding: 0 !important;
-  background: rgba(15, 23, 42, 0.20) !important;
+  background: rgba(15, 23, 42, 0.22) !important;
   opacity: 1;
   visibility: visible;
-  transition: opacity 0.25s ease, visibility 0.25s ease;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
 }
 
 #modal-settings.hidden {
@@ -1004,234 +1004,22 @@ html, body, #view-reader {
 }
 
 #modal-settings .modal-card {
-  width: min(340px, 82vw) !important;
-  max-width: min(340px, 82vw) !important;
+  width: min(330px, 84vw) !important;
+  max-width: min(330px, 84vw) !important;
   height: 100% !important;
   max-height: 100dvh !important;
   margin: 0 !important;
   border-radius: 0 !important;
   border: none !important;
   border-left: 1px solid #E2E8F0 !important;
-  box-shadow: -12px 0 36px rgba(15, 23, 42, 0.22) !important;
-  transform: translateX(0);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   overflow-y: auto !important;
-  padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+  padding: 14px 16px 24px 16px !important;
+  transform: translateX(0);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #modal-settings.hidden .modal-card {
   transform: translateX(100%) !important;
-}
-
-/* ==================== 設定抽屜吸頂標題列與緊湊高質感排版 ==================== */
-#modal-settings .modal-header,
-#modal-settings .modal-card > div:first-child {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 10 !important;
-  background: rgba(255, 255, 255, 0.96) !important;
-  backdrop-filter: blur(6px);
-  padding: 12px 0 10px 0 !important;
-  margin-top: -8px !important;
-  border-bottom: 1px solid #F1F5F9 !important;
-}
-
-#modal-settings .setting-row {
-  padding: 9px 0 !important;
-  border-bottom: 1px dashed #F1F5F9 !important;
-}
-
-/* ==================== 設定抽屜情景預設卡片與折疊分組 ==================== */
-body:has(#modal-settings:not(.hidden)) {
-  overflow: hidden !important;
-}
-
-.drawer-presets-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 10px 0 12px 0;
-}
-
-.drawer-preset-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 9px 10px;
-  border-radius: 14px;
-  border: 1.5px solid #E2E8F0;
-  background: #F8FAFC;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.18s ease;
-}
-
-.drawer-preset-btn:hover {
-  border-color: #F59E0B;
-  background: #FFFBEB;
-}
-
-.drawer-preset-btn strong {
-  font-size: 13px;
-  color: #1E293B;
-}
-
-.drawer-preset-btn span {
-  font-size: 11px;
-  color: #64748B;
-}
-
-/* ==================== 消除 PC 瀏覽器雙滾動條並美化細窄滾動條 ==================== */
-html, body {
-  height: 100%;
-  overflow: hidden !important;
-}
-
-#view-list,
-#view-reader {
-  height: 100dvh;
-  overflow-y: auto !important;
-  overflow-x: hidden;
-  scrollbar-gutter: stable;
-}
-
-/* 僅保留單一極簡細窄滾動條（6px 圓角半透明），消除系統預設粗灰雙滾動條 */
-#view-list::-webkit-scrollbar,
-#view-reader::-webkit-scrollbar,
-#modal-settings .modal-card::-webkit-scrollbar {
-  width: 6px;
-}
-
-#view-list::-webkit-scrollbar-track,
-#view-reader::-webkit-scrollbar-track,
-#modal-settings .modal-card::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-#view-list::-webkit-scrollbar-thumb,
-#view-reader::-webkit-scrollbar-thumb,
-#modal-settings .modal-card::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.45);
-  border-radius: 999px;
-}
-
-#view-list::-webkit-scrollbar-thumb:hover,
-#view-reader::-webkit-scrollbar-thumb:hover,
-#modal-settings .modal-card::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.75);
-}
-
-/* ==================== 懸浮自動顯隱極簡滾動條（macOS / iOS 風格） ==================== */
-html, body {
-  scrollbar-width: none !important;
-}
-html::-webkit-scrollbar,
-body::-webkit-scrollbar {
-  display: none !important;
-}
-
-#view-list,
-#view-reader,
-#modal-settings .modal-card,
-#manager-list {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-
-#view-list.is-scrolling,
-#view-reader.is-scrolling,
-#modal-settings .modal-card.is-scrolling,
-#manager-list.is-scrolling,
-#view-list:hover,
-#view-reader:hover,
-#modal-settings .modal-card:hover,
-#manager-list:hover {
-  scrollbar-color: rgba(120, 113, 108, 0.24) transparent;
-}
-
-#view-list::-webkit-scrollbar,
-#view-reader::-webkit-scrollbar,
-#modal-settings .modal-card::-webkit-scrollbar,
-#manager-list::-webkit-scrollbar {
-  width: 7px;
-  background: transparent;
-}
-
-#view-list::-webkit-scrollbar-track,
-#view-reader::-webkit-scrollbar-track,
-#modal-settings .modal-card::-webkit-scrollbar-track,
-#manager-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-#view-list::-webkit-scrollbar-thumb,
-#view-reader::-webkit-scrollbar-thumb,
-#modal-settings .modal-card::-webkit-scrollbar-thumb,
-#manager-list::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  background-clip: content-box;
-  transition: background-color 0.25s ease;
-}
-
-#view-list.is-scrolling::-webkit-scrollbar-thumb,
-#view-reader.is-scrolling::-webkit-scrollbar-thumb,
-#modal-settings .modal-card.is-scrolling::-webkit-scrollbar-thumb,
-#manager-list.is-scrolling::-webkit-scrollbar-thumb,
-#view-list:hover::-webkit-scrollbar-thumb,
-#view-reader:hover::-webkit-scrollbar-thumb,
-#modal-settings .modal-card:hover::-webkit-scrollbar-thumb,
-#manager-list:hover::-webkit-scrollbar-thumb {
-  background: rgba(120, 113, 108, 0.26);
-}
-
-#view-list::-webkit-scrollbar-thumb:hover,
-#view-reader::-webkit-scrollbar-thumb:hover,
-#modal-settings .modal-card::-webkit-scrollbar-thumb:hover,
-#manager-list::-webkit-scrollbar-thumb:hover {
-  background: rgba(87, 83, 78, 0.48);
-}
-
-/* ==================== 設定抽屜黃金平衡排版（兼顧單屏視野與 40px 舒適觸控熱區） ==================== */
-#modal-settings .modal-card {
-  width: min(330px, 84vw) !important;
-  max-width: min(330px, 84vw) !important;
-  padding: 12px 16px 20px 16px !important;
-}
-
-#modal-settings .modal-header,
-#modal-settings .modal-card > div:first-child {
-  padding: 8px 0 10px 0 !important;
-  margin-top: 0 !important;
-}
-
-#modal-settings .modal-card h3 {
-  font-size: 17px !important;
-  margin: 0 !important;
-}
-
-#modal-settings .drawer-presets-grid {
-  gap: 8px !important;
-  margin: 8px 0 10px 0 !important;
-}
-
-#modal-settings .drawer-preset-btn {
-  padding: 8px 10px !important;
-  border-radius: 12px !important;
-}
-
-#modal-settings .drawer-preset-btn strong {
-  font-size: 13px !important;
-}
-
-#modal-settings .drawer-preset-btn span {
-  font-size: 11px !important;
-}
-
-#modal-settings .settings-grid {
-  gap: 0 !important;
 }
 
 #modal-settings .setting-row {
@@ -1239,12 +1027,18 @@ body::-webkit-scrollbar {
   min-height: 40px !important;
 }
 
-#modal-settings .setting-row label {
-  font-size: 14px !important;
+#family-bar {
+  overflow-x: auto !important;
+  flex-wrap: nowrap !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: none !important;
 }
 
-#modal-settings .setting-row .btn-speed {
-  padding: 6px 11px !important;
-  font-size: 13px !important;
-  border-radius: 10px !important;
+#family-bar::-webkit-scrollbar {
+  display: none !important;
+}
+
+#family-bar .member-chip {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
 }
