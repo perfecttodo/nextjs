@@ -49,6 +49,17 @@ PluginManager.define('quiz_exam', (() => {
     return isEn ? '_'.repeat(units) : '＿'.repeat(units);
   }
 
+  const QUIZ_DIFF_KEY = 'reading_quiz_difficulty_v1';
+  function getQuizDifficulty() {
+    const v = localStorage.getItem(QUIZ_DIFF_KEY);
+    return (v === 'easy' || v === 'hard') ? v : 'normal';
+  }
+  function getDifficultyMeta(diff) {
+    if (diff === 'easy') return { ratio: 0.12, min: 3, max: 5, label: t('🌱 簡單', '🌱 简单', '🌱 Easy') };
+    if (diff === 'hard') return { ratio: 0.32, min: 6, max: 14, label: t('🌳 挑戰', '🌳 挑战', '🌳 Hard') };
+    return { ratio: 0.20, min: 4, max: 8, label: t('🌿 適中', '🌿 适中', '🌿 Normal') };
+  }
+
   const REQUIRE_READ_KEY = 'reading_quiz_require_read_v1';
   const SPEAK_SLOT_KEY = 'reading_quiz_speak_slot_v1';
   function isSpeakSlotEnabled() { return localStorage.getItem(SPEAK_SLOT_KEY) === 'true'; }
@@ -118,9 +129,30 @@ PluginManager.define('quiz_exam', (() => {
       '<label for="chk-quiz-speak-slot" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:4px 0 0 0;">' +
         '<input type="checkbox" id="chk-quiz-speak-slot" ' + (isSpeakSlotEnabled() ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
         '<span>🔊 ' + t('點擊被遮住的空格發音', '点击被遮住的空格发音', 'Speak hidden word on tap') + '</span>' +
-      '</label>';
+      '</label>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed #FDE68A;">' +
+        '<span style="font-size:12px;font-weight:bold;color:#78350F;">🎯 ' + t('測驗難度', '测验难度', 'Difficulty') + '</span>' +
+        '<div id="qz-diff-group" style="display:flex;gap:4px;">' +
+          ['easy', 'normal', 'hard'].map(d => {
+            const on = getQuizDifficulty() === d;
+            const txt = d === 'easy' ? t('🌱 簡單', '🌱 简单', '🌱 Easy') : (d === 'hard' ? t('🌳 挑戰', '🌳 挑战', '🌳 Hard') : t('🌿 適中', '🌿 适中', '🌿 Normal'));
+            return '<button type="button" data-qz-diff="' + d + '" style="padding:2px 8px;border-radius:99px;font-size:11px;font-weight:bold;cursor:pointer;border:1px solid ' + (on ? '#D97706' : '#FDE68A') + ';background:' + (on ? '#F59E0B' : '#FFFFFF') + ';color:' + (on ? '#FFFFFF' : '#78350F') + ';">' + txt + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
     row.insertAdjacentElement('afterend', sub);
 
+    sub.querySelectorAll('[data-qz-diff]').forEach(b => {
+      b.addEventListener('click', () => {
+        localStorage.setItem(QUIZ_DIFF_KEY, b.dataset.qzDiff);
+        sub.remove();
+        injectPluginSubSetting();
+        if (active) {
+          slots = []; bankItems = []; submitted = false;
+          startQuiz();
+        }
+      });
+    });
     sub.querySelector('#chk-quiz-speak-slot').addEventListener('change', (e) => {
       localStorage.setItem(SPEAK_SLOT_KEY, e.target.checked ? 'true' : 'false');
     });
@@ -192,9 +224,8 @@ PluginManager.define('quiz_exam', (() => {
 
     if (candidates.length < 3) return;
 
-    const lvl = (typeof currentStory !== 'undefined' && currentStory?.level) ? currentStory.level : 1;
-    const ratio = lvl === 1 ? 0.18 : (lvl === 2 ? 0.24 : 0.30);
-    const targetCount = Math.max(3, Math.min(10, Math.round(candidates.length * ratio)));
+    const diffMeta = getDifficultyMeta(getQuizDifficulty());
+    const targetCount = Math.max(diffMeta.min, Math.min(diffMeta.max, Math.round(candidates.length * diffMeta.ratio)));
 
     const shuffled = [...candidates].sort(() => Math.random() - 0.5);
     const picked = shuffled.slice(0, targetCount).sort((a, b) => a.idx - b.idx);
