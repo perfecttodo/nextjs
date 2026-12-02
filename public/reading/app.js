@@ -1846,3 +1846,134 @@ PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js?v=42', titl
   });
   PluginManager.renderSettingsSection();
 }
+
+/* ==================== 右側設定抽屜：全站雙入口 + 跟手阻尼滑關 + Esc 關閉 ==================== */
+(() => {
+  const modal = document.getElementById('modal-settings');
+  const card = modal ? modal.querySelector('.modal-card') : null;
+  if (!modal || !card) return;
+
+  // 1. 在首頁頂欄右上角同步加入「⚙️」設定按鈕，讓家長選書時也能直接滑出設定抽屜
+  const listTopBar = document.querySelector('#view-list .top-bar');
+  if (listTopBar && !document.getElementById('btn-open-settings-home')) {
+    const homeSetBtn = document.createElement('button');
+    homeSetBtn.id = 'btn-open-settings-home';
+    homeSetBtn.type = 'button';
+    homeSetBtn.title = '設定';
+    homeSetBtn.textContent = '⚙️';
+    homeSetBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:999px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#1E293B;font-size:16px;cursor:pointer;flex-shrink:0;margin-left:6px;';
+    homeSetBtn.addEventListener('click', () => {
+      if (typeof PluginManager !== 'undefined') PluginManager.renderSettingsSection();
+      modal.classList.remove('hidden');
+    });
+    listTopBar.appendChild(homeSetBtn);
+  }
+
+  // 2. 點擊遮罩或按下 Esc 鍵關閉抽屜
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.classList.add('hidden');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      modal.classList.add('hidden');
+    }
+  });
+
+  // 3. 跟手阻尼右滑關閉（背景遮罩透明度隨手指滑動距離即時漸淡）
+  let startX = 0, startY = 0, dragging = false;
+  card.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    dragging = true;
+    card.style.transition = 'none';
+    modal.style.transition = 'none';
+  }, { passive: true });
+
+  card.addEventListener('touchmove', (e) => {
+    if (!dragging) return;
+    const dx = e.touches[0].clientX - startX;
+    const dy = e.touches[0].clientY - startY;
+    if (dx > 8 && Math.abs(dx) > Math.abs(dy)) {
+      card.style.transform = `translateX(${dx}px)`;
+      const ratio = Math.max(0, 1 - dx / card.offsetWidth);
+      modal.style.backgroundColor = `rgba(15, 23, 42, ${(0.20 * ratio).toFixed(3)})`;
+    }
+  }, { passive: true });
+
+  card.addEventListener('touchend', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    card.style.transition = '';
+    modal.style.transition = '';
+    modal.style.backgroundColor = '';
+    const dx = e.changedTouches[0].clientX - startX;
+    if (dx > 70) {
+      card.style.transform = '';
+      modal.classList.add('hidden');
+    } else {
+      card.style.transform = '';
+    }
+  });
+})();
+
+/* ==================== 設定抽屜：一鍵情景預設（睡前聽故事 / 逐字精讀學） ==================== */
+(() => {
+  const modal = document.getElementById('modal-settings');
+  const card = modal ? modal.querySelector('.modal-card') : null;
+  if (!card || document.getElementById('drawer-presets-box')) return;
+
+  const header = card.querySelector('.modal-header, div:first-child');
+  if (!header) return;
+
+  const box = document.createElement('div');
+  box.id = 'drawer-presets-box';
+  box.className = 'drawer-presets-grid';
+  box.innerHTML = `
+    <button type="button" class="drawer-preset-btn" id="preset-bedtime">
+      <strong>🌙 睡前聽故事</strong>
+      <span>流暢語音 · 0.85x 慢速</span>
+    </button>
+    <button type="button" class="drawer-preset-btn" id="preset-study">
+      <strong>🎯 逐字精讀學</strong>
+      <span>精準分詞 · 點字即讀</span>
+    </button>
+  `;
+  header.insertAdjacentElement('afterend', box);
+
+  document.getElementById('preset-bedtime')?.addEventListener('click', () => {
+    if (typeof playMode !== 'undefined') { playMode = 'fluent'; localStorage.setItem('reading_playMode', 'fluent'); }
+    if (typeof SPEEDS !== 'undefined' && typeof speedIdx !== 'undefined') {
+      const slowIdx = SPEEDS.findIndex(s => s.rate <= 0.9);
+      if (slowIdx !== -1) { speedIdx = slowIdx; localStorage.setItem('reading_speedIdx', speedIdx); }
+    }
+    if (typeof repeatIdx !== 'undefined') { repeatIdx = 0; localStorage.setItem('reading_repeatIdx', 0); }
+    if (typeof syncPrefButtons === 'function') syncPrefButtons();
+    if (typeof currentStory !== 'undefined' && currentStory && typeof applyTrackToReader === 'function') applyTrackToReader(false);
+    if (typeof CustomUI !== 'undefined' && CustomUI.showToast) CustomUI.showToast('🌙 已切換至「睡前聽故事」模式');
+  });
+
+  document.getElementById('preset-study')?.addEventListener('click', () => {
+    if (typeof playMode !== 'undefined') { playMode = 'exact'; localStorage.setItem('reading_playMode', 'exact'); }
+    if (typeof SPEEDS !== 'undefined' && typeof speedIdx !== 'undefined') {
+      const normIdx = SPEEDS.findIndex(s => s.rate === 1 || s.rate === 1.0);
+      if (normIdx !== -1) { speedIdx = normIdx; localStorage.setItem('reading_speedIdx', normIdx); }
+    }
+    if (typeof tapToJump !== 'undefined') { tapToJump = true; localStorage.setItem('reading_tapToJump', 'true'); }
+    if (typeof syncPrefButtons === 'function') syncPrefButtons();
+    if (typeof currentStory !== 'undefined' && currentStory && typeof applyTrackToReader === 'function') applyTrackToReader(false);
+    if (typeof CustomUI !== 'undefined' && CustomUI.showToast) CustomUI.showToast('🎯 已切換至「逐字精讀學」模式');
+  });
+})();
+
+/* ==================== 懸浮滾動條自動顯隱控制 ==================== */
+(() => {
+  const timers = new WeakMap();
+  document.addEventListener('scroll', (e) => {
+    const el = e.target;
+    if (!el || !el.classList) return;
+    el.classList.add('is-scrolling');
+    clearTimeout(timers.get(el));
+    timers.set(el, setTimeout(() => el.classList.remove('is-scrolling'), 900));
+  }, true);
+})();
