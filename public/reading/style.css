@@ -1186,3 +1186,83 @@ body::-webkit-scrollbar {
 #manager-list::-webkit-scrollbar-thumb:hover {
   background: rgba(180, 83, 9, 0.78);
 }
+
+/* ==================== 消除 PC 瀏覽器雙滾動條 + 懸浮自動顯隱極簡細滾動條 (tmp 還原版) ==================== */
+html, body {
+  height: 100% !important;
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none !important;
+}
+
+#view-list,
+#view-reader {
+  height: 100dvh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-gutter: stable;
+}
+
+#view-list,
+#view-reader,
+#modal-settings .modal-card,
+#manager-list {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+#view-list.is-scrolling,
+#view-reader.is-scrolling,
+#modal-settings .modal-card.is-scrolling,
+#manager-list.is-scrolling,
+#view-list:hover,
+#view-reader:hover,
+#modal-settings .modal-card:hover,
+#manager-list:hover {
+  scrollbar-color: rgba(120, 113, 108, 0.24) transparent;
+}
+
+#view-list::-webkit-scrollbar,
+#view-reader::-webkit-scrollbar,
+#modal-settings .modal-card::-webkit-scrollbar,
+#manager-list::-webkit-scrollbar {
+  width: 6px;
+  background: transparent;
+}
+
+#view-list::-webkit-scrollbar-track,
+#view-reader::-webkit-scrollbar-track,
+#modal-settings .modal-card::-webkit-scrollbar-track,
+#manager-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#view-list::-webkit-scrollbar-thumb,
+#view-reader::-webkit-scrollbar-thumb,
+#modal-settings .modal-card::-webkit-scrollbar-thumb,
+#manager-list::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  transition: background-color 0.25s ease;
+}
+
+#view-list.is-scrolling::-webkit-scrollbar-thumb,
+#view-reader.is-scrolling::-webkit-scrollbar-thumb,
+#modal-settings .modal-card.is-scrolling::-webkit-scrollbar-thumb,
+#manager-list.is-scrolling::-webkit-scrollbar-thumb,
+#view-list:hover::-webkit-scrollbar-thumb,
+#view-reader:hover::-webkit-scrollbar-thumb,
+#modal-settings .modal-card:hover::-webkit-scrollbar-thumb,
+#manager-list:hover::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.26);
+}
+
+#view-list::-webkit-scrollbar-thumb:hover,
+#view-reader::-webkit-scrollbar-thumb:hover,
+#modal-settings .modal-card::-webkit-scrollbar-thumb:hover,
+#manager-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(87, 83, 78, 0.48);
+}
