@@ -1,10 +1,12 @@
 const FamilyManager = (() => {
   const STORAGE_KEY = 'reading_family_members_v1';
   const ACTIVE_KEY = 'reading_active_member_id';
+  const ACTIVE_TUTOR_KEY = 'reading_active_tutor_id';
 
   const DEFAULT_MEMBERS = [
-    { id: 'm_dad', name: '爸爸', avatar: '👨', canTutor: true, level: 0, voiceIdx: 0, scriptIdx: 0, isDefault: true },
-    { id: 'm_mom', name: '媽媽', avatar: '👩', canTutor: true, level: 0, voiceIdx: 0, scriptIdx: 0, isDefault: true }
+    { id: 'm_baby', name: '寶寶', avatar: '🧒', canTutor: false, level: 1, voiceIdx: 0, scriptIdx: 0, isDefault: true },
+    { id: 'm_mom', name: '媽媽', avatar: '👩', canTutor: true, level: 0, voiceIdx: 0, scriptIdx: 0, isDefault: true },
+    { id: 'm_dad', name: '爸爸', avatar: '👨', canTutor: true, level: 0, voiceIdx: 0, scriptIdx: 0, isDefault: true }
   ];
 
   const DEFAULT_NAME_MAP = {
@@ -48,13 +50,49 @@ const FamilyManager = (() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
   }
 
+  // 當前在線學習者（優先選擇非輔導成員；若全為輔導成員則回退首個成員）
   function getActiveMember() {
     const list = getMembers();
     const activeId = localStorage.getItem(ACTIVE_KEY);
+    const learners = list.filter(m => !m.canTutor);
+    if (learners.length > 0) {
+      return learners.find(m => m.id === activeId) || learners[0];
+    }
     return list.find(m => m.id === activeId) || list.at(0);
   }
 
+  // 當前同時在線的輔導成員（可與學習小朋友並存；若為空字串 '' 表示目前無輔導者在線）
+  function getActiveTutor() {
+    const list = getMembers();
+    const tutors = list.filter(m => m.canTutor);
+    if (tutors.length === 0) return null;
+    const raw = localStorage.getItem(ACTIVE_TUTOR_KEY);
+    if (raw === '') return null; // 用戶主動設為離線
+    if (raw) {
+      const found = tutors.find(m => m.id === raw);
+      if (found) return found;
+    }
+    // 預設第一位輔導者同時在線
+    localStorage.setItem(ACTIVE_TUTOR_KEY, tutors[0].id);
+    return tutors[0];
+  }
+
   function setActiveMember(id) {
+    const list = getMembers();
+    const target = list.find(m => m.id === id);
+    if (!target) return getActiveMember();
+
+    // 若點擊的是輔導成員（canTutor），則在「在線陪讀 / 離線」之間切換，同時保持當前學習小朋友在線
+    if (target.canTutor && list.some(m => !m.canTutor)) {
+      const curTutor = getActiveTutor();
+      if (curTutor && curTutor.id === target.id) {
+        localStorage.setItem(ACTIVE_TUTOR_KEY, ''); // 再次點擊已選中輔導者 -> 切換為離線
+      } else {
+        localStorage.setItem(ACTIVE_TUTOR_KEY, target.id);
+      }
+      return getActiveMember();
+    }
+
     localStorage.setItem(ACTIVE_KEY, id);
     return getActiveMember();
   }
@@ -85,13 +123,15 @@ const FamilyManager = (() => {
     };
     list.push(newMember);
     saveMembers(list);
-    setActiveMember(newMember.id);
+    if (newMember.canTutor) localStorage.setItem(ACTIVE_TUTOR_KEY, newMember.id);
+    else localStorage.setItem(ACTIVE_KEY, newMember.id);
     CustomUI.showToast(`🎉 已新增成員：${newMember.avatar} ${newMember.name}`);
     return newMember;
   }
 
   async function editCurrentMember() {
     const list = getMembers();
+    // 優先允許從所有成員中選擇或編輯當前學習者/在線輔導者
     const cur = getActiveMember();
     const idx = list.findIndex(m => m.id === cur.id);
     if (idx === -1) return null;
@@ -115,9 +155,11 @@ const FamilyManager = (() => {
     return null;
   }
 
-  return { getDisplayName, 
+  return {
+    getDisplayName,
     getMembers,
     getActiveMember,
+    getActiveTutor,
     setActiveMember,
     updateActiveMemberPrefs,
     addCustomMember,

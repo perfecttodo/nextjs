@@ -146,7 +146,7 @@ btnParentRec.addEventListener('click', () => {
       setRecordingLock('none'); releaseWakeLock(); clearHighlight();
       previewAudio.src = previewUrl;
       renderQuickTutorTags();
-      const curTutor = FamilyManager.getActiveMember();
+      const curTutor = (FamilyManager.getActiveTutor && FamilyManager.getActiveTutor()) || FamilyManager.getActiveMember();
       const fallbackTutorLabel = VOICE_PREFS.at(voiceIdx).id === 'en' ? `${curTutor.avatar} ${FamilyManager.getDisplayName(curTutor)}'s Voice` : `${curTutor.avatar} ${FamilyManager.getDisplayName(curTutor)}的聲音`;
       previewLabelInput.value = localStorage.getItem('reading_lastTutorRecLabel') || fallbackTutorLabel;
       modalPreview.classList.remove('hidden');
@@ -598,23 +598,33 @@ function renderFamilyBar() {
   const bar = document.getElementById('family-bar');
   if (!bar) return;
   const members = FamilyManager.getMembers();
-  const active = FamilyManager.getActiveMember();
-  const tutorTag = VOICE_PREFS.at(voiceIdx).id === 'en' ? 'Tutor' : '輔導';
+  const activeLearner = FamilyManager.getActiveMember();
+  const activeTutor = FamilyManager.getActiveTutor ? FamilyManager.getActiveTutor() : null;
+  const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
+  const tutorTag = isEn ? 'Tutor' : '輔導';
+  const learnTag = isEn ? 'Learner' : '學習中';
 
-  bar.innerHTML = members.map(m => `
-    <button class="member-chip ${m.id === active.id ? 'active' : ''}" data-mgr-act="switchFamilyMember" data-rec-id="${m.id}">
-      <span>${m.avatar} ${FamilyManager.getDisplayName(m)}</span>
-      ${m.canTutor ? `<span class="role-tag">${tutorTag}</span>` : ''}
-    </button>
-  `).join('') + `
+  bar.innerHTML = members.map(m => {
+    const isLearnerOnline = (m.id === activeLearner.id);
+    const isTutorOnline = (activeTutor && m.id === activeTutor.id);
+    const isOnline = isLearnerOnline || isTutorOnline;
+    const badgeTxt = isTutorOnline ? `${tutorTag}●` : (m.canTutor ? tutorTag : (isLearnerOnline ? learnTag : ''));
+    const extraStyle = isTutorOnline ? 'border-color:#0284C7;background:#E0F2FE;color:#0369A1;' : '';
+    return `
+      <button class="member-chip ${isOnline ? 'active' : ''}" style="${extraStyle}" data-mgr-act="switchFamilyMember" data-rec-id="${m.id}" title="${m.canTutor ? '點擊切換在線輔導/離線' : '點擊切換當前學習小朋友'}">
+        <span>${m.avatar} ${FamilyManager.getDisplayName(m)}</span>
+        ${badgeTxt ? `<span class="role-tag" style="${isTutorOnline ? 'background:#0284C7;color:#fff;' : ''}">${badgeTxt}</span>` : ''}
+      </button>
+    `;
+  }).join('') + `
     <button class="member-chip" style="border-style:dashed;color:#0284C7;" onclick="handleAddMember()">➕ 新增成員</button>
     <button class="member-chip" style="border-style:dashed;color:#64748B;" onclick="handleEditMember()">✏️ 改名/刪除</button>
   `;
 
-  // 根據當前成員是否為輔導者（父母/兄姊），自動顯示或隱藏設定面板中的「陪讀示範錄音」
+  // 只要當前有輔導者在線（或主成員本身具備輔導權限），設定面板中的「陪讀示範錄音」就自動可用
   const recBtn = document.getElementById('btn-parent-rec');
   if (recBtn && recBtn.parentElement) {
-    recBtn.parentElement.style.display = active.canTutor ? 'flex' : 'none';
+    recBtn.parentElement.style.display = (activeTutor || activeLearner.canTutor) ? 'flex' : 'none';
   }
 }
 
@@ -642,6 +652,11 @@ function renderQuickTutorTags() {
   if (!box) return;
   const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
   const tutors = FamilyManager.getMembers().filter(m => m.canTutor);
+  const activeTutor = FamilyManager.getActiveTutor ? FamilyManager.getActiveTutor() : null;
+  const inp = document.getElementById('preview-label-input');
+  if (inp && activeTutor && !inp.value.trim()) {
+    inp.value = isEn ? `${activeTutor.avatar} ${FamilyManager.getDisplayName(activeTutor)}'s Voice` : `${activeTutor.avatar} ${FamilyManager.getDisplayName(activeTutor)}的聲音`;
+  }
   box.innerHTML = tutors.map(m => {
     const tagTxt = isEn ? `${m.avatar} ${FamilyManager.getDisplayName(m)}'s Voice` : `${m.avatar} ${FamilyManager.getDisplayName(m)}的聲音`;
     return `<button type="button" class="btn-mini" style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;" onclick="document.getElementById('preview-label-input').value='${tagTxt.replace(/'/g, "\'")}'">${m.avatar} ${FamilyManager.getDisplayName(m)}</button>`;
