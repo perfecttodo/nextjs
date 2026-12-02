@@ -148,7 +148,7 @@ btnParentRec.addEventListener('click', () => {
       renderQuickTutorTags();
       const curTutor = (FamilyManager.getActiveTutor && FamilyManager.getActiveTutor()) || FamilyManager.getActiveMember();
       const fallbackTutorLabel = VOICE_PREFS.at(voiceIdx).id === 'en' ? `${curTutor.avatar} ${FamilyManager.getDisplayName(curTutor)}'s Voice` : `${curTutor.avatar} ${FamilyManager.getDisplayName(curTutor)}的聲音`;
-      previewLabelInput.value = localStorage.getItem('reading_lastTutorRecLabel') || fallbackTutorLabel;
+      previewLabelInput.value = fallbackTutorLabel;
       modalPreview.classList.remove('hidden');
     },
     onCancel: () => { setRecordingLock('none'); releaseWakeLock(); clearHighlight(); }
@@ -1304,7 +1304,10 @@ async function startReadAlong() {
     dl.href = url; dl.download = `${getDisplayTitle(currentStory)}_我的朗讀.${actualMime.includes('mp4') ? 'm4a' : 'webm'}`;
     const btnSaveDb = document.getElementById('btn-save-kid-db');
     btnSaveDb.disabled = false;
-    btnSaveDb.textContent = '✅ 保存到系統';
+    const actKid = FamilyManager.getActiveMember();
+    const isEnNow = VOICE_PREFS.at(voiceIdx).id === 'en';
+    const targetTag = isEnNow ? `${actKid.avatar} ${FamilyManager.getDisplayName(actKid)}'s Reading` : `${actKid.avatar} ${FamilyManager.getDisplayName(actKid)}的朗讀`;
+    btnSaveDb.textContent = `💾 保存為「${targetTag}」`;
     recordPanel.classList.remove('hidden');
     stream.getTracks().forEach(track => track.stop());
     if (peak < 3) CustomUI.showToast('⚠️ 偵測不到麥克風聲音，請檢查上方麥克風選項');
@@ -1393,16 +1396,37 @@ function stopReadAlong() {
 
 document.getElementById('btn-save-kid-db').addEventListener('click', async () => {
   if (!lastKidBlob || !currentStory) return;
-  const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
+  const vId = VOICE_PREFS.at(voiceIdx).id;
+  const sId = SCRIPT_PREFS.at(scriptIdx).id;
+  const isEn = vId === 'en';
+  const isCn = !isEn && sId === 'cn';
+
   const curReader = FamilyManager.getActiveMember();
-  const fallbackKidLabel = isEn ? `${curReader.avatar} ${FamilyManager.getDisplayName(curReader)}'s Reading` : `${curReader.avatar} ${FamilyManager.getDisplayName(curReader)}的朗讀`;
-  const defaultKidLabel = localStorage.getItem('reading_lastKidRecLabel') || fallbackKidLabel;
-  const memberLabels = FamilyManager.getMembers().map(m => isEn ? `${m.avatar} ${FamilyManager.getDisplayName(m)}'s Reading` : `${m.avatar} ${FamilyManager.getDisplayName(m)}的朗讀`);
-  const historyLabels = (await ParentVoice.getAllRecordings()).map(r => r.label);
-  const suggestions = Array.from(new Set([defaultKidLabel, ...memberLabels, ...historyLabels]));
+  const curTutor = (FamilyManager.getActiveTutor && FamilyManager.getActiveTutor()) || null;
+  const formatKidLabel = (m) => {
+    const nm = FamilyManager.getDisplayName(m);
+    if (isEn) return `${m.avatar} ${nm}'s Reading`;
+    return isCn ? `${m.avatar} ${nm}的朗读` : `${m.avatar} ${nm}的朗讀`;
+  };
+
+  const defaultKidLabel = formatKidLabel(curReader);
+  const allMembers = FamilyManager.getMembers();
+  const learnerMembers = allMembers.filter(m => !m.canTutor);
+  const candidateMembers = learnerMembers.length > 0 ? learnerMembers : allMembers;
+  const memberLabels = candidateMembers.map(formatKidLabel);
+  const suggestions = Array.from(new Set([defaultKidLabel, ...memberLabels]));
+
+  const readerName = `${curReader.avatar} ${FamilyManager.getDisplayName(curReader)}`;
+  const promptTitle = isEn
+    ? `💾 Save Reading (${readerName})`
+    : (isCn ? `💾 保存朗读录音（当前学习：${readerName}）` : `💾 保存朗讀錄音（當前學習：${readerName}）`);
+  const promptDesc = isEn
+    ? 'Auto-filled for the active learner. Confirm or pick another learner:'
+    : (isCn ? '已按当前在线学习成员自动填写，可直接点确定或选其他小朋友：' : '已按當前在線學習成員自動填寫，可直接點確定或選其他小朋友：');
+
   const customName = await CustomUI.showPrompt({
-    title: '💾 保存朗讀錄音',
-    desc: '可直接點選已有名稱，或在下方輸入自定義名稱：',
+    title: promptTitle,
+    desc: promptDesc,
     defaultValue: defaultKidLabel,
     okText: '✅ 保存',
     suggestions
@@ -1415,7 +1439,10 @@ document.getElementById('btn-save-kid-db').addEventListener('click', async () =>
     storyTitle: getDisplayTitle(currentStory),
     langId: vPref.id,
     langLabel: vPref.label.replace('🗣️ ', ''),
-    label: customName.trim() || '寶寶的朗讀',
+    label: customName.trim() || defaultKidLabel,
+    memberId: curReader.id,
+    learnerId: curReader.id,
+    tutorId: curTutor ? curTutor.id : '',
     blob: lastKidBlob,
     timings: lastKidTimings
   });
