@@ -48,6 +48,8 @@ PluginManager.define('quiz_exam', (() => {
   }
 
   const REQUIRE_READ_KEY = 'reading_quiz_require_read_v1';
+  const SPEAK_SLOT_KEY = 'reading_quiz_speak_slot_v1';
+  function isSpeakSlotEnabled() { return localStorage.getItem(SPEAK_SLOT_KEY) === 'true'; }
   const COMPLETED_READ_KEY = 'reading_kid_completed_stories_v1';
 
   function isRequireReadEnabled() {
@@ -104,12 +106,22 @@ PluginManager.define('quiz_exam', (() => {
     const sub = document.createElement('div');
     sub.id = 'quiz-plugin-subopt';
     sub.style.cssText = 'margin:-2px 0 8px 0;padding:7px 10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;display:flex;align-items:center;justify-content:space-between;gap:8px;';
-    sub.innerHTML = '<label for="chk-quiz-req-read" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;">' +
-      '<input type="checkbox" id="chk-quiz-req-read" ' + (isRequireReadEnabled() ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
-      '<span>🔒 ' + t('需先完成「自己讀」才解鎖測驗', '需先完成「自己读」才解锁测验', 'Require "Read Along" before Quiz') + '</span>' +
-    '</label>';
+    sub.style.flexDirection = 'column';
+    sub.style.alignItems = 'flex-start';
+    sub.innerHTML =
+      '<label for="chk-quiz-req-read" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;">' +
+        '<input type="checkbox" id="chk-quiz-req-read" ' + (isRequireReadEnabled() ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
+        '<span>🔒 ' + t('需先完成「自己讀」才解鎖測驗', '需先完成「自己读」才解锁测验', 'Require "Read Along" before Quiz') + '</span>' +
+      '</label>' +
+      '<label for="chk-quiz-speak-slot" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:4px 0 0 0;">' +
+        '<input type="checkbox" id="chk-quiz-speak-slot" ' + (isSpeakSlotEnabled() ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
+        '<span>🔊 ' + t('點擊被遮住的空格發音', '点击被遮住的空格发音', 'Speak hidden word on tap') + '</span>' +
+      '</label>';
     row.insertAdjacentElement('afterend', sub);
 
+    sub.querySelector('#chk-quiz-speak-slot').addEventListener('change', (e) => {
+      localStorage.setItem(SPEAK_SLOT_KEY, e.target.checked ? 'true' : 'false');
+    });
     sub.querySelector('#chk-quiz-req-read').addEventListener('change', (e) => {
       localStorage.setItem(REQUIRE_READ_KEY, e.target.checked ? 'true' : 'false');
       if (active && e.target.checked && !hasCompletedCurrentStory()) exitQuiz();
@@ -337,6 +349,7 @@ PluginManager.define('quiz_exam', (() => {
     if (!active || submitted) return;
     const slot = slots[sPos];
     if (!slot) return;
+    if (isSpeakSlotEnabled() && slot.answer) speakQuizWord(slot.answer);
     if (slot.userVal && !(hintMode && slot.correct)) {
       const prev = bankItems.find(b => b.id === slot.bankId);
       if (prev) prev.usedBySlotPos = null;
@@ -435,12 +448,16 @@ PluginManager.define('quiz_exam', (() => {
     if (subBtn) subBtn.onclick = finishAndScore;
   }
 
-  document.body.addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => {
     const bankBtn = e.target.closest('[data-qz-bank]');
-    if (bankBtn) { handlePickWord(bankBtn.dataset.qzBank); return; }
+    if (bankBtn) { e.stopImmediatePropagation(); handlePickWord(bankBtn.dataset.qzBank); return; }
     const slotEl = e.target.closest('[data-quiz-slot]');
-    if (slotEl) { handleSlotClick(Number(slotEl.dataset.quizSlot)); }
-  });
+    if (slotEl && active) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      handleSlotClick(Number(slotEl.dataset.quizSlot));
+    }
+  }, true);
 
   return {
     mount: () => { ensureQuizButton(); injectPluginSubSetting(); },
