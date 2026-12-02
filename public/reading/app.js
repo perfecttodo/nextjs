@@ -1961,3 +1961,25 @@ PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js?v=42', titl
     timers.set(el, setTimeout(() => el.classList.remove('is-scrolling'), 900));
   }, true);
 })();
+
+/* ==================== 故事閱讀頁頂欄閱讀進度條與滾動微縮 ==================== */
+(() => {
+  const readerView = document.getElementById('view-reader');
+  const header = readerView ? readerView.querySelector('.reader-header') : null;
+  if (!readerView || !header || document.getElementById('reader-progress-bar')) return;
+
+  const bar = document.createElement('div');
+  bar.id = 'reader-progress-bar';
+  header.appendChild(bar);
+
+  const updateProgress = () => {
+    const scrollTop = readerView.scrollTop || window.scrollY || 0;
+    const maxScroll = Math.max(1, readerView.scrollHeight - readerView.clientHeight);
+    const pct = Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100));
+    bar.style.width = pct.toFixed(1) + '%';
+    header.classList.toggle('is-compact', scrollTop > 28);
+  };
+
+  readerView.addEventListener('scroll', updateProgress, { passive: true });
+  window.addEventListener('scroll', updateProgress, { passive: true });
+})();

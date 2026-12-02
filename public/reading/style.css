@@ -1343,3 +1343,81 @@ body::-webkit-scrollbar {
     line-height: 1.2 !important;
   }
 }
+
+/* ==================== 故事閱讀頁頂部欄（.reader-header）清爽繪本撞色層次優化 ==================== */
+.reader-header {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border-bottom: 1.5px solid #E2E8F0 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+}
+
+.reader-header h2 {
+  color: #1E293B !important;
+}
+
+.reader-header .btn-back {
+  background: #E0F2FE !important;
+  color: #0369A1 !important;
+  border: 1.5px solid #BAE6FD !important;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.reader-header .btn-back:active {
+  background: #BAE6FD !important;
+  transform: scale(0.96);
+}
+
+/* ==================== 故事閱讀頁頂欄進階優化：閱讀進度條 + 滾動微縮 + 窄屏防擁擠 ==================== */
+.reader-header {
+  position: sticky !important;
+  top: 0 !important;
+  transition: padding 0.22s ease, box-shadow 0.22s ease !important;
+}
+
+.reader-header.is-compact {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  box-shadow: 0 6px 20px rgba(180, 110, 20, 0.11) !important;
+}
+
+#reader-progress-bar {
+  position: absolute;
+  left: 0;
+  bottom: -1.5px;
+  height: 2.5px;
+  width: 0%;
+  background: linear-gradient(90deg, #0EA5E9, #10B981);
+  border-radius: 0 2px 2px 0;
+  transition: width 0.12s linear;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .reader-header {
+    padding: 10px 10px !important;
+    gap: 6px !important;
+  }
+
+  .reader-header .btn-back {
+    padding: 7px 11px !important;
+    font-size: 14px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .reader-header h2 {
+    font-size: 16px !important;
+    padding: 0 4px !important;
+  }
+
+  .reader-header .header-right {
+    gap: 5px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .reader-header .header-right .btn-speed {
+    padding: 6px 9px !important;
+    font-size: 13px !important;
+  }
+}
