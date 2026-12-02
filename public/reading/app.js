@@ -594,7 +594,135 @@ btnRepeat.addEventListener('click', () => {
 });
 
 
+
+/* ==================== 右上角雙角色用戶狀態膠囊與懸浮切換選單 ==================== */
+function renderTopRightUserPills() {
+  if (typeof FamilyManager === 'undefined') return;
+  const learner = FamilyManager.getActiveMember();
+  const tutor = FamilyManager.getActiveTutor ? FamilyManager.getActiveTutor() : null;
+
+  const pillHtml = `
+    <span style="display:inline-flex;align-items:center;gap:4px;">
+      <span>${learner.avatar}</span>
+      <span style="max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${FamilyManager.getDisplayName(learner)}</span>
+    </span>
+    ${tutor ? `
+      <span style="opacity:0.45;font-weight:normal;">+</span>
+      <span style="display:inline-flex;align-items:center;gap:3px;color:#0369A1;">
+        <span>${tutor.avatar}</span>
+        <span style="max-width:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${FamilyManager.getDisplayName(tutor)}</span>
+        <span style="width:6px;height:6px;border-radius:50%;background:#10B981;display:inline-block;"></span>
+      </span>
+    ` : ''}
+    <span style="font-size:10px;opacity:0.65;margin-left:1px;">▾</span>
+  `;
+
+  // 1. 注入或更新「首頁頂部欄」右上角膠囊
+  const listTopBar = document.querySelector('#view-list .top-bar');
+  if (listTopBar) {
+    let btnL = document.getElementById('top-user-pill-list');
+    if (!btnL) {
+      btnL = document.createElement('button');
+      btnL.id = 'top-user-pill-list';
+      btnL.type = 'button';
+      btnL.className = 'top-user-pill';
+      btnL.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1.5px solid #F59E0B;background:#FFFBEB;color:#78350F;font-size:13px;font-weight:bold;cursor:pointer;box-shadow:0 2px 6px rgba(245,158,11,0.15);margin-left:auto;flex-shrink:0;';
+      listTopBar.appendChild(btnL);
+    }
+    btnL.innerHTML = pillHtml;
+  }
+
+  // 2. 注入或更新「故事閱讀頁」右上角雙頭像微膠囊（緊貼閱讀區右上角，不擠佔頂部導覽按鈕）
+  const readerView = document.getElementById('view-reader');
+  if (readerView) {
+    let btnR = document.getElementById('top-user-pill-reader');
+    if (!btnR) {
+      btnR = document.createElement('button');
+      btnR.id = 'top-user-pill-reader';
+      btnR.type = 'button';
+      btnR.className = 'top-user-pill';
+      btnR.style.cssText = 'position:sticky;top:64px;float:right;margin:8px 14px 4px 8px;z-index:85;display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;border:1.5px solid #F59E0B;background:rgba(255,251,235,0.95);backdrop-filter:blur(6px);color:#78350F;font-size:13px;font-weight:bold;cursor:pointer;box-shadow:0 3px 10px rgba(245,158,11,0.18);';
+      const articleEl = document.getElementById('story-content');
+      if (articleEl && articleEl.parentElement) {
+        articleEl.parentElement.insertBefore(btnR, articleEl);
+      } else {
+        readerView.appendChild(btnR);
+      }
+    }
+    btnR.innerHTML = pillHtml;
+  }
+}
+
+function toggleTopUserPopover(anchorBtn) {
+  const existing = document.getElementById('top-user-popover');
+  if (existing) { existing.remove(); return; }
+
+  const members = FamilyManager.getMembers();
+  const activeLearner = FamilyManager.getActiveMember();
+  const activeTutor = FamilyManager.getActiveTutor ? FamilyManager.getActiveTutor() : null;
+  const learners = members.filter(m => !m.canTutor);
+  const tutors = members.filter(m => m.canTutor);
+
+  const pop = document.createElement('div');
+  pop.id = 'top-user-popover';
+  pop.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.25);';
+
+  const rect = anchorBtn.getBoundingClientRect();
+  const rightOffset = Math.max(10, window.innerWidth - rect.right);
+  const topOffset = Math.min(window.innerHeight - 320, rect.bottom + 8);
+
+  pop.innerHTML = `
+    <div id="top-user-popover-card" style="position:fixed;top:${topOffset}px;right:${rightOffset}px;width:290px;max-width:calc(100vw - 20px);background:#fff;border:2px solid #FDE68A;border-radius:18px;padding:14px;box-shadow:0 16px 36px rgba(15,23,42,0.22);text-align:left;">
+      <div style="font-size:12px;font-weight:bold;color:#B45309;margin-bottom:6px;">🎓 當前學習小朋友</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+        ${(learners.length ? learners : members).map(m => {
+          const on = m.id === activeLearner.id;
+          return `<button type="button" data-pop-switch="${m.id}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:12px;border:1.5px solid ${on ? '#F59E0B' : '#E2E8F0'};background:${on ? '#FEF3C7' : '#F8FAFC'};color:${on ? '#78350F' : '#475569'};font-size:13px;font-weight:bold;cursor:pointer;">
+            <span>${m.avatar}</span><span>${FamilyManager.getDisplayName(m)}</span>${on ? '<span style="color:#D97706;">✓</span>' : ''}
+          </button>`;
+        }).join('')}
+      </div>
+
+      ${tutors.length ? `
+        <div style="font-size:12px;font-weight:bold;color:#0369A1;margin-bottom:6px;">👨‍👩‍👧 同時在線輔導（點擊可切換/離線）</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+          ${tutors.map(m => {
+            const on = activeTutor && m.id === activeTutor.id;
+            return `<button type="button" data-pop-switch="${m.id}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:12px;border:1.5px solid ${on ? '#0284C7' : '#E2E8F0'};background:${on ? '#E0F2FE' : '#F8FAFC'};color:${on ? '#0369A1' : '#475569'};font-size:13px;font-weight:bold;cursor:pointer;">
+              <span>${m.avatar}</span><span>${FamilyManager.getDisplayName(m)}</span>${on ? '<span style="color:#10B981;">●</span>' : ''}
+            </button>`;
+          }).join('')}
+        </div>
+      ` : ''}
+
+      <div style="display:flex;gap:8px;border-top:1px solid #F1F5F9;padding-top:10px;">
+        <button type="button" id="pop-btn-add" style="flex:1;padding:6px;border-radius:10px;border:1px dashed #38BDF8;background:#F0F9FF;color:#0284C7;font-size:12px;font-weight:bold;cursor:pointer;">➕ 新增成員</button>
+        <button type="button" id="pop-btn-edit" style="flex:1;padding:6px;border-radius:10px;border:1px dashed #CBD5E1;background:#F8FAFC;color:#475569;font-size:12px;font-weight:bold;cursor:pointer;">✏️ 改名/刪除</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(pop);
+  pop.addEventListener('click', (e) => {
+    if (e.target === pop) { pop.remove(); return; }
+    const sw = e.target.closest('[data-pop-switch]');
+    if (sw) {
+      window.switchFamilyMember(sw.dataset.popSwitch);
+      pop.remove();
+      return;
+    }
+    if (e.target.id === 'pop-btn-add') { pop.remove(); window.handleAddMember(); }
+    if (e.target.id === 'pop-btn-edit') { pop.remove(); window.handleEditMember(); }
+  });
+}
+
+document.addEventListener('click', (e) => {
+  const pill = e.target.closest('.top-user-pill');
+  if (pill) { e.stopPropagation(); toggleTopUserPopover(pill); }
+});
+
 function renderFamilyBar() {
+  renderTopRightUserPills();
   const bar = document.getElementById('family-bar');
   if (!bar) return;
   const members = FamilyManager.getMembers();
@@ -639,6 +767,10 @@ window.switchFamilyMember = (id) => {
   syncPrefButtons();
   renderFamilyBar();
   renderStoryList(allStories);
+  if (typeof currentStory !== 'undefined' && currentStory && document.getElementById('view-reader')?.classList.contains('active')) {
+    if (typeof applyTrackToReader === 'function') applyTrackToReader(false);
+    if (typeof renderQuickTutorTags === 'function') renderQuickTutorTags();
+  }
 };
 
 
