@@ -984,3 +984,285 @@ html, body, #view-reader {
   border-radius: 8px !important;
   box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35) !important;
 }
+
+/* ==================== 純淨版增強：右側設定抽屜 + 成員欄不壓縮 ==================== */
+#modal-settings {
+  display: flex !important;
+  justify-content: flex-end !important;
+  align-items: stretch !important;
+  padding: 0 !important;
+  background: rgba(15, 23, 42, 0.22) !important;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+#modal-settings.hidden {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+#modal-settings .modal-card {
+  width: min(330px, 84vw) !important;
+  max-width: min(330px, 84vw) !important;
+  height: 100% !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-left: 1px solid #E2E8F0 !important;
+  overflow-y: auto !important;
+  padding: 14px 16px 24px 16px !important;
+  transform: translateX(0);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#modal-settings.hidden .modal-card {
+  transform: translateX(100%) !important;
+}
+
+#modal-settings .setting-row {
+  padding: 7px 0 !important;
+  min-height: 40px !important;
+}
+
+#family-bar {
+  overflow-x: auto !important;
+  flex-wrap: nowrap !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: none !important;
+}
+
+#family-bar::-webkit-scrollbar {
+  display: none !important;
+}
+
+#family-bar .member-chip {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* ==================== 設定抽屜純配色優化（僅調整顏色，不改動任何排版與尺寸） ==================== */
+#modal-settings {
+  background-color: rgba(69, 45, 16, 0.24) !important;
+}
+
+#modal-settings .modal-card {
+  background: linear-gradient(180deg, #FFFDF7 0%, #FFFBEB 100%) !important;
+  border-left-color: #FDE68A !important;
+  box-shadow: -10px 0 32px rgba(120, 80, 20, 0.14) !important;
+  color: #451A03 !important;
+}
+
+#modal-settings .modal-header,
+#modal-settings .modal-card > div:first-child {
+  background-color: rgba(255, 253, 247, 0.94) !important;
+  border-bottom-color: #FDE68A !important;
+}
+
+#modal-settings .modal-card h3 {
+  color: #78350F !important;
+}
+
+#modal-settings #btn-close-settings {
+  background-color: #F59E0B !important;
+  color: #FFFFFF !important;
+  border-color: #F59E0B !important;
+}
+
+#modal-settings .drawer-preset-btn {
+  background-color: #FFFFFF !important;
+  border-color: #FDE68A !important;
+}
+
+#modal-settings .drawer-preset-btn:hover,
+#modal-settings .drawer-preset-btn:active {
+  background-color: #FEF3C7 !important;
+  border-color: #F59E0B !important;
+}
+
+#modal-settings .drawer-preset-btn strong {
+  color: #78350F !important;
+}
+
+#modal-settings .drawer-preset-btn span {
+  color: #92400E !important;
+}
+
+#modal-settings .setting-row {
+  border-bottom-color: #F3E8D2 !important;
+}
+
+#modal-settings .setting-row label {
+  color: #573316 !important;
+}
+
+/* ==================== 修復設定抽屜吸頂標題列與瀏覽器頂部零縫隙對齊 ==================== */
+#modal-settings .modal-card {
+  padding-top: 0 !important;
+}
+
+#modal-settings .modal-header,
+#modal-settings .modal-card > div:first-child {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+  background: #FFFDF7 !important;
+  margin-top: 0 !important;
+  padding-top: calc(12px + env(safe-area-inset-top)) !important;
+  padding-bottom: 10px !important;
+  border-bottom: 1.5px solid #FDE68A !important;
+}
+
+/* ==================== 懸浮自動顯隱極簡滾動條（macOS / iOS 風格） ==================== */
+html, body {
+  scrollbar-width: none !important;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none !important;
+}
+
+#view-list,
+#view-reader,
+#modal-settings .modal-card,
+#manager-list {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+#view-list.is-scrolling,
+#view-reader.is-scrolling,
+#modal-settings .modal-card.is-scrolling,
+#manager-list.is-scrolling,
+#view-list:hover,
+#view-reader:hover,
+#modal-settings .modal-card:hover,
+#manager-list:hover {
+  scrollbar-color: rgba(217, 119, 6, 0.45) transparent;
+}
+
+#view-list::-webkit-scrollbar,
+#view-reader::-webkit-scrollbar,
+#modal-settings .modal-card::-webkit-scrollbar,
+#manager-list::-webkit-scrollbar {
+  width: 7px;
+  background: transparent;
+}
+
+#view-list::-webkit-scrollbar-track,
+#view-reader::-webkit-scrollbar-track,
+#modal-settings .modal-card::-webkit-scrollbar-track,
+#manager-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#view-list::-webkit-scrollbar-thumb,
+#view-reader::-webkit-scrollbar-thumb,
+#modal-settings .modal-card::-webkit-scrollbar-thumb,
+#manager-list::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: content-box;
+  transition: background-color 0.25s ease;
+}
+
+#view-list.is-scrolling::-webkit-scrollbar-thumb,
+#view-reader.is-scrolling::-webkit-scrollbar-thumb,
+#modal-settings .modal-card.is-scrolling::-webkit-scrollbar-thumb,
+#manager-list.is-scrolling::-webkit-scrollbar-thumb,
+#view-list:hover::-webkit-scrollbar-thumb,
+#view-reader:hover::-webkit-scrollbar-thumb,
+#modal-settings .modal-card:hover::-webkit-scrollbar-thumb,
+#manager-list:hover::-webkit-scrollbar-thumb {
+  background: rgba(217, 119, 6, 0.48);
+}
+
+#view-list::-webkit-scrollbar-thumb:hover,
+#view-reader::-webkit-scrollbar-thumb:hover,
+#modal-settings .modal-card::-webkit-scrollbar-thumb:hover,
+#manager-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(180, 83, 9, 0.78);
+}
+
+/* ==================== 消除 PC 瀏覽器雙滾動條 + 懸浮自動顯隱極簡細滾動條 (tmp 還原版) ==================== */
+html, body {
+  height: 100% !important;
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none !important;
+}
+
+#view-list,
+#view-reader {
+  height: 100dvh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-gutter: stable;
+}
+
+#view-list,
+#view-reader,
+#modal-settings .modal-card,
+#manager-list {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+#view-list.is-scrolling,
+#view-reader.is-scrolling,
+#modal-settings .modal-card.is-scrolling,
+#manager-list.is-scrolling,
+#view-list:hover,
+#view-reader:hover,
+#modal-settings .modal-card:hover,
+#manager-list:hover {
+  scrollbar-color: rgba(120, 113, 108, 0.24) transparent;
+}
+
+#view-list::-webkit-scrollbar,
+#view-reader::-webkit-scrollbar,
+#modal-settings .modal-card::-webkit-scrollbar,
+#manager-list::-webkit-scrollbar {
+  width: 6px;
+  background: transparent;
+}
+
+#view-list::-webkit-scrollbar-track,
+#view-reader::-webkit-scrollbar-track,
+#modal-settings .modal-card::-webkit-scrollbar-track,
+#manager-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#view-list::-webkit-scrollbar-thumb,
+#view-reader::-webkit-scrollbar-thumb,
+#modal-settings .modal-card::-webkit-scrollbar-thumb,
+#manager-list::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  transition: background-color 0.25s ease;
+}
+
+#view-list.is-scrolling::-webkit-scrollbar-thumb,
+#view-reader.is-scrolling::-webkit-scrollbar-thumb,
+#modal-settings .modal-card.is-scrolling::-webkit-scrollbar-thumb,
+#manager-list.is-scrolling::-webkit-scrollbar-thumb,
+#view-list:hover::-webkit-scrollbar-thumb,
+#view-reader:hover::-webkit-scrollbar-thumb,
+#modal-settings .modal-card:hover::-webkit-scrollbar-thumb,
+#manager-list:hover::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.26);
+}
+
+#view-list::-webkit-scrollbar-thumb:hover,
+#view-reader::-webkit-scrollbar-thumb:hover,
+#modal-settings .modal-card::-webkit-scrollbar-thumb:hover,
+#manager-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(87, 83, 78, 0.48);
+}
