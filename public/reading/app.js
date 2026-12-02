@@ -1944,55 +1944,6 @@ PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js?v=42', titl
   });
 })();
 
-/* ==================== 設定抽屜：一鍵情景預設（睡前聽故事 / 逐字精讀學） ==================== */
-(() => {
-  const modal = document.getElementById('modal-settings');
-  const card = modal ? modal.querySelector('.modal-card') : null;
-  if (!card || document.getElementById('drawer-presets-box')) return;
-
-  const header = card.querySelector('.modal-header, div:first-child');
-  if (!header) return;
-
-  const box = document.createElement('div');
-  box.id = 'drawer-presets-box';
-  box.className = 'drawer-presets-grid';
-  box.innerHTML = `
-    <button type="button" class="drawer-preset-btn" id="preset-bedtime">
-      <strong>🌙 睡前聽故事</strong>
-      <span>流暢語音 · 0.85x 慢速</span>
-    </button>
-    <button type="button" class="drawer-preset-btn" id="preset-study">
-      <strong>🎯 逐字精讀學</strong>
-      <span>精準分詞 · 點字即讀</span>
-    </button>
-  `;
-  header.insertAdjacentElement('afterend', box);
-
-  document.getElementById('preset-bedtime')?.addEventListener('click', () => {
-    if (typeof playMode !== 'undefined') { playMode = 'fluent'; localStorage.setItem('reading_playMode', 'fluent'); }
-    if (typeof SPEEDS !== 'undefined' && typeof speedIdx !== 'undefined') {
-      const slowIdx = SPEEDS.findIndex(s => s.rate <= 0.9);
-      if (slowIdx !== -1) { speedIdx = slowIdx; localStorage.setItem('reading_speedIdx', speedIdx); }
-    }
-    if (typeof repeatIdx !== 'undefined') { repeatIdx = 0; localStorage.setItem('reading_repeatIdx', 0); }
-    if (typeof syncPrefButtons === 'function') syncPrefButtons();
-    if (typeof currentStory !== 'undefined' && currentStory && typeof applyTrackToReader === 'function') applyTrackToReader(false);
-    if (typeof CustomUI !== 'undefined' && CustomUI.showToast) CustomUI.showToast('🌙 已切換至「睡前聽故事」模式');
-  });
-
-  document.getElementById('preset-study')?.addEventListener('click', () => {
-    if (typeof playMode !== 'undefined') { playMode = 'exact'; localStorage.setItem('reading_playMode', 'exact'); }
-    if (typeof SPEEDS !== 'undefined' && typeof speedIdx !== 'undefined') {
-      const normIdx = SPEEDS.findIndex(s => s.rate === 1 || s.rate === 1.0);
-      if (normIdx !== -1) { speedIdx = normIdx; localStorage.setItem('reading_speedIdx', normIdx); }
-    }
-    if (typeof tapToJump !== 'undefined') { tapToJump = true; localStorage.setItem('reading_tapToJump', 'true'); }
-    if (typeof syncPrefButtons === 'function') syncPrefButtons();
-    if (typeof currentStory !== 'undefined' && currentStory && typeof applyTrackToReader === 'function') applyTrackToReader(false);
-    if (typeof CustomUI !== 'undefined' && CustomUI.showToast) CustomUI.showToast('🎯 已切換至「逐字精讀學」模式');
-  });
-})();
-
 /* ==================== 懸浮滾動條自動顯隱控制 ==================== */
 (() => {
   const timers = new WeakMap();

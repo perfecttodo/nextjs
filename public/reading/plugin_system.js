@@ -122,10 +122,10 @@ const PluginManager = (() => {
       ? (lang === 'en' ? 'Hide ▲' : '收起 ▲')
       : (lang === 'en' ? 'Expand ▼' : (lang === 'cn' ? '展开 ▼' : '展開 ▼'));
 
-    let html = `<div style="margin-top:14px;padding-top:12px;border-top:2px dashed #E2E8F0;text-align:left;">
+    let html = `<div style="margin-top:14px;padding-top:12px;border-top:2px dashed #FDE68A;text-align:left;">
       <div id="adv-settings-toggle-hdr" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;padding:4px 0;">
-        <span style="font-size:15px;font-weight:900;color:#334155;">${headerTxt}</span>
-        <span style="font-size:12px;color:#64748B;font-weight:bold;padding:2px 8px;border-radius:99px;background:#F1F5F9;">${toggleTxt}</span>
+        <span style="font-size:15px;font-weight:900;color:#78350F;">${headerTxt}</span>
+        <span style="font-size:12px;color:#92400E;font-weight:bold;padding:2px 8px;border-radius:99px;background:#FEF3C7;">${toggleTxt}</span>
       </div>
       <div id="adv-settings-body" style="display:${advSettingsExpanded ? 'block' : 'none'};margin-top:8px;">`;
 
@@ -136,9 +136,9 @@ const PluginManager = (() => {
         <div class="setting-row" style="align-items:center;gap:10px;padding:8px 0;">
           <div style="flex:1;min-width:0;">
             <div style="font-size:15px;font-weight:800;color:#1E293B;">${getTitle(entry.meta)}</div>
-            <div style="font-size:12px;color:#64748B;line-height:1.4;">${getDesc(entry.meta)}</div>
+            <div style="font-size:12px;color:#92400E;line-height:1.4;">${getDesc(entry.meta)}</div>
           </div>
-          <button type="button" class="btn-speed" style="flex-shrink:0;background:${on ? '#0284C7' : '#F1F5F9'};color:${on ? '#FFF' : '#64748B'};border-color:${on ? '#0284C7' : '#CBD5E1'};" onclick="PluginManager.toggle('${id}')">${btnTxt}</button>
+          <button type="button" class="btn-speed" style="flex-shrink:0;background:${on ? '#0284C7' : '#FEF3C7'};color:${on ? '#FFF' : '#92400E'};border-color:${on ? '#0284C7' : '#CBD5E1'};" onclick="PluginManager.toggle('${id}')">${btnTxt}</button>
         </div>`;
     }
     html += `</div></div>`;
