@@ -1266,3 +1266,158 @@ body::-webkit-scrollbar {
 #manager-list::-webkit-scrollbar-thumb:hover {
   background: rgba(87, 83, 78, 0.48);
 }
+
+/* ==================== 手機端 #family-bar 頂部安全呼吸間距防遮擋 ==================== */
+#family-bar {
+  position: relative !important;
+  z-index: 6 !important;
+  margin-top: 8px !important;
+  padding: 12px 16px !important;
+}
+
+@media (max-width: 768px) {
+  #view-list,
+  #view-reader {
+    scrollbar-gutter: auto !important;
+  }
+}
+
+/* ==================== 防止垂直 Flex 容器壓扁頂部欄、成員欄與等級欄 ==================== */
+#view-list .top-bar,
+#family-bar,
+#level-tabs {
+  flex-shrink: 0 !important;
+  min-height: auto !important;
+}
+
+#family-bar {
+  min-height: 52px !important;
+  padding: 8px 16px !important;
+  align-items: center !important;
+}
+
+/* ==================== 手機端首頁 header 防變形與工具按鈕單行橫滑優化 ==================== */
+@media (max-width: 680px) {
+  #view-list .top-bar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    text-align: left !important;
+  }
+
+  #view-list .top-bar h1 {
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  #view-list .top-bar .pref-bar {
+    order: 5 !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding-bottom: 2px !important;
+  }
+
+  #view-list .top-bar .pref-bar::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  #view-list .top-bar .pref-bar .btn-speed {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+    border-radius: 10px !important;
+    line-height: 1.2 !important;
+  }
+}
+
+/* ==================== 故事閱讀頁頂部欄（.reader-header）清爽繪本撞色層次優化 ==================== */
+.reader-header {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border-bottom: 1.5px solid #E2E8F0 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+}
+
+.reader-header h2 {
+  color: #1E293B !important;
+}
+
+.reader-header .btn-back {
+  background: #E0F2FE !important;
+  color: #0369A1 !important;
+  border: 1.5px solid #BAE6FD !important;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.reader-header .btn-back:active {
+  background: #BAE6FD !important;
+  transform: scale(0.96);
+}
+
+/* ==================== 故事閱讀頁頂欄進階優化：閱讀進度條 + 滾動微縮 + 窄屏防擁擠 ==================== */
+.reader-header {
+  position: sticky !important;
+  top: 0 !important;
+  transition: padding 0.22s ease, box-shadow 0.22s ease !important;
+}
+
+.reader-header.is-compact {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  box-shadow: 0 6px 20px rgba(180, 110, 20, 0.11) !important;
+}
+
+#reader-progress-bar {
+  position: absolute;
+  left: 0;
+  bottom: -1.5px;
+  height: 2.5px;
+  width: 0%;
+  background: linear-gradient(90deg, #0EA5E9, #10B981);
+  border-radius: 0 2px 2px 0;
+  transition: width 0.12s linear;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .reader-header {
+    padding: 10px 10px !important;
+    gap: 6px !important;
+  }
+
+  .reader-header .btn-back {
+    padding: 7px 11px !important;
+    font-size: 14px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .reader-header h2 {
+    font-size: 16px !important;
+    padding: 0 4px !important;
+  }
+
+  .reader-header .header-right {
+    gap: 5px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .reader-header .header-right .btn-speed {
+    padding: 6px 9px !important;
+    font-size: 13px !important;
+  }
+}
