@@ -452,7 +452,8 @@ document.getElementById('btn-sound-fx')?.addEventListener('click', () => {
 
 function applyUiLanguage() {
   if (typeof syncSoundFxUI === 'function') syncSoundFxUI();
-  if (typeof PluginManager !== 'undefined') { PluginManager.renderSettingsSection(); PluginManager.notifyHook('onLangChange'); }
+  if (typeof PluginManager !== 'undefined') {
+  PluginManager.registerMeta({ id: 'quiz_exam', src: './plugins/quiz_exam.js?v=4', titles: { hk: '📝 故事詞彙填空測驗', tw: '📝 故事詞彙填空測驗', cn: '📝 故事词汇填空测验', en: '📝 Story Fill-in Quiz' }, descs: { hk: '在故事頁提供填空考試與提示練習模式並記錄得分', tw: '在故事頁提供填空考試與提示練習模式並記錄得分', cn: '在故事页提供填空考试与提示练习模式并记录得分', en: 'Fill-in-the-blank quiz with hint & exam modes' } }); PluginManager.renderSettingsSection(); PluginManager.notifyHook('onLangChange'); }
   const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
   setTxt('#view-list .top-bar h1', tUI('appTitle'));
   setTxt('#btn-open-guide', tUI('guideBtn')); setTxt('#modal-guide h3', tUI('guideTitle')); setTxt('#modal-guide .btn-manager-bottom-close', tUI('guideBtnStart')); setTxt('#btn-open-manager', tUI('recLibrary'));
