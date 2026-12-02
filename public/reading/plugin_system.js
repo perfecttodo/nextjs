@@ -111,14 +111,23 @@ const PluginManager = (() => {
     return (meta.descs && meta.descs[lang]) || meta.descs?.hk || '';
   }
 
+    let advSettingsExpanded = localStorage.getItem('reading_adv_settings_open') === 'true';
+
   function renderSettingsSection() {
     const host = document.getElementById('plugin-settings-container');
     if (!host) return;
     const lang = getContext().getLangKey();
-    const headerTxt = lang === 'en' ? '🧩 Extensions & Plugins' : (lang === 'cn' ? '🧩 扩展插件中心' : '🧩 擴展插件中心');
+    const headerTxt = lang === 'en' ? '⚙️ Advanced Settings' : (lang === 'cn' ? '⚙️ 高级设置' : '⚙️ 高級設定');
+    const toggleTxt = advSettingsExpanded
+      ? (lang === 'en' ? 'Hide ▲' : '收起 ▲')
+      : (lang === 'en' ? 'Expand ▼' : (lang === 'cn' ? '展开 ▼' : '展開 ▼'));
 
     let html = `<div style="margin-top:14px;padding-top:12px;border-top:2px dashed #E2E8F0;text-align:left;">
-      <div style="font-size:15px;font-weight:900;color:#334155;margin-bottom:8px;">${headerTxt}</div>`;
+      <div id="adv-settings-toggle-hdr" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;padding:4px 0;">
+        <span style="font-size:15px;font-weight:900;color:#334155;">${headerTxt}</span>
+        <span style="font-size:12px;color:#64748B;font-weight:bold;padding:2px 8px;border-radius:99px;background:#F1F5F9;">${toggleTxt}</span>
+      </div>
+      <div id="adv-settings-body" style="display:${advSettingsExpanded ? 'block' : 'none'};margin-top:8px;">`;
 
     for (const [id, entry] of registry.entries()) {
       const on = !!enabledMap[id];
@@ -132,8 +141,17 @@ const PluginManager = (() => {
           <button type="button" class="btn-speed" style="flex-shrink:0;background:${on ? '#0284C7' : '#F1F5F9'};color:${on ? '#FFF' : '#64748B'};border-color:${on ? '#0284C7' : '#CBD5E1'};" onclick="PluginManager.toggle('${id}')">${btnTxt}</button>
         </div>`;
     }
-    html += `</div>`;
+    html += `</div></div>`;
     host.innerHTML = html;
+
+    const hdr = document.getElementById('adv-settings-toggle-hdr');
+    if (hdr) {
+      hdr.onclick = () => {
+        advSettingsExpanded = !advSettingsExpanded;
+        localStorage.setItem('reading_adv_settings_open', advSettingsExpanded ? 'true' : 'false');
+        renderSettingsSection();
+      };
+    }
   }
 
   function notifyHook(hookName, payload) {
