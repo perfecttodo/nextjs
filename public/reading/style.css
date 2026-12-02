@@ -1193,3 +1193,58 @@ body::-webkit-scrollbar {
 #manager-list::-webkit-scrollbar-thumb:hover {
   background: rgba(87, 83, 78, 0.48);
 }
+
+/* ==================== 設定抽屜黃金平衡排版（兼顧單屏視野與 40px 舒適觸控熱區） ==================== */
+#modal-settings .modal-card {
+  width: min(330px, 84vw) !important;
+  max-width: min(330px, 84vw) !important;
+  padding: 12px 16px 20px 16px !important;
+}
+
+#modal-settings .modal-header,
+#modal-settings .modal-card > div:first-child {
+  padding: 8px 0 10px 0 !important;
+  margin-top: 0 !important;
+}
+
+#modal-settings .modal-card h3 {
+  font-size: 17px !important;
+  margin: 0 !important;
+}
+
+#modal-settings .drawer-presets-grid {
+  gap: 8px !important;
+  margin: 8px 0 10px 0 !important;
+}
+
+#modal-settings .drawer-preset-btn {
+  padding: 8px 10px !important;
+  border-radius: 12px !important;
+}
+
+#modal-settings .drawer-preset-btn strong {
+  font-size: 13px !important;
+}
+
+#modal-settings .drawer-preset-btn span {
+  font-size: 11px !important;
+}
+
+#modal-settings .settings-grid {
+  gap: 0 !important;
+}
+
+#modal-settings .setting-row {
+  padding: 7px 0 !important;
+  min-height: 40px !important;
+}
+
+#modal-settings .setting-row label {
+  font-size: 14px !important;
+}
+
+#modal-settings .setting-row .btn-speed {
+  padding: 6px 11px !important;
+  font-size: 13px !important;
+  border-radius: 10px !important;
+}
