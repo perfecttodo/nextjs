@@ -1832,8 +1832,7 @@ function ensurePluginSettingsRendered() {
   }
   if (typeof PluginManager !== 'undefined') {
     PluginManager.registerMeta({
-    id: 'leaderboard',
-    src: './plugins/leaderboard.js',
+    id: 'leaderboard', src: './plugins/leaderboard.js?v=3',
     titles: { hk: '🏆 家庭閱讀排行榜', tw: '🏆 家庭閱讀排行榜', cn: '🏆 家庭阅读排行榜', en: '🏆 Reading Leaderboard' },
     descs: {
       hk: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',
@@ -1862,8 +1861,7 @@ document.body.addEventListener('click', (e) => {
 if (typeof PluginManager !== 'undefined') {
 PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js?v=42', titles: { hk: '☁️ Google Drive 同步', tw: '☁️ Google Drive 同步', cn: '☁️ Google Drive 同步', en: '☁️ Google Drive Sync' }, descs: { hk: '啟用後可在錄音庫備份或還原家庭錄音', tw: '啟用後可在錄音庫備份或還原家庭錄音', cn: '启用后可在录音库备份或还原家庭录音', en: 'Backup & restore recordings via Google Drive' } });
   PluginManager.registerMeta({
-    id: 'leaderboard',
-    src: './plugins/leaderboard.js',
+    id: 'leaderboard', src: './plugins/leaderboard.js?v=3',
     titles: { hk: '🏆 家庭閱讀排行榜', tw: '🏆 家庭閱讀排行榜', cn: '🏆 家庭阅读排行榜', en: '🏆 Reading Leaderboard' },
     descs: {
       hk: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',
