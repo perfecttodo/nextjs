@@ -49,6 +49,88 @@ PluginManager.define('quiz_exam', (() => {
     return isEn ? '_'.repeat(units) : '＿'.repeat(units);
   }
 
+  const QUIZ_TIMER_SEC_KEY = 'reading_quiz_timer_sec_v1';
+  let countdownTimerId = null;
+  let remainSeconds = 0;
+
+  function getStoryAudioSeconds() {
+    try {
+      const audioEl = document.getElementById('tts-audio');
+      if (audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 3) {
+        return Math.ceil(audioEl.duration);
+      }
+      if (typeof getCurrentTrack === 'function') {
+        const track = getCurrentTrack();
+        if (track && Number.isFinite(track.duration) && track.duration > 3) {
+          return Math.ceil(track.duration);
+        }
+        if (track && Array.isArray(track.tokens) && track.tokens.length > 0) {
+          for (let i = track.tokens.length - 1; i >= 0; i--) {
+            const tk = track.tokens[i];
+            if (tk && typeof tk.end === 'number' && tk.end > 2) return Math.ceil(tk.end);
+          }
+          const readable = track.tokens.filter(x => !x.isPunct && !x.isBreak).length;
+          return Math.max(25, Math.ceil(readable * 0.55));
+        }
+      }
+    } catch (e) {}
+    return 60;
+  }
+
+  function getQuizTimerMode() {
+    const v = localStorage.getItem(QUIZ_TIMER_SEC_KEY) || '0';
+    return ['0', 'auto1', 'auto15', '60', '120'].includes(v) ? v : '0';
+  }
+
+  function resolveQuizTimerLimitSec() {
+    const mode = getQuizTimerMode();
+    if (mode === '0') return 0;
+    if (mode === 'auto1') return Math.max(15, getStoryAudioSeconds());
+    if (mode === 'auto15') return Math.max(20, Math.ceil(getStoryAudioSeconds() * 1.5));
+    return Number(mode) || 0;
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return mm + ':' + ss;
+  }
+
+  function stopCountdownTimer() {
+    if (countdownTimerId) {
+      clearInterval(countdownTimerId);
+      countdownTimerId = null;
+    }
+  }
+
+  function startCountdownTimer() {
+    stopCountdownTimer();
+    const limit = resolveQuizTimerLimitSec();
+    if (!limit) { remainSeconds = 0; return; }
+    remainSeconds = limit;
+    countdownTimerId = setInterval(() => {
+      if (!active || submitted) { stopCountdownTimer(); return; }
+      remainSeconds--;
+      const badge = document.getElementById('qz-timer-badge');
+      if (badge) {
+        badge.textContent = '⏱️ ' + formatSec(remainSeconds);
+        if (remainSeconds <= 10) {
+          badge.style.background = '#FEE2E2';
+          badge.style.color = '#DC2626';
+          badge.style.borderColor = '#EF4444';
+        }
+      }
+      if (remainSeconds <= 0) {
+        stopCountdownTimer();
+        if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+          CustomUI.showToast(t('⏰ 時間到！已自動交卷計分', '⏰ 时间到！已自动交卷计分', '⏰ Time is up! Auto-submitted'));
+        }
+        finishAndScore();
+      }
+    }, 1000);
+  }
+
   const QUIZ_DIFF_KEY = 'reading_quiz_difficulty_v1';
   function getQuizDifficulty() {
     const v = localStorage.getItem(QUIZ_DIFF_KEY);
@@ -130,6 +212,15 @@ PluginManager.define('quiz_exam', (() => {
         '<input type="checkbox" id="chk-quiz-speak-slot" ' + (isSpeakSlotEnabled() ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
         '<span>🔊 ' + t('點擊被遮住的空格發音', '点击被遮住的空格发音', 'Speak hidden word on tap') + '</span>' +
       '</label>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed #FDE68A;gap:6px;">' +
+        '<span style="font-size:12px;font-weight:bold;color:#78350F;flex-shrink:0;">⏱️ ' + t('測驗限時', '测验限时', 'Time Limit') + '</span>' +
+        '<div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;">' +
+          [['0', t('不限', '不限', 'Off')], ['auto1', t('🎧 故事時長', '🎧 故事时长', '🎧 Story 1x')], ['auto15', t('🎧 1.5x時長', '🎧 1.5x时长', '🎧 Story 1.5x')], ['60', '60s'], ['120', '120s']].map(pair => {
+            const on = getQuizTimerMode() === pair[0];
+            return '<button type="button" data-qz-sec="' + pair[0] + '" style="padding:2px 7px;border-radius:99px;font-size:11px;font-weight:bold;cursor:pointer;border:1px solid ' + (on ? '#D97706' : '#FDE68A') + ';background:' + (on ? '#F59E0B' : '#FFFFFF') + ';color:' + (on ? '#FFFFFF' : '#78350F') + ';">' + pair[1] + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed #FDE68A;">' +
         '<span style="font-size:12px;font-weight:bold;color:#78350F;">🎯 ' + t('測驗難度', '测验难度', 'Difficulty') + '</span>' +
         '<div id="qz-diff-group" style="display:flex;gap:4px;">' +
@@ -142,6 +233,15 @@ PluginManager.define('quiz_exam', (() => {
       '</div>';
     row.insertAdjacentElement('afterend', sub);
 
+    sub.querySelectorAll('[data-qz-sec]').forEach(b => {
+      b.addEventListener('click', () => {
+        localStorage.setItem(QUIZ_TIMER_SEC_KEY, b.dataset.qzSec);
+        sub.remove();
+        injectPluginSubSetting();
+        if (active && !submitted) startCountdownTimer();
+        if (active) renderDockPanel();
+      });
+    });
     sub.querySelectorAll('[data-qz-diff]').forEach(b => {
       b.addEventListener('click', () => {
         localStorage.setItem(QUIZ_DIFF_KEY, b.dataset.qzDiff);
@@ -303,6 +403,7 @@ PluginManager.define('quiz_exam', (() => {
     });
 
     bankItems = slots.map((s, i) => ({ id: 'bk_' + i, word: s.answer, tokenIdx: s.tokenIdx, usedBySlotPos: null })).sort(() => Math.random() - 0.5);
+    startCountdownTimer();
     highlightActiveSlot();
     renderDockPanel();
     setTimeout(() => { isMutatingOwnDom = false; }, 30);
@@ -315,6 +416,7 @@ PluginManager.define('quiz_exam', (() => {
   }
 
   function exitQuiz() {
+    stopCountdownTimer();
     isMutatingOwnDom = true;
     slots.forEach(s => {
       s.el.innerHTML = s.origHtml;
@@ -451,6 +553,7 @@ PluginManager.define('quiz_exam', (() => {
   function finishAndScore() {
     if (submitted) return;
     submitted = true;
+    stopCountdownTimer();
     let rightCount = 0;
 
     slots.forEach(s => {
@@ -527,7 +630,7 @@ PluginManager.define('quiz_exam', (() => {
 
     const submitHtml = !hintMode ? '<button type="button" id="qz-btn-submit" ' + (allFilled ? '' : 'disabled') + ' style="padding:5px 12px;border-radius:10px;border:none;background:' + (allFilled ? '#16A34A' : '#CBD5E1') + ';color:#fff;font-size:13px;font-weight:bold;cursor:' + (allFilled ? 'pointer' : 'not-allowed') + ';">🎯 ' + t('交卷計分', '交卷计分', 'Submit') + '</button>' : '';
 
-    dock.innerHTML = '<div style="max-width:640px;margin:0 auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;"><div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:bold;color:#78350F;cursor:pointer;background:#FEF3C7;padding:4px 10px;border-radius:99px;border:1px solid #FDE68A;"><input type="checkbox" id="qz-hint-chk" ' + (hintMode ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" /><span>💡 ' + t('提示模式', '提示模式', 'Hint') + '</span></label><span style="padding:4px 9px;border-radius:99px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:12px;font-weight:800;user-select:none;">' + getDifficultyMeta(getQuizDifficulty()).label + '</span></div><div style="display:flex;align-items:center;gap:6px;"><span style="font-size:12px;color:#92400E;font-weight:bold;">' + filledCount + '/' + slots.length + '</span><button type="button" id="qz-btn-hist" style="padding:4px 9px;border-radius:8px;border:1px solid #FDE68A;background:#fff;color:#92400E;font-size:12px;font-weight:bold;cursor:pointer;">🏆 ' + t('記錄', '记录', 'Scores') + '</button>' + submitHtml + '<button type="button" id="qz-btn-exit" style="padding:4px 9px;border-radius:8px;border:1px solid #E2E8F0;background:#F8FAFC;color:#64748B;font-size:12px;font-weight:bold;cursor:pointer;">✕</button></div></div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:130px;overflow-y:auto;padding:2px;">' + bankHtml + '</div></div>';
+    dock.innerHTML = '<div style="max-width:640px;margin:0 auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;"><div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:bold;color:#78350F;cursor:pointer;background:#FEF3C7;padding:4px 10px;border-radius:99px;border:1px solid #FDE68A;"><input type="checkbox" id="qz-hint-chk" ' + (hintMode ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" /><span>💡 ' + t('提示模式', '提示模式', 'Hint') + '</span></label><span style="padding:4px 9px;border-radius:99px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:12px;font-weight:800;user-select:none;">' + getDifficultyMeta(getQuizDifficulty()).label + '</span></div><div style="display:flex;align-items:center;gap:6px;">' + (resolveQuizTimerLimitSec() > 0 ? '<span id="qz-timer-badge" style="padding:3px 8px;border-radius:99px;border:1px solid ' + (remainSeconds <= 10 ? '#EF4444' : '#F59E0B') + ';background:' + (remainSeconds <= 10 ? '#FEE2E2' : '#FFFBEB') + ';color:' + (remainSeconds <= 10 ? '#DC2626' : '#B45309') + ';font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;">⏱️ ' + formatSec(remainSeconds) + '</span>' : '') + '<span style="font-size:12px;color:#92400E;font-weight:bold;">' + filledCount + '/' + slots.length + '</span><button type="button" id="qz-btn-hist" style="padding:4px 9px;border-radius:8px;border:1px solid #FDE68A;background:#fff;color:#92400E;font-size:12px;font-weight:bold;cursor:pointer;">🏆 ' + t('記錄', '记录', 'Scores') + '</button>' + submitHtml + '<button type="button" id="qz-btn-exit" style="padding:4px 9px;border-radius:8px;border:1px solid #E2E8F0;background:#F8FAFC;color:#64748B;font-size:12px;font-weight:bold;cursor:pointer;">✕</button></div></div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:130px;overflow-y:auto;padding:2px;">' + bankHtml + '</div></div>';
 
     dock.querySelector('#qz-hint-chk').onchange = (e) => { hintMode = e.target.checked; localStorage.setItem(HINT_PREF_KEY, hintMode ? 'true' : 'false'); renderDockPanel(); };
     dock.querySelector('#qz-btn-hist').onclick = showHistoryModal;
