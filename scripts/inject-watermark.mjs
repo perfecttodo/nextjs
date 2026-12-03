@@ -5,203 +5,130 @@ const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 const WM_START = "<!-- GLOBAL_WATERMARK_START -->";
 const WM_END = "<!-- GLOBAL_WATERMARK_END -->";
 
-// ================= 側邊品牌浮水印配置中心 =================
 const WM_CONFIG = {
-  ENABLED: true,                 // 總開關（設為 false 可一鍵清除所有頁面的浮水印）
-  EXCLUDE_DIRS: ["resume"],      // 排除顯示浮水印的目錄（例如簡歷頁不加浮水印，留空 [] 則全站顯示）
-  DEFAULT_BRAND_ZH: "快樂小讀者", // 預設中文品牌名
-  DEFAULT_BRAND_EN: "Happy Reader", // 預設英文品牌名
-  // 針對特定目錄自定義品牌名（可選）
+  ENABLED: true,
+  EXCLUDE_DIRS: ["resume"],
+  DEFAULT_BRAND_ZH: "\u5feb\u6a02\u5c0f\u8b80\u8005",
+  DEFAULT_BRAND_EN: "Happy Reader",
   DIR_BRANDS: {
-    "reading": { zh: "快樂小讀者", en: "Happy Reader" },
-    "hktaxi": { zh: "香港的士考試", en: "HK Taxi Exam" },
-    "exam": { zh: "模擬測驗中心", en: "Mock Exam Hub" },
-    "3ddrive": { zh: "3D 駕駛模擬", en: "3D Drive Sim" },
-  },
+    "reading": { zh: "\u5feb\u6a02\u5c0f\u8b80\u8005", en: "Happy Reader" },
+    "hktaxi": { zh: "\u9999\u6e2f\u7684\u58eb\u8003\u8a66", en: "HK Taxi Exam" },
+    "exam": { zh: "\u6a21\u64ec\u6e2c\u9a57\u4e2d\u5fc3", en: "Mock Exam Hub" },
+    "3ddrive": { zh: "3D \u99d5\u99db\u6a21\u64ec", en: "3D Drive Sim" }
+  }
 };
-// =========================================================
 
 function getBrandForFile(relPath) {
   const topDir = relPath.split("/").shift();
   if (WM_CONFIG.EXCLUDE_DIRS.includes(topDir)) return null;
-  const custom = WM_CONFIG.DIR_BRANDS[topDir];
-  return custom || { zh: WM_CONFIG.DEFAULT_BRAND_ZH, en: WM_CONFIG.DEFAULT_BRAND_EN };
+  return WM_CONFIG.DIR_BRANDS[topDir] || { zh: WM_CONFIG.DEFAULT_BRAND_ZH, en: WM_CONFIG.DEFAULT_BRAND_EN };
 }
 
 function mountWatermark(brandCfg) {
   if (window.__wmMounted) return;
   window.__wmMounted = 1;
+  var WM_ID = "soft-domain-watermark-layer", STYLE_ID = "soft-domain-watermark-style", activeTimer = null, hideBtnTimer = null;
 
-  var WM_ID = "soft-domain-watermark-layer";
-  var observer = null;
+  if (!document.getElementById(STYLE_ID)) {
+    var s = document.createElement("style"); s.id = STYLE_ID;
+    s.textContent = "@keyframes wm-blink{0%,49%{opacity:1}50%,100%{opacity:0}}@keyframes wm-wave{0%{opacity:0;transform:translateX(4px) scale(.85)}60%{opacity:1;transform:translateX(-1px) scale(1.05)}100%{opacity:1;transform:translateX(0) scale(1)}}@keyframes wm-shimmer{0%,100%{opacity:.4}50%{opacity:.95;text-shadow:0 0 6px currentColor}}.wm-cursor{display:inline-block;margin-top:1px;font-weight:700;animation:wm-blink .9s infinite}.wm-char-wave{display:inline-block;animation:wm-wave .45s cubic-bezier(.22,1,.36,1) forwards;opacity:0}.wm-shimmer-text{display:inline-block;animation:wm-shimmer 2.2s ease-in-out infinite}#soft-domain-watermark-layer .wm-text-box{max-height:320px;opacity:1;overflow:hidden;cursor:pointer;transition:max-height .32s cubic-bezier(.22,1,.36,1),opacity .22s ease}#soft-domain-watermark-layer.wm-collapsed .wm-text-box{max-height:0!important;opacity:0!important}#soft-domain-watermark-layer .wm-toggle{opacity:0;pointer-events:none;transition:opacity .25s ease,width .2s ease}#soft-domain-watermark-layer:hover .wm-toggle,#soft-domain-watermark-layer.wm-active .wm-toggle{opacity:.85;pointer-events:auto}#soft-domain-watermark-layer .wm-toggle:hover{opacity:1!important}#soft-domain-watermark-layer.wm-collapsed .wm-toggle{width:12px!important;opacity:.32;pointer-events:auto}#soft-domain-watermark-layer.wm-collapsed:hover .wm-toggle{opacity:.85!important}";
+    document.head.appendChild(s);
+  }
 
   function isDarkBg() {
     var m = (getComputedStyle(document.body).backgroundColor || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-    if (m && (m === undefined || parseFloat(m) > 0)) {
-      return (0.299 * +m + 0.587 * +m + 0.114 * +m) / 255 < 0.48;
-    }
-    return document.documentElement.classList.contains("dark") ||
-      document.documentElement.getAttribute("data-theme") === "dark" ||
-      matchMedia("(prefers-color-scheme: dark)").matches;
+    if (m && (m[4] === undefined || parseFloat(m[4]) > 0)) return (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]) / 255 < 0.48;
+    return document.documentElement.classList.contains("dark") || document.documentElement.getAttribute("data-theme") === "dark" || matchMedia("(prefers-color-scheme: dark)").matches;
   }
 
   function getInfo() {
     var docLang = (document.documentElement.lang || "").toLowerCase();
     var isEn = docLang ? !docLang.startsWith("zh") : !/[\u4e00-\u9fa5]/.test((document.title || "") + ((document.body && document.body.innerText) || "").slice(0, 200));
-    var customTag = null;
-    try { customTag = localStorage.getItem("reading_wm_custom_tag"); } catch (e) {}
-    var brand = customTag || (isEn ? brandCfg.en : brandCfg.zh);
-    var rawHost = (window.location.hostname || "happy-reader").replace(/^www\./i, "");
-    var parts = rawHost.split(".");
-    var main = parts.length >= 2 ? parts.slice(0, -1).join(" · ") : rawHost;
-    var tld = parts.length >= 2 ? parts[parts.length - 1] : "";
-    return { brand: brand, main: main, tld: tld, isEnBrand: /^[\x00-\x7F\s]+$/.test(brand) };
+    return [isEn ? brandCfg.en : brandCfg.zh, location.hostname || "localhost"];
   }
 
-  function renderCanvas() {
-    var info = getInfo();
-    var brand = info.brand, main = info.main, tld = info.tld, isEnBrand = info.isEnBrand;
-    var domainStr = tld ? (main + " · " + tld) : main;
-    var dark = isDarkBg();
-
-    var brandHeight = isEnBrand ? brand.length * 10.5 : brand.length * 19;
-    var domainHeight = domainStr.length * 10.5;
-    var totalH = Math.max(210, Math.round(brandHeight + domainHeight + 60));
-    var w = 32;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    var canvas = document.createElement("canvas");
-    canvas.width = w * dpr;
-    canvas.height = totalH * dpr;
-    var c = canvas.getContext("2d");
-    if (!c) return { url: "", w: w, h: totalH };
-
-    c.scale(dpr, dpr);
-    c.clearRect(0, 0, w, totalH);
-
-    // 極淡抗 OCR 交叉網點底紋
-    c.strokeStyle = dark ? "rgba(148, 163, 184, 0.07)" : "rgba(148, 163, 184, 0.05)";
-    c.lineWidth = 1;
-    for (var i = -totalH; i < totalH * 2; i += 8) {
-      c.beginPath(); c.moveTo(0, i); c.lineTo(w, i + 16); c.stroke();
-    }
-
-    // 半透明品牌名稱
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = dark ? "rgba(251, 191, 36, 0.36)" : "rgba(180, 83, 9, 0.34)";
-    var y = 20;
-
-    if (isEnBrand) {
-      c.font = '800 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      for (var j = 0; j < brand.length; j++) {
-        var ch = brand[j];
-        c.save(); c.translate(w / 2, y); c.rotate(Math.PI / 2);
-        c.fillText(ch, 0, 0); c.restore();
-        y += ch === " " ? 6 : 10.2;
-      }
-    } else {
-      c.font = '800 14px -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif';
-      for (var k = 0; k < brand.length; k++) {
-        c.fillText(brand[k], w / 2, y);
-        y += 19;
-      }
-    }
-
-    y += 3;
-    c.fillStyle = "rgba(245, 158, 11, 0.45)";
-    c.font = "700 11px sans-serif";
-    c.fillText("✦", w / 2, y);
-    y += 15;
-
-    // 半透明來源網域
-    c.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    c.fillStyle = dark ? "rgba(203, 213, 225, 0.34)" : "rgba(51, 65, 85, 0.32)";
-    for (var m = 0; m < domainStr.length; m++) {
-      var dch = domainStr[m];
-      c.save();
-      c.translate(w / 2, y);
-      if (dch === "·" || dch === " ") {
-        c.fillText(dch, 0, 0);
-        y += dch === " " ? 5.5 : 10.5;
+  function startEffects(el) {
+    var texts = getInfo(), tIdx = 0, mIdx = 0, modes = ["type", "wave", "scramble", "shimmer"];
+    function next() {
+      if (!document.body.contains(el)) return;
+      var txt = texts[tIdx] || "", mode = modes[mIdx];
+      tIdx = (tIdx + 1) % texts.length; mIdx = (mIdx + 1) % modes.length; el.textContent = "";
+      if (mode === "type") {
+        var sp = document.createElement("span"), cur = document.createElement("span"); cur.className = "wm-cursor"; cur.textContent = "_"; el.append(sp, cur);
+        var c = 0, del = false;
+        (function tick() {
+          if (!document.body.contains(el)) return;
+          if (!del) { sp.textContent = txt.slice(0, ++c); if (c >= txt.length) { del = true; activeTimer = setTimeout(tick, 2400); return; } activeTimer = setTimeout(tick, 130); }
+          else { sp.textContent = txt.slice(0, --c); if (c <= 0) { activeTimer = setTimeout(next, 350); return; } activeTimer = setTimeout(tick, 65); }
+        })();
+      } else if (mode === "wave") {
+        Array.from(txt).forEach(function (ch, i) { var sp = document.createElement("span"); sp.className = "wm-char-wave"; sp.style.animationDelay = (i * 90) + "ms"; sp.textContent = ch === " " ? "\u00A0" : ch; el.appendChild(sp); });
+        activeTimer = setTimeout(function () { el.style.opacity = "0"; activeTimer = setTimeout(function () { el.style.opacity = "1"; next(); }, 400); }, txt.length * 90 + 2600);
+      } else if (mode === "scramble") {
+        var pool = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#@%", arr = Array.from(txt), step = 0;
+        activeTimer = setInterval(function () {
+          if (!document.body.contains(el)) return clearInterval(activeTimer);
+          var lock = Math.floor(++step / 3); el.textContent = arr.map(function (ch, i) { return i < lock ? ch : pool[Math.floor(Math.random() * pool.length)]; }).join("");
+          if (step >= arr.length * 3 + 6) { clearInterval(activeTimer); el.textContent = txt; activeTimer = setTimeout(function () { el.style.opacity = "0"; activeTimer = setTimeout(function () { el.style.opacity = "1"; next(); }, 400); }, 2400); }
+        }, 55);
       } else {
-        c.rotate(Math.PI / 2);
-        c.fillText(dch, 0, 0);
-        y += 10.2 + (m % 2) * 0.6;
+        var sp = document.createElement("span"); sp.className = "wm-shimmer-text"; sp.textContent = txt; el.appendChild(sp);
+        activeTimer = setTimeout(function () { el.style.opacity = "0"; activeTimer = setTimeout(function () { el.style.opacity = "1"; next(); }, 400); }, 3000);
       }
-      c.restore();
     }
-
-    return { url: canvas.toDataURL("image/png"), w: w, h: totalH };
+    next();
   }
 
-  function mount() {
-    var old = document.getElementById(WM_ID);
-    if (old) old.remove();
-    var res = renderCanvas();
-    if (!res.url) return;
+  function render() {
+    var old = document.getElementById(WM_ID); if (old) old.remove();
+    var dark = isDarkBg(), box = document.createElement("div"); box.id = WM_ID;
+    Object.assign(box.style, { position: "fixed", right: "0px", top: "50%", transform: "translateY(-50%)", width: "16px", display: "flex", flexDirection: "column", alignItems: "flex-end", zIndex: "99999", pointerEvents: "auto", userSelect: "none", fontFamily: "system-ui,-apple-system,sans-serif", fontSize: "11px", fontWeight: "500", color: dark ? "rgba(255,255,255,0.34)" : "rgba(15,23,42,0.30)" });
 
-    var layer = document.createElement("div");
-    layer.id = WM_ID;
-    layer.setAttribute("aria-hidden", "true");
-    Object.assign(layer.style, {
-      position: "fixed",
-      right: "3px",
-      top: "50%",
-      transform: "translateY(-50%)",
-      width: res.w + "px",
-      height: res.h + "px",
-      backgroundColor: "transparent",
-      border: "none",
-      boxShadow: "none",
-      backgroundImage: "url(" + res.url + ")",
-      backgroundRepeat: "no-repeat",
-      backgroundPosition: "center",
-      backgroundSize: "contain",
-      zIndex: "1900",
-      pointerEvents: "none",
-      userSelect: "none",
-      WebkitUserSelect: "none"
-    });
-    document.body.appendChild(layer);
+    var toggleBtn = document.createElement("button");
+    toggleBtn.type = "button"; toggleBtn.className = "wm-toggle"; toggleBtn.title = "Toggle Watermark"; toggleBtn.textContent = "\u203A";
+    Object.assign(toggleBtn.style, { width: "16px", height: "20px", padding: "0", marginBottom: "2px", border: "none", borderRadius: "4px 0 0 4px", background: dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)", color: "inherit", fontSize: "12px", lineHeight: "1", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" });
 
-    if (!observer) {
-      observer = new MutationObserver(function () {
-        if (!document.getElementById(WM_ID)) mount();
-      });
-      observer.observe(document.body, { childList: true });
-    }
+    var textBox = document.createElement("div"); textBox.className = "wm-text-box";
+    Object.assign(textBox.style, { writingMode: "vertical-rl", textOrientation: "mixed", letterSpacing: "0.1em", lineHeight: "16px" });
+
+    var wrap = document.createElement("span"); wrap.style.transition = "opacity .4s"; textBox.appendChild(wrap);
+    textBox.addEventListener("click", function () { box.classList.add("wm-active"); clearTimeout(hideBtnTimer); hideBtnTimer = setTimeout(function () { box.classList.remove("wm-active"); }, 3000); });
+
+    var collapsed = false;
+    toggleBtn.addEventListener("click", function (e) { e.stopPropagation(); collapsed = !collapsed; box.classList.toggle("wm-collapsed", collapsed); box.classList.remove("wm-active"); toggleBtn.textContent = collapsed ? "\u2039" : "\u203A"; });
+
+    box.append(toggleBtn, textBox); document.body.appendChild(box); startEffects(wrap);
   }
 
-  mount();
-  new MutationObserver(mount).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "lang"] });
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", render) : render();
+  new MutationObserver(function () {
+    var box = document.getElementById(WM_ID); if (!box) return; var dark = isDarkBg();
+    box.style.color = dark ? "rgba(255,255,255,0.34)" : "rgba(15,23,42,0.30)";
+    var btn = box.querySelector(".wm-toggle"); if (btn) btn.style.background = dark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)";
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
 }
 
-function runWatermark(dir) {
-  if (!fs.existsSync(dir)) return;
+function walkHtml(dir, baseDir = dir) {
+  let res = []; if (!fs.existsSync(dir)) return res;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) runWatermark(p);
-    else if (e.isFile() && e.name.endsWith(".html")) {
-      const rel = path.relative(PUBLIC_DIR, p).replace(/\\/g, "/");
-      const raw = fs.readFileSync(p, "utf8");
-      const sIdx = raw.indexOf(WM_START), eIdx = raw.indexOf(WM_END);
-      const clean = (sIdx !== -1 && eIdx !== -1)
-        ? raw.slice(0, sIdx).trimEnd() + "\n" + raw.slice(eIdx + WM_END.length).trimStart()
-        : raw;
-
-      const brandCfg = WM_CONFIG.ENABLED ? getBrandForFile(rel) : null;
-      let next = clean;
-      if (brandCfg) {
-        const snippet = "\n" + WM_START + "\n<script>(" + mountWatermark.toString() + ")(" + JSON.stringify(brandCfg) + ");</script>\n" + WM_END;
-        next = /<\/body>/i.test(clean) ? clean.replace(/<\/body>/i, snippet + "\n</body>") : clean.trimEnd() + "\n" + snippet + "\n";
-      }
-      if (raw !== next) {
-        fs.writeFileSync(p, next, "utf8");
-        console.log(brandCfg ? "💧 浮水印已注入:" : "🧹 浮水印已移除:", path.relative(process.cwd(), p));
-      }
-    }
+    if (e.isDirectory()) res = res.concat(walkHtml(p, baseDir));
+    else if (e.isFile() && e.name.endsWith(".html")) res.push({ fullPath: p, relPath: path.relative(baseDir, p).split(path.sep).join("/") });
   }
+  return res;
 }
 
-runWatermark(PUBLIC_DIR);
+const stripRegex = new RegExp("\\n?" + WM_START + "[\\s\\S]*?" + WM_END + "\\n?", "g");
+const files = walkHtml(PUBLIC_DIR); let updated = 0;
+for (const { fullPath, relPath } of files) {
+  let html = fs.readFileSync(fullPath, "utf8");
+  const cleanHtml = html.replace(stripRegex, "");
+  const brandCfg = WM_CONFIG.ENABLED ? getBrandForFile(relPath) : null;
+  let nextHtml = cleanHtml;
+  if (brandCfg) {
+    const snippet = "\n" + WM_START + "\n<script>(" + mountWatermark.toString() + ")(" + JSON.stringify(brandCfg) + ");</script>\n" + WM_END + "\n";
+    nextHtml = nextHtml.includes("</body>") ? nextHtml.replace("</body>", snippet + "</body>") : nextHtml + snippet;
+  }
+  if (nextHtml !== html) { fs.writeFileSync(fullPath, nextHtml, "utf8"); updated++; }
+}
+console.log("Watermark sync complete: " + updated + "/" + files.length + " HTML files updated.");
