@@ -10,6 +10,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "deploy": "node deploy.js",
     "predev2": "node scripts/inject-all.mjs",
     "prebuild": "node scripts/inject-all.mjs && node scripts/inject-watermark.mjs && node scripts/inject-env.mjs",
     "predev3": "node scripts/inject-all.mjs && node scripts/inject-watermark.mjs",
