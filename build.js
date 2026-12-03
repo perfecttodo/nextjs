@@ -49,12 +49,21 @@ async function processFile(srcPath, distPath) {
       compact: true,
       stringArray: true,
       stringArrayThreshold: 0.75,
-      randomIdentifiersPrefix: true,
     }).getObfuscatedCode();
-    /* IIFE_WRAPPED */
+    /* IIFE_PLUGINS_ONLY */
+    const rel = path.relative(SRC_DIR, srcPath).split(path.sep);
+    const isPlugin = rel.some(seg => seg.toLowerCase() === "plugins");
     const isESM = /^\s*(import|export)\s/m.test(content);
-    const finalCode = isESM ? obfuscated : '(function(){\n' + obfuscated + '\n}).call(this);\n';
-    await fs.writeFile(distPath, finalCode, 'utf8');
+    let finalCode;
+    if (!isPlugin || isESM) {
+      finalCode = obfuscated;
+    } else {
+      const names = [...content.matchAll(/^(?:async\s+)?(?:function|var|let|const|class)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
+      const uniq = [...new Set(names)];
+      const exportStmt = uniq.map(n => "try{window[" + JSON.stringify(n) + "]=" + n + ";}catch(e){}").join("\n");
+      finalCode = "(function(){\n" + obfuscated + "\n" + exportStmt + "\n}).call(this);\n";
+    }
+    await fs.writeFile(distPath, finalCode, "utf8");
   } else {
     await fs.copy(srcPath, distPath);
   }
