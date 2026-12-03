@@ -31,6 +31,7 @@ async function processFile(srcPath, distPath) {
       compact: true,
       stringArray: true,
       stringArrayThreshold: 0.75,
+      randomIdentifiersPrefix: true,
     }).getObfuscatedCode();
     await fs.writeFile(distPath, obfuscated, 'utf8');
   } else {
