@@ -150,6 +150,8 @@ PluginManager.define('quiz_exam', (() => {
     }).observe(qzDockEl, { childList: true, subtree: true });
   }
 
+  window.addEventListener('reading:steps-changed', () => { const s = document.getElementById('quiz-plugin-subopt'); if (s) s.remove(); injectPluginSubSetting(); ensureQuizButton(); });
+
   return { ratio: 0.20, min: 4, max: 8, label: t('🌿 適中', '🌿 适中', '🌿 Normal') };
   }
 
@@ -158,7 +160,12 @@ PluginManager.define('quiz_exam', (() => {
   function isSpeakSlotEnabled() { return localStorage.getItem(SPEAK_SLOT_KEY) === 'true'; }
   const COMPLETED_READ_KEY = 'reading_kid_completed_stories_v1';
 
+  function isProgressionPluginActive() {
+    return typeof PluginManager !== 'undefined' && PluginManager.isEnabled && PluginManager.isEnabled('story_progression');
+  }
+
   function isRequireReadEnabled() {
+    if (isProgressionPluginActive()) return false;
     return localStorage.getItem(REQUIRE_READ_KEY) === 'true';
   }
 
@@ -215,10 +222,12 @@ PluginManager.define('quiz_exam', (() => {
     sub.style.flexDirection = 'column';
     sub.style.alignItems = 'flex-start';
     sub.innerHTML =
-      '<label for="chk-quiz-req-read" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;">' +
-        '<input type="checkbox" id="chk-quiz-req-read" ' + (isRequireReadEnabled() ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
-        '<span>🔒 ' + t('需先完成「自己讀」才解鎖測驗', '需先完成「自己读」才解锁测验', 'Require "Read Along" before Quiz') + '</span>' +
-      '</label>' +
+      (isProgressionPluginActive()
+        ? '<div style="font-size:11px;color:#92400E;background:#FEF3C7;padding:4px 8px;border-radius:6px;">🔗 ' + t('解鎖順序已由「🔒 故事順序闖關解鎖」統一管理', '解锁顺序已由「🔒 故事顺序闯关解锁」统一管理', 'Unlock order managed by Story Progression') + '</div>'
+        : '<label for="chk-quiz-req-read" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;">' +
+            '<input type="checkbox" id="chk-quiz-req-read" ' + (localStorage.getItem(REQUIRE_READ_KEY) === 'true' ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
+            '<span>🔒 ' + t('需先完成「自己讀」才解鎖測驗', '需先完成「自己读」才解锁测验', 'Require "Read Along" before Quiz') + '</span>' +
+          '</label>') +
       '<label for="chk-quiz-speak-slot" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:4px 0 0 0;">' +
         '<input type="checkbox" id="chk-quiz-speak-slot" ' + (isSpeakSlotEnabled() ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
         '<span>🔊 ' + t('點擊被遮住的空格發音', '点击被遮住的空格发音', 'Speak hidden word on tap') + '</span>' +
@@ -267,7 +276,8 @@ PluginManager.define('quiz_exam', (() => {
     sub.querySelector('#chk-quiz-speak-slot').addEventListener('change', (e) => {
       localStorage.setItem(SPEAK_SLOT_KEY, e.target.checked ? 'true' : 'false');
     });
-    sub.querySelector('#chk-quiz-req-read').addEventListener('change', (e) => {
+    const reqChk = sub.querySelector('#chk-quiz-req-read');
+    if (reqChk) reqChk.addEventListener('change', (e) => {
       localStorage.setItem(REQUIRE_READ_KEY, e.target.checked ? 'true' : 'false');
       if (active && e.target.checked && !hasCompletedCurrentStory()) exitQuiz();
       ensureQuizButton();
@@ -596,7 +606,7 @@ PluginManager.define('quiz_exam', (() => {
     });
 
     if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('win');
-    try { window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total } })); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total } })); if (total > 0 && rightCount === total) window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } })); } catch (e) {}
     renderDockPanel({ score, rightCount, total });
   }
 
@@ -664,9 +674,9 @@ PluginManager.define('quiz_exam', (() => {
   }, true);
 
   return {
-    mount: () => { isQuizPluginMounted = true; ensureQuizButton(); injectPluginSubSetting(); setTimeout(ensureQuizButton, 150); },
+    mount: () => { isQuizPluginMounted = true; ensureQuizButton(); injectPluginSubSetting(); setTimeout(ensureQuizButton, 150); if (window.StoryStepRegistry) window.StoryStepRegistry.registerStep({ id: 'quiz', pluginId: 'quiz_exam', order: 30, btnId: 'btn-story-quiz', labels: { hk: '測驗', cn: '测验', en: 'Quiz' }, icons: { active: '📝', locked: '🔒' } }); },
     onSettingsRender: () => { injectPluginSubSetting(); },
-    unmount: () => { isQuizPluginMounted = false; exitQuiz(); const b = document.getElementById('btn-story-quiz'); if (b) b.remove(); },
+    unmount: () => { isQuizPluginMounted = false; if (window.StoryStepRegistry) window.StoryStepRegistry.unregisterStep('quiz'); exitQuiz(); const b = document.getElementById('btn-story-quiz'); if (b) b.remove(); },
     onLangChange: () => {
       ensureQuizButton();
       if (active) {

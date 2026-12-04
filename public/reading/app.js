@@ -454,10 +454,45 @@ document.getElementById('btn-sound-fx')?.addEventListener('click', () => {
 function applyUiLanguage() {
   if (typeof syncSoundFxUI === 'function') syncSoundFxUI();
   if (typeof PluginManager !== 'undefined') {
-  PluginManager.registerMeta({ id: 'story_progression', src: './plugins/story_progression.js?v=10', titles: { hk: '🔒 故事順序闖關解鎖', tw: '🔒 故事順序闖關解鎖', cn: '🔒 故事顺序闯关解锁', en: '🔒 Sequential Story Unlock' }, descs: { hk: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', tw: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', cn: '完成前一个故事后才解锁下一个（支持按孩子独立记录进度）', en: 'Unlock stories sequentially after completing the previous one' } });
+  try {
+    const rawPlugins = localStorage.getItem('reading_plugins_enabled_v1');
+    const parsed = rawPlugins ? JSON.parse(rawPlugins) : {};
+    if (parsed && parsed.quiz_exam !== false) parsed.quiz_exam = true;
+    if (parsed && parsed.story_progression !== false && localStorage.getItem('reading_sp_user_off') !== '1') {
+      parsed.story_progression = true;
+      localStorage.setItem('reading_plugins_enabled_v1', JSON.stringify(parsed));
+      setTimeout(() => {
+        if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression') && PluginManager.enable) {
+          PluginManager.enable('story_progression');
+        }
+      }, 50);
+    }
+  } catch (e) {}
+  PluginManager.registerMeta({ id: 'story_progression', defaultEnabled: true, src: './plugins/story_progression.js?v=11', titles: { hk: '🔒 故事順序闖關解鎖', tw: '🔒 故事順序闖關解鎖', cn: '🔒 故事顺序闯关解锁', en: '🔒 Sequential Story Unlock' }, descs: { hk: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', tw: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', cn: '完成前一个故事后才解锁下一个（支持按孩子独立记录进度）', en: 'Unlock stories sequentially after completing the previous one' } });
+
+  // 預設自動啟用「故事詞彙填空測驗」與「故事順序闖關解鎖」（用戶手動關閉後會記憶狀態不再強制開啟）
+  setTimeout(() => {
+    if (typeof PluginManager === 'undefined') return;
+    ['quiz_exam', 'story_progression'].forEach(pid => {
+      const offKey = 'reading_plugin_user_off_' + pid;
+      if (localStorage.getItem(offKey) !== '1' && PluginManager.isEnabled && !PluginManager.isEnabled(pid) && PluginManager.enable) {
+        PluginManager.enable(pid);
+      }
+    });
+    if (PluginManager.toggle && !PluginManager.__userOffHooked) {
+      PluginManager.__userOffHooked = true;
+      const origToggle = PluginManager.toggle.bind(PluginManager);
+      PluginManager.toggle = (id) => {
+        const wasOn = PluginManager.isEnabled ? PluginManager.isEnabled(id) : false;
+        origToggle(id);
+        if (wasOn) localStorage.setItem('reading_plugin_user_off_' + id, '1');
+        else localStorage.removeItem('reading_plugin_user_off_' + id);
+      };
+    }
+  }, 80);
   PluginManager.registerMeta({ id: 'attempt_quota', src: './plugins/attempt_quota.js?v=8', titles: { hk: '🎯 學習次數上限與達標鎖定', tw: '🎯 學習次數上限與達標鎖定', cn: '🎯 学习次数上限与达标锁定', en: '🎯 Practice Attempt Limit' }, descs: { hk: '限制自己讀與測驗次數，達標後自動顯示已完成', tw: '限制自己讀與測驗次數，達標後自動顯示已完成', cn: '限制自己读与测验次数，达标后自动显示已完成', en: 'Limit Read Along & Quiz attempts and mark Done' } });
   PluginManager.registerMeta({ id: 'obs_cam_recorder', src: './plugins/obs_cam_recorder.js?v=3', titles: { hk: '📹 攝像頭浮窗與 OBS 自動錄製', tw: '📹 攝像頭浮窗與 OBS 自動錄製', cn: '📹 摄像头浮窗与 OBS 自动录制', en: '📹 Camera PiP & OBS Auto-Record' }, descs: { hk: '右下角可拖放攝像頭預覽，自己讀或測驗時自動啟動 OBS 錄製並以用戶名+故事名保存', tw: '右下角可拖放攝像頭預覽，自己讀或測驗時自動啟動 OBS 錄製並以用戶名+故事名保存', cn: '右下角可拖放摄像头预览，自己读或测验时自动启动 OBS 录制并以用户名+故事名保存', en: 'Draggable PiP camera + auto OBS recording named User_Story' } });
-  PluginManager.registerMeta({ id: 'quiz_exam', src: './plugins/quiz_exam.js?v=25', titles: { hk: '📝 故事詞彙填空測驗', tw: '📝 故事詞彙填空測驗', cn: '📝 故事词汇填空测验', en: '📝 Story Fill-in Quiz' }, descs: { hk: '在故事頁提供填空考試與提示練習模式並記錄得分', tw: '在故事頁提供填空考試與提示練習模式並記錄得分', cn: '在故事页提供填空考试与提示练习模式并记录得分', en: 'Fill-in-the-blank quiz with hint & exam modes' } }); PluginManager.renderSettingsSection(); PluginManager.notifyHook('onLangChange'); }
+  PluginManager.registerMeta({ id: 'quiz_exam', defaultEnabled: true, src: './plugins/quiz_exam.js?v=27', titles: { hk: '📝 故事詞彙填空測驗', tw: '📝 故事詞彙填空測驗', cn: '📝 故事词汇填空测验', en: '📝 Story Fill-in Quiz' }, descs: { hk: '在故事頁提供填空考試與提示練習模式並記錄得分', tw: '在故事頁提供填空考試與提示練習模式並記錄得分', cn: '在故事页提供填空考试与提示练习模式并记录得分', en: 'Fill-in-the-blank quiz with hint & exam modes' } }); PluginManager.renderSettingsSection(); PluginManager.notifyHook('onLangChange'); }
   const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
   setTxt('#view-list .top-bar h1', tUI('appTitle'));
   setTxt('#btn-open-guide', tUI('guideBtn')); setTxt('#modal-guide h3', tUI('guideTitle')); setTxt('#modal-guide .btn-manager-bottom-close', tUI('guideBtnStart')); setTxt('#btn-open-manager', tUI('recLibrary'));
