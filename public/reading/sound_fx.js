@@ -84,6 +84,20 @@ const SoundFX = (() => {
       pluck(523.25, 0.24, 0.14, 0);
       pluck(659.25, 0.24, 0.14, 0.065);
       pluck(783.99, 0.34, 0.15, 0.13);
+    } else if (kind === 'unlock_step') {
+      // 清脆水晶解鎖撥弦四連音 (C5 -> E5 -> G5 -> B5)
+      [523.25, 659.25, 783.99, 987.77].forEach((f, i) => {
+        pluck(f, i === 3 ? 0.42 : 0.24, 0.16, i * 0.075);
+      });
+    } else if (kind === 'stage_clear') {
+      // 盛大通關勝利號角琶音 (C5 -> E5 -> G5 -> C6 -> E6)
+      [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((f, i) => {
+        pluck(f, i === 4 ? 0.65 : 0.30, 0.17, i * 0.085);
+      });
+    } else if (kind === 'locked_bump') {
+      // 柔和木魚滑音提醒 (C4 -> G3)
+      pluck(261.63, 0.16, 0.15, 0, 220.00);
+      pluck(196.00, 0.22, 0.14, 0.085, 174.61);
     } else if (kind === 'celebrate') {
       [523.25, 659.25, 783.99, 987.77, 1046.50].forEach((f, i) => {
         pluck(f, i === 4 ? 0.55 : 0.28, 0.15, i * 0.085);
@@ -96,7 +110,7 @@ const SoundFX = (() => {
     if (e.target.closest('.token')) return;
     const target = e.target.closest('.story-card, button, a.btn-pill, a.btn-mini, .member-chip, .level-tab, .avatar-opt, .role-opt-btn');
     if (!target || target.disabled) return;
-    if (target.id === 'btn-sound-fx') return;
+    if (target.id === 'btn-sound-fx' || target.dataset.stepLocked === '1' || target.querySelector('.prog-lock-overlay')) return;
 
     // 1. 「自己讀 / 完成朗讀」與「陪讀錄音 / 停止錄音」
     if (target.id === 'btn-read-along' || target.id === 'btn-parent-rec' || target.id === 'btn-stop-rec-inline') {

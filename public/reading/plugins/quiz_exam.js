@@ -290,6 +290,12 @@ PluginManager.define('quiz_exam', (() => {
       readBtn.insertAdjacentElement('afterend', qBtn);
       qBtn.addEventListener('click', () => {
         if (active) { exitQuiz(); return; }
+        const cSt = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+        if (typeof window.isQuizStepLockedForUI === 'function' && cSt && cSt.id && window.isQuizStepLockedForUI(cSt.id)) {
+          try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {}
+          if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先點擊「🎤 自己讀」完成朗讀，即可解鎖測驗！', '🔒 请先点击「🎤 自己读」完成朗讀，即可解锁测验！', '🔒 Please finish "Read Along" first to unlock Quiz!'));
+          return;
+        }
         if (isRequireReadEnabled() && !hasCompletedCurrentStory()) {
           if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
             CustomUI.showToast(t('🔒 請先點擊「🎤 自己讀」完成朗讀，即可解鎖測驗！', '🔒 请先点击「🎤 自己读」完成朗读，即可解锁测验！', '🔒 Please finish "Read Along" first to unlock Quiz!'));
@@ -307,7 +313,7 @@ PluginManager.define('quiz_exam', (() => {
       qBtn.style.background = '#F1F5F9';
       qBtn.style.color = '#64748B';
       qBtn.style.border = '2px dashed #CBD5E1';
-      qBtn.innerHTML = '<span class="icon">🔒</span><span class="label">' + t('測驗', '测验', 'Quiz') + '</span>';
+      qBtn.dataset.stepLocked = '1'; qBtn.style.background = '#F1F5F9'; qBtn.style.color = '#64748B'; qBtn.style.border = '2px dashed #CBD5E1'; qBtn.style.boxShadow = 'none'; qBtn.innerHTML = '<span class="icon">🔒</span><span class="label">' + t('測驗', '测验', 'Quiz') + '</span>';
     } else {
       qBtn.style.background = '#FEF3C7';
       qBtn.style.color = '#92400E';

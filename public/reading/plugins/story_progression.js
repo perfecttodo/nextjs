@@ -129,7 +129,7 @@ PluginManager.define('story_progression', (() => {
   window.checkLevelCanSelect = (lv) => {
     const st = getLevelUnlockStatus(lv);
     if (st.locked) {
-      if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先完成 Lv.' + st.prevLvl + ' 的全部故事（' + st.doneCount + '/' + st.totalCount + '）！', '🔒 请先完成 Lv.' + st.prevLvl + ' 的全部故事（' + st.doneCount + '/' + st.totalCount + '）！', '🔒 Complete Lv.' + st.prevLvl + ' first!'));
+      if (typeof CustomUI !== 'undefined') try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {} CustomUI.showToast(t('🔒 請先完成 Lv.' + st.prevLvl + ' 的全部故事（' + st.doneCount + '/' + st.totalCount + '）！', '🔒 请先完成 Lv.' + st.prevLvl + ' 的全部故事（' + st.doneCount + '/' + st.totalCount + '）！', '🔒 Complete Lv.' + st.prevLvl + ' first!'));
       return false;
     }
     return true;
@@ -139,7 +139,7 @@ PluginManager.define('story_progression', (() => {
   window.checkStoryCanOpen = (sid) => {
     const st = getStoryLockStatus(sid);
     if (st.locked) {
-      if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先完成《' + st.prevTitle + '》即可解鎖！', '🔒 请先完成《' + st.prevTitle + '》即可解锁！', '🔒 Complete "' + st.prevTitle + '" first!'));
+      if (typeof CustomUI !== 'undefined') try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {} CustomUI.showToast(t('🔒 請先完成《' + st.prevTitle + '》即可解鎖！', '🔒 请先完成《' + st.prevTitle + '》即可解锁！', '🔒 Complete "' + st.prevTitle + '" first!'));
       return false;
     }
     return true;
@@ -219,6 +219,71 @@ PluginManager.define('story_progression', (() => {
     });
   }
 
+
+  // ==================== 解鎖獎勵氛圍特效（GPU 輕量粒子動畫 + 按鈕金光脈衝，自動清理零卡頓） ====================
+  function triggerUnlockCelebration(targetBtnId = '', isBigStageClear = false) {
+    try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play(isBigStageClear ? 'stage_clear' : 'unlock_step', true); } catch (e) {}
+
+    if (!document.getElementById('sp-unlock-fx-style')) {
+      const st = document.createElement('style');
+      st.id = 'sp-unlock-fx-style';
+      st.textContent = `
+        @keyframes spBtnPopGlow {
+          0% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.85); }
+          45% { transform: scale(1.12); box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+          75% { transform: scale(0.98); }
+          100% { transform: scale(1); box-shadow: none; }
+        }
+        .sp-btn-unlock-pop {
+          animation: spBtnPopGlow 0.7s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        @keyframes spParticleBurst {
+          0% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.5) rotate(0deg); }
+          100% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0) scale(1.25) rotate(var(--rot)); }
+        }
+      `;
+      document.head.appendChild(st);
+    }
+
+    const layer = document.createElement('div');
+    layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2500;overflow:hidden;';
+    document.body.appendChild(layer);
+
+    let originX = window.innerWidth * 0.5;
+    let originY = window.innerHeight * 0.78;
+    const btn = targetBtnId ? document.getElementById(targetBtnId) : null;
+    if (btn) {
+      btn.classList.remove('sp-btn-unlock-pop');
+      void btn.offsetWidth;
+      btn.classList.add('sp-btn-unlock-pop');
+      const rect = btn.getBoundingClientRect();
+      if (rect.width > 0) {
+        originX = rect.left + rect.width / 2;
+        originY = rect.top + rect.height / 2;
+      }
+    }
+
+    const icons = isBigStageClear ? ['🏆', '🎉', '⭐', '🌟', '✨', '🎊', '💫'] : ['✨', '⭐', '🔓', '🌟', '💫'];
+    const count = isBigStageClear ? 28 : 14;
+    const frag = document.createDocumentFragment();
+
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      p.textContent = icons[i % icons.length];
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const dist = (isBigStageClear ? 110 : 65) + Math.random() * (isBigStageClear ? 140 : 65);
+      const dx = Math.round(Math.cos(angle) * dist) + 'px';
+      const dy = Math.round(Math.sin(angle) * dist - (isBigStageClear ? 80 : 35)) + 'px';
+      const rot = Math.round((Math.random() - 0.5) * 360) + 'deg';
+      const startX = isBigStageClear ? (window.innerWidth * (0.2 + Math.random() * 0.6)) : originX;
+      const startY = isBigStageClear ? (window.innerHeight * (0.35 + Math.random() * 0.35)) : originY;
+      p.style.cssText = `position:fixed;left:${startX}px;top:${startY}px;font-size:${isBigStageClear ? 24 : 20}px;--dx:${dx};--dy:${dy};--rot:${rot};animation:spParticleBurst ${isBigStageClear ? 1.15 : 0.85}s cubic-bezier(0.16, 1, 0.3, 1) forwards;will-change:transform,opacity;`;
+      frag.appendChild(p);
+    }
+    layer.appendChild(frag);
+    setTimeout(() => layer.remove(), 1300);
+  }
+
   function recordStepDone(sid, stepId) {
     if (!sid || !stepId || !isEnabled()) return;
     const wasPassed = isStoryPassed(sid), all = getDoneMap(), uid = getCurUid(), prog = getUserProgress(uid);
@@ -226,15 +291,20 @@ PluginManager.define('story_progression', (() => {
     if (!prog.steps[stepId].includes(sid)) prog.steps[stepId].push(sid);
     all[uid] = prog; saveDoneMap(all);
     const nowPassed = isStoryPassed(sid);
+    refreshAllCardsLockUI();
+    syncReaderActionLocks();
     if (!wasPassed && nowPassed) {
       if (!prog.passed.includes(sid)) { prog.passed.push(sid); saveDoneMap(all); }
+      triggerUnlockCelebration('btn-next-story', true);
       if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🎉 恭喜過關！已解鎖下一個故事！', '🎉 恭喜过关！已解锁下一个故事！', '🎉 Stage Cleared!'));
     } else if (!nowPassed && getCfg().mode === 'sequential') {
       const steps = window.StoryStepRegistry.getActiveSteps(), idx = steps.findIndex(s => s.id === stepId);
       const nextStep = (idx !== -1 && idx + 1 < steps.length) ? steps[idx + 1] : null;
-      if (nextStep && typeof CustomUI !== 'undefined') CustomUI.showToast(t('✅ 完成「' + stepLabel(steps[idx]) + '」！已解鎖「' + stepLabel(nextStep) + '」！', '✅ 完成「' + stepLabel(steps[idx]) + '」！已解锁「' + stepLabel(nextStep) + '」！', '✅ Unlocked "' + stepLabel(nextStep) + '"!'));
+      if (nextStep) {
+        triggerUnlockCelebration(nextStep.btnId || '', false);
+        if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔓 解鎖成功！可以開始「' + stepLabel(nextStep) + '」啦！', '🔓 解锁成功！可以开始「' + stepLabel(nextStep) + '」啦！', '🔓 Unlocked "' + stepLabel(nextStep) + '"!'));
+      }
     }
-    refreshAllCardsLockUI(); syncReaderActionLocks();
   }
 
   function injectSubSettings() {
@@ -318,13 +388,29 @@ PluginManager.define('story_progression', (() => {
     window.__spClickBound = true;
     document.addEventListener('click', (e) => {
       if (!isEnabled()) return;
+      const curObj = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+      const curSid = curObj && curObj.id ? curObj.id : '';
+      if (curSid && getCfg().mode === 'sequential') {
+        const steps = window.StoryStepRegistry.getActiveSteps();
+        for (let i = 1; i < steps.length; i++) {
+          const st = steps[i];
+          if (st.btnId && e.target.closest('#' + st.btnId) && !isStepCompleted(curSid, steps[i - 1].id)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (err) {}
+            if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先完成「' + stepLabel(steps[i - 1]) + '」，即可解鎖「' + stepLabel(st) + '」！', '🔒 请先完成「' + stepLabel(steps[i - 1]) + '」，即可解锁「' + stepLabel(st) + '」！', '🔒 Finish "' + stepLabel(steps[i - 1]) + '" first!'));
+            syncReaderActionLocks();
+            return;
+          }
+        }
+      }
       const lvlTab = e.target.closest('#level-tabs .level-tab');
       if (lvlTab && !window.checkLevelCanSelect(Number(lvlTab.dataset.lvl || 1))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       const lockedBtn = e.target.closest('[data-step-locked="1"]');
-      if (lockedBtn) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先完成「' + (lockedBtn.dataset.lockedByStep || '') + '」，即可解鎖！', '🔒 请先完成「' + (lockedBtn.dataset.lockedByStep || '') + '」，即可解锁！', '🔒 Finish previous step first!')); return; }
+      if (lockedBtn) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof CustomUI !== 'undefined') try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {} CustomUI.showToast(t('🔒 請先完成「' + (lockedBtn.dataset.lockedByStep || '') + '」，即可解鎖！', '🔒 请先完成「' + (lockedBtn.dataset.lockedByStep || '') + '」，即可解锁！', '🔒 Finish previous step first!')); return; }
       if (e.target.closest('#btn-next-story')) {
         const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
-        if (cur && cur.id && !isStoryPassed(cur.id)) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先完成本篇故事所有步驟！', '🔒 请先完成本篇故事所有步骤！', '🔒 Finish all steps first!')); return; }
+        if (cur && cur.id && !isStoryPassed(cur.id)) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof CustomUI !== 'undefined') try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {} CustomUI.showToast(t('🔒 請先完成本篇故事所有步驟！', '🔒 请先完成本篇故事所有步骤！', '🔒 Finish all steps first!')); return; }
       }
       const voiceBtn = e.target.closest('#btn-voice, #btn-reader-voice');
       if (voiceBtn) {
@@ -336,7 +422,7 @@ PluginManager.define('story_progression', (() => {
             const nextV = VOICE_PREFS[(voiceIdx + 1) % VOICE_PREFS.length];
             if (nextV) {
               const targetSt = getStoryLockStatus(cur.id, getBaseUid() + '__' + nextV.id);
-              if (targetSt.locked) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 「' + nextV.label + '」尚未解鎖本篇！請先完成《' + targetSt.prevTitle + '》', '🔒 「' + nextV.label + '」尚未解锁本篇！请先完成《' + targetSt.prevTitle + '》', '🔒 ' + nextV.label + ' locked!')); return; }
+              if (targetSt.locked) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof CustomUI !== 'undefined') try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {} CustomUI.showToast(t('🔒 「' + nextV.label + '」尚未解鎖本篇！請先完成《' + targetSt.prevTitle + '》', '🔒 「' + nextV.label + '」尚未解锁本篇！请先完成《' + targetSt.prevTitle + '》', '🔒 ' + nextV.label + ' locked!')); return; }
             }
           }
           if (typeof ttsAudioEl !== 'undefined' && ttsAudioEl) { try { ttsAudioEl.pause(); ttsAudioEl.currentTime = 0; } catch (err) {} }
