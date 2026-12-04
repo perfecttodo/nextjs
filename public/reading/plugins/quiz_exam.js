@@ -5,6 +5,7 @@ PluginManager.define('quiz_exam', (() => {
   const HINT_PREF_KEY = 'reading_quiz_hint_mode';
 
   let active = false;
+  let isQuizPluginMounted = false;
   let prevTapToJump = null;
   let hintMode = localStorage.getItem(HINT_PREF_KEY) !== 'false';
   let slots = [];
@@ -139,7 +140,17 @@ PluginManager.define('quiz_exam', (() => {
   function getDifficultyMeta(diff) {
     if (diff === 'easy') return { ratio: 0.12, min: 3, max: 5, label: t('🌱 簡單', '🌱 简单', '🌱 Easy') };
     if (diff === 'hard') return { ratio: 0.32, min: 6, max: 14, label: t('🌳 挑戰', '🌳 挑战', '🌳 Hard') };
-    return { ratio: 0.20, min: 4, max: 8, label: t('🌿 適中', '🌿 适中', '🌿 Normal') };
+    const qzDockEl = document.querySelector('.control-dock');
+  if (qzDockEl && !qzDockEl.__qzDockGuard) {
+    qzDockEl.__qzDockGuard = true;
+    new MutationObserver(() => {
+      if (isQuizPluginMounted && !document.getElementById('btn-story-quiz')) {
+        ensureQuizButton();
+      }
+    }).observe(qzDockEl, { childList: true, subtree: true });
+  }
+
+  return { ratio: 0.20, min: 4, max: 8, label: t('🌿 適中', '🌿 适中', '🌿 Normal') };
   }
 
   const REQUIRE_READ_KEY = 'reading_quiz_require_read_v1';
@@ -653,9 +664,9 @@ PluginManager.define('quiz_exam', (() => {
   }, true);
 
   return {
-    mount: () => { ensureQuizButton(); injectPluginSubSetting(); },
+    mount: () => { isQuizPluginMounted = true; ensureQuizButton(); injectPluginSubSetting(); setTimeout(ensureQuizButton, 150); },
     onSettingsRender: () => { injectPluginSubSetting(); },
-    unmount: () => { exitQuiz(); const b = document.getElementById('btn-story-quiz'); if (b) b.remove(); },
+    unmount: () => { isQuizPluginMounted = false; exitQuiz(); const b = document.getElementById('btn-story-quiz'); if (b) b.remove(); },
     onLangChange: () => {
       ensureQuizButton();
       if (active) {

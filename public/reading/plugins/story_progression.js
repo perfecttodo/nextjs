@@ -11,8 +11,9 @@ PluginManager.define('story_progression', (() => {
   function getCfg() {
     try {
       return Object.assign({
-        rule: 'listen_or_read',
-        lockLevels: true
+        rule: 'three_step',
+        lockLevels: true,
+        stepUnlock: true
       }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
     } catch (e) {
       if (!window.__spQuizBound) {
@@ -67,10 +68,58 @@ PluginManager.define('story_progression', (() => {
     return all[uid];
   }
 
+  function getStoryStepStatus(storyId, uid = getCurUid()) {
+    const enabled = (typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('story_progression'));
+    if (!enabled || !getCfg().stepUnlock || !storyId) return { readLocked: false, quizLocked: false };
+    const prog = getUserProgress(uid);
+    return { readLocked: !prog.listened.includes(storyId), quizLocked: !prog.read.includes(storyId) };
+  }
+
+  function syncReaderActionLocks() {
+    const readBtn = document.getElementById('btn-read-along');
+    const quizBtn = document.getElementById('btn-story-quiz');
+    const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+    const st = getStoryStepStatus(cur && cur.id ? cur.id : '');
+
+    if (readBtn && !(typeof isReadingAlong !== 'undefined' && isReadingAlong) && readBtn.dataset.quotaDone !== '1') {
+      if (st.readLocked) {
+        readBtn.dataset.stepLocked = '1';
+        readBtn.style.setProperty('background', '#F1F5F9', 'important');
+        readBtn.style.setProperty('color', '#64748B', 'important');
+        const ico = readBtn.querySelector('.icon'), lbl = readBtn.querySelector('.label');
+        if (ico) ico.textContent = '🔒';
+        if (lbl) lbl.textContent = t('聽完解鎖自己讀', '听完解锁自己读', 'Listen to Unlock');
+      } else if (readBtn.dataset.stepLocked === '1') {
+        delete readBtn.dataset.stepLocked;
+        readBtn.style.removeProperty('background'); readBtn.style.removeProperty('color');
+        const ico = readBtn.querySelector('.icon');
+        if (ico) ico.textContent = '🎤';
+        if (typeof applyUiLanguage === 'function') applyUiLanguage();
+      }
+    }
+
+    if (quizBtn && !document.getElementById('quiz-exam-dock') && quizBtn.dataset.quotaDone !== '1') {
+      if (st.quizLocked) {
+        quizBtn.dataset.stepLocked = '1';
+        quizBtn.style.setProperty('background', '#F1F5F9', 'important');
+        quizBtn.style.setProperty('color', '#64748B', 'important');
+        quizBtn.style.setProperty('border', '2px dashed #CBD5E1', 'important');
+        quizBtn.innerHTML = '<span class="icon">🔒</span><span class="label">' + t('讀完解鎖測驗', '读完解锁测验', 'Read to Unlock') + '</span>';
+      } else if (quizBtn.dataset.stepLocked === '1') {
+        delete quizBtn.dataset.stepLocked;
+        quizBtn.style.setProperty('background', '#FEF3C7', 'important');
+        quizBtn.style.setProperty('color', '#92400E', 'important');
+        quizBtn.style.setProperty('border', '2px solid #F59E0B', 'important');
+        quizBtn.innerHTML = '<span class="icon">📝</span><span class="label">' + t('測驗', '测验', 'Quiz') + '</span>';
+      }
+    }
+  }
+
   function isStoryPassed(storyId, uid = getCurUid()) {
     if (!storyId) return true;
     const prog = getUserProgress(uid);
     const rule = getCfg().rule;
+    if (rule === 'three_step') return prog.listened.includes(storyId) && prog.read.includes(storyId) && prog.quizPassed.includes(storyId);
     if (rule === 'read_only') {
       return prog.read.includes(storyId);
     }
@@ -105,7 +154,13 @@ PluginManager.define('story_progression', (() => {
       if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
         CustomUI.showToast(t('🎉 恭喜過關！已解鎖下一個故事！', '🎉 恭喜过关！已解锁下一个故事！', '🎉 Stage Cleared! Next story unlocked!'));
       }
-    } else if (!nowPassed && getCfg().rule === 'read_and_quiz') {
+    } else if (!nowPassed) {
+      if (stepType === 'listen' && getCfg().stepUnlock && typeof CustomUI !== 'undefined') CustomUI.showToast(t('🎉 聽完故事啦！已解鎖「🎤 自己讀」！', '🎉 听完故事啦！已解锁「🎤 自己读」！', '🎉 Listened! Read Along unlocked!'));
+      else if (stepType === 'read' && typeof CustomUI !== 'undefined') CustomUI.showToast(t('🎉 自己讀完成！已解鎖「📝 測驗」，通過即可解鎖下一篇！', '🎉 自己读完成！已解锁「📝 测验」，通过即可解锁下一篇！', '🎉 Read done! Quiz unlocked!'));
+      else if (stepType === 'quiz' && typeof CustomUI !== 'undefined') CustomUI.showToast(t('✅ 測驗通過！完成前面步驟即可解鎖下一篇！', '✅ 测验通过！完成前面步骤即可解锁下一篇！', '✅ Quiz passed!'));
+    }
+    syncReaderActionLocks();
+    if (false) {
       if (stepType === 'read' && typeof CustomUI !== 'undefined' && CustomUI.showToast) {
         CustomUI.showToast(t('✅ 自己讀已完成！再通過「📝 測驗」即可解鎖下一篇喔！', '✅ 自己读已完成！再通过「📝 测验」即可解锁下一篇哦！', '✅ Read done! Pass the Quiz to unlock next!'));
       } else if (stepType === 'quiz' && typeof CustomUI !== 'undefined' && CustomUI.showToast) {
@@ -234,56 +289,63 @@ PluginManager.define('story_progression', (() => {
     if (!row) return;
 
     const cfg = getCfg();
+    const curMode = cfg.rule === 'three_step' ? 'three_step' : (cfg.rule === 'read_and_quiz' ? 'read_and_quiz' : 'listen_or_read');
+
     const sub = document.createElement('div');
     sub.id = 'story-prog-subopt';
-    sub.style.cssText = 'margin:-2px 0 10px 0;padding:8px 10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;display:flex;flex-direction:column;gap:7px;';
+    sub.style.cssText = 'margin:-2px 0 10px 0;padding:9px 10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;display:flex;flex-direction:column;gap:8px;';
 
-    const rules = [
-      ['listen_or_read', t('🎧 聽完或自己讀完', '🎧 听完或自己读完', '🎧 Listen or Read')],
-      ['read_only', t('🎤 必須完成自己讀', '🎤 必须完成自己读', '🎤 Read Along Only')],
-      ['read_and_quiz', t('📝 自己讀 + 測驗及格', '📝 自己读 + 测验及格', '📝 Read + Quiz Pass')]
+    const modes = [
+      { id: 'three_step',     title: t('🪜 三步闖關', '🪜 三步闯关', '🪜 3-Step'),      desc: t('聽故事→自己讀→測驗全對', '听故事→自己读→测验全对', 'Listen → Read → Quiz') },
+      { id: 'read_and_quiz',  title: t('📝 讀＋測過關', '📝 读＋测过关', '📝 Read+Quiz'), desc: t('完成自己讀與測驗全對', '完成自己读与测验全对', 'Read + Quiz 100%') },
+      { id: 'listen_or_read', title: t('🎧 輕鬆聽讀', '🎧 轻松听读', '🎧 Easy'),        desc: t('聽完或自己讀完即可', '听完或自己读完即可', 'Listen or Read') }
     ];
+    const activeDesc = (modes.find(m => m.id === curMode) || modes[0]).desc;
 
     sub.innerHTML =
-      '<label for="sp-chk-lock-levels" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:0 0 2px 0;">' +
-        '<input type="checkbox" id="sp-chk-lock-levels" ' + (cfg.lockLevels ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
-        '<span>🏆 ' + t('需完成前一個 Level 全部故事才解鎖下一級', '需完成前一个 Level 全部故事才解锁下一级', 'Finish entire previous Level to unlock next') + '</span>' +
-      '</label>' +
-      '<div style="font-size:12px;font-weight:bold;color:#78350F;">🔑 ' + t('過關解鎖條件（按各等級順序）', '过关解锁条件（按各等级顺序）', 'Unlock Condition') + '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:4px;">' +
-        rules.map(r => {
-          const on = cfg.rule === r[0];
-          return '<button type="button" data-sp-rule="' + r[0] + '" style="padding:3px 8px;border-radius:99px;font-size:11px;font-weight:bold;cursor:pointer;border:1px solid ' + (on ? '#D97706' : '#FDE68A') + ';background:' + (on ? '#F59E0B' : '#FFFFFF') + ';color:' + (on ? '#FFFFFF' : '#78350F') + ';">' + r[1] + '</button>';
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">' +
+        modes.map(m => {
+          const on = curMode === m.id;
+          return '<button type="button" data-sp-mode="' + m.id + '" style="flex:1;padding:5px 4px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;border:1.5px solid ' + (on ? '#D97706' : '#FDE68A') + ';background:' + (on ? '#F59E0B' : '#FFFFFF') + ';color:' + (on ? '#FFFFFF' : '#78350F') + ';">' + m.title + '</button>';
         }).join('') +
       '</div>' +
-      '<div style="display:flex;justify-content:space-between;gap:6px;padding-top:4px;border-top:1px dashed #FDE68A;">' +
+      '<div style="font-size:11px;color:#92400E;background:#FEF3C7;padding:4px 8px;border-radius:6px;">💡 ' + activeDesc + '</div>' +
+      '<label for="sp-chk-lock-levels" style="font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;display:flex;align-items:center;gap:6px;margin:0;">' +
+        '<input type="checkbox" id="sp-chk-lock-levels" ' + (cfg.lockLevels ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" />' +
+        '<span>🏆 ' + t('跨等級順序解鎖（通關前級才開下級）', '跨等级顺序解锁（通关前级才开下级）', 'Unlock Levels sequentially') + '</span>' +
+      '</label>' +
+      '<div style="display:flex;gap:6px;padding-top:4px;border-top:1px dashed #FDE68A;">' +
         '<button type="button" id="sp-btn-unlock-all" style="flex:1;padding:4px 8px;border-radius:8px;border:1px solid #86EFAC;background:#DCFCE7;color:#15803D;font-size:11px;font-weight:bold;cursor:pointer;">🔓 ' + t('全部解鎖', '全部解锁', 'Unlock All') + '</button>' +
         '<button type="button" id="sp-btn-reset" style="flex:1;padding:4px 8px;border-radius:8px;border:1px solid #FCA5A5;background:#FEF2F2;color:#DC2626;font-size:11px;font-weight:bold;cursor:pointer;">🔄 ' + t('重置進度', '重置进度', 'Reset') + '</button>' +
       '</div>';
 
     row.insertAdjacentElement('afterend', sub);
 
+    sub.querySelectorAll('[data-sp-mode]').forEach(b => {
+      b.onclick = () => {
+        const m = b.dataset.spMode;
+        saveCfg({ rule: m, stepUnlock: m === 'three_step' });
+        sub.remove();
+        injectSubSettings();
+        refreshAllCardsLockUI();
+        syncReaderActionLocks();
+      };
+    });
+
     sub.querySelector('#sp-chk-lock-levels').onchange = (e) => {
       saveCfg({ lockLevels: e.target.checked });
       refreshAllCardsLockUI();
     };
-    sub.querySelectorAll('[data-sp-rule]').forEach(b => {
-      b.onclick = () => {
-        saveCfg({ rule: b.dataset.spRule });
-        sub.remove();
-        injectSubSettings();
-        refreshAllCardsLockUI();
-      };
-    });
 
     sub.querySelector('#sp-btn-unlock-all').onclick = () => {
-      const list = Array.isArray(window.allStories) ? window.allStories : ((typeof allStories !== 'undefined' && Array.isArray(allStories)) ? allStories : []);
+      const list = Array.isArray(window.allStories) ? window.allStories : [];
       const all = getDoneMap();
       const uid = getCurUid();
       all[uid] = { listened: list.map(s => s.id), read: list.map(s => s.id), quizPassed: list.map(s => s.id), passed: list.map(s => s.id) };
       saveDoneMap(all);
       refreshAllCardsLockUI();
-      if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔓 已為當前小朋友解鎖全部故事！', '🔓 已为当前小朋友解锁全部故事！', '🔓 All stories unlocked!'));
+      syncReaderActionLocks();
+      if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔓 已為當前小朋友解鎖全部故事！', '🔓 已为当前小朋友解锁全部故事！', '🔓 All unlocked!'));
     };
 
     sub.querySelector('#sp-btn-reset').onclick = () => {
@@ -291,6 +353,7 @@ PluginManager.define('story_progression', (() => {
       delete all[getCurUid()];
       saveDoneMap(all);
       refreshAllCardsLockUI();
+      syncReaderActionLocks();
       if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔄 已重置當前小朋友的闖關進度！', '🔄 已重置当前小朋友的闯关进度！', '🔄 Progress reset!'));
     };
   }
@@ -331,6 +394,22 @@ PluginManager.define('story_progression', (() => {
       }
     }
 
+    const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+    if (cur && cur.id) {
+      const stepSt = getStoryStepStatus(cur.id);
+      const readBtn = e.target.closest('#btn-read-along');
+      if (readBtn && !(typeof isReadingAlong !== 'undefined' && isReadingAlong) && stepSt.readLocked) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🎧 請先點擊「聽故事」完整聽完一遍，即可解鎖「🎤 自己讀」喔！', '🎧 请先点击「听故事」完整听完一遍，即可解锁「🎤 自己读」哦！', '🎧 Finish Listen first!'));
+        return;
+      }
+      const quizBtn = e.target.closest('#btn-story-quiz');
+      if (quizBtn && !document.getElementById('quiz-exam-dock') && stepSt.quizLocked) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🎤 請先完成「自己讀」朗讀一遍，即可解鎖「📝 測驗」喔！', '🎤 请先完成「自己读」朗读一遍，即可解锁「📝 测验」哦！', '🎤 Finish Read Along first!'));
+        return;
+      }
+    }
     const nextBtn = e.target.closest('#btn-next-story');
     if (nextBtn) {
       const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
@@ -374,7 +453,8 @@ PluginManager.define('story_progression', (() => {
       refreshAllCardsLockUI();
     },
     onSettingsRender: () => { injectSubSettings(); },
-    onLangChange: () => { setTimeout(refreshAllCardsLockUI, 60); },
+    onStoryOpen: () => { setTimeout(syncReaderActionLocks, 80); },
+    onLangChange: () => { setTimeout(() => { refreshAllCardsLockUI(); syncReaderActionLocks(); }, 60); },
     onStoryComplete: () => {
       const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
       if (!cur || !cur.id) return;
