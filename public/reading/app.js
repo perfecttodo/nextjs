@@ -9,7 +9,8 @@ let fontSizeIdx = Number(localStorage.getItem('reading_fontSizeIdx')) || 0;
 let tapToJump = localStorage.getItem('reading_tapToJump') === 'true';
 let readAlongMode = localStorage.getItem('reading_readAlongMode') || 'timed';
 let lastKidBlob = null, lastKidTimings = {};
-const LIST_API = './stories/index.json';
+const LEVEL_LIST_API = (lvl) => `./stories/level_${lvl}.json`;
+const levelStoriesCache = {};
 const DETAIL_API = (id) => `./stories/${id}.json`;
 
 let allStories = [], currentStory = null;
@@ -761,7 +762,7 @@ function renderFamilyBar() {
 
 window.switchFamilyMember = (id) => {
   const m = FamilyManager.setActiveMember(id);
-  selectedLevel = m.level !== undefined ? m.level : 0;
+  selectedLevel = [1, 2, 3].includes(Number(m.level)) ? Number(m.level) : 1;
   voiceIdx = m.voiceIdx !== undefined ? m.voiceIdx : 0;
   scriptIdx = m.scriptIdx !== undefined ? m.scriptIdx : 0;
   localStorage.setItem('reading_selectedLevel', selectedLevel); FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
@@ -803,17 +804,35 @@ window.handleAddMember = async () => {
   if (added) switchFamilyMember(added.id);
 };
 
+async function loadLevelStories(lvl) {
+  const validLvl = [1, 2, 3].includes(Number(lvl)) ? Number(lvl) : 1;
+  if (!levelStoriesCache[validLvl]) {
+    const res = await fetch(`${LEVEL_LIST_API(validLvl)}?t=${Date.now()}`);
+    levelStoriesCache[validLvl] = await res.json();
+    // 同步合併進 allStories 供上下篇切換與快速選書抽屜使用
+    const mergedMap = new Map(allStories.map(x => [x.id, x]));
+    levelStoriesCache[validLvl].forEach(x => mergedMap.set(x.id, x));
+    allStories = Array.from(mergedMap.values());
+  }
+  return levelStoriesCache[validLvl];
+}
+
+async function ensureAllLevelsLoaded() {
+  await Promise.all([1, 2, 3].map(l => loadLevelStories(l).catch(() => [])));
+}
+
 async function init() {
   const activeM = FamilyManager.getActiveMember();
-  selectedLevel = activeM.level !== undefined ? activeM.level : selectedLevel;
+  selectedLevel = [1, 2, 3].includes(Number(activeM.level)) ? Number(activeM.level) : selectedLevel;
   voiceIdx = activeM.voiceIdx !== undefined ? activeM.voiceIdx : voiceIdx;
   scriptIdx = activeM.scriptIdx !== undefined ? activeM.scriptIdx : scriptIdx;
   syncPrefButtons();
   renderFamilyBar();
   try {
-    const res = await fetch(`${LIST_API}?t=${Date.now()}`);
-    allStories = await res.json();
-    renderStoryList(allStories);
+    const list = await loadLevelStories(selectedLevel);
+    renderStoryList(list);
+    // 背景靜默預載其餘等級索引，讓上下篇與快速選書零延遲
+    setTimeout(() => { ensureAllLevelsLoaded(); }, 300);
   } catch (e) { storyGrid.innerHTML = '<p style="text-align:center;width:100%;">加載出錯，請檢查網絡。 </p>'; }
 }
 
@@ -825,7 +844,7 @@ function getDisplayTitle(storyObj) {
 }
 
 
-let selectedLevel = Number(localStorage.getItem('reading_selectedLevel')) || 0;
+let selectedLevel = [1, 2, 3].includes(Number(localStorage.getItem('reading_selectedLevel'))) ? Number(localStorage.getItem('reading_selectedLevel')) : 1;
 
 function getLevelTagText(lvl) {
   const vId = VOICE_PREFS.at(voiceIdx).id;
@@ -839,8 +858,8 @@ function updateLevelTabsUI() {
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
   const labels = vId === 'en'
-    ? ['📚 All', '🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer']
-    : (sId === 'cn' ? ['📚 全部', '🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3'] : ['📚 全部', '🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3']);
+    ? ['🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer']
+    : (sId === 'cn' ? ['🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3'] : ['🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3']);
   document.querySelectorAll('#level-tabs .level-tab').forEach((btn, idx) => {
     btn.textContent = labels.at(idx);
     btn.classList.toggle('active', Number(btn.dataset.lvl) === selectedLevel);
@@ -848,11 +867,16 @@ function updateLevelTabsUI() {
 }
 
 document.querySelectorAll('#level-tabs .level-tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    selectedLevel = Number(btn.dataset.lvl);
+  btn.addEventListener('click', async () => {
+    selectedLevel = Number(btn.dataset.lvl) || 1;
     localStorage.setItem('reading_selectedLevel', selectedLevel); FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
     updateLevelTabsUI();
-    renderStoryList(allStories);
+    try {
+      const list = await loadLevelStories(selectedLevel);
+      renderStoryList(list);
+    } catch (e) {
+      renderStoryList(allStories);
+    }
   });
 });
 

@@ -1,0 +1,123 @@
+[
+  {
+    "id": "story_009",
+    "level": 3,
+    "titles": {
+      "hk": "司馬光砸缸",
+      "tw": "司馬光砸缸",
+      "cn": "司马光砸缸",
+      "en": "Sima Guang Breaks the Vat"
+    },
+    "cover": "/reading/assets/covers/story_009.png?v=2"
+  },
+  {
+    "id": "story_010",
+    "level": 3,
+    "titles": {
+      "hk": "孔融讓梨",
+      "tw": "孔融讓梨",
+      "cn": "孔融让梨",
+      "en": "Kong Rong Shares Pears"
+    },
+    "cover": "/reading/assets/covers/story_010.png?v=2"
+  },
+  {
+    "id": "story_011",
+    "level": 3,
+    "titles": {
+      "hk": "小水滴的旅行",
+      "tw": "小水滴的旅行",
+      "cn": "小水滴的旅行",
+      "en": "Journey of a Little Water Drop"
+    },
+    "cover": "/reading/assets/covers/story_011.png?v=2"
+  },
+  {
+    "id": "story_012",
+    "level": 3,
+    "titles": {
+      "hk": "月亮為什麼會變形",
+      "tw": "月亮為什麼會變形",
+      "cn": "月亮为什么会变形",
+      "en": "Why Does the Moon Change Shape"
+    },
+    "cover": "/reading/assets/covers/story_012.png?v=2"
+  },
+  {
+    "id": "story_017",
+    "level": 3,
+    "titles": {
+      "hk": "兩顆魔法糖果",
+      "tw": "兩顆魔法糖果",
+      "cn": "两颗魔法糖果",
+      "en": "Two Magic Candies"
+    },
+    "cover": "/reading/assets/covers/story_017.png?v=2"
+  },
+  {
+    "id": "story_018",
+    "level": 3,
+    "titles": {
+      "hk": "小裁縫的記帳本",
+      "tw": "小裁縫的記帳本",
+      "cn": "小裁缝的记帐本",
+      "en": "The Little Tailor's Ledger"
+    },
+    "cover": "/reading/assets/covers/story_018.png?v=2"
+  },
+  {
+    "id": "story_023",
+    "level": 3,
+    "titles": {
+      "hk": "端午節賽龍舟",
+      "tw": "端午節賽龍舟",
+      "cn": "端午节赛龙舟",
+      "en": "Dragon Boat Race"
+    },
+    "cover": "/reading/assets/covers/story_023.png?v=2"
+  },
+  {
+    "id": "story_024",
+    "level": 3,
+    "titles": {
+      "hk": "茶餐廳的美味早餐",
+      "tw": "茶餐廳的美味早餐",
+      "cn": "茶餐厅的美味早餐",
+      "en": "Yummy Cha Chaan Teng Breakfast"
+    },
+    "cover": "/reading/assets/covers/story_024.png?v=2"
+  },
+  {
+    "id": "story_030",
+    "level": 3,
+    "titles": {
+      "hk": "偵探小狐狸的排除法",
+      "tw": "偵探小狐狸的排除法",
+      "cn": "侦探小狐狸的排除法",
+      "en": "Detective Fox's Elimination Method"
+    },
+    "cover": "/reading/assets/covers/story_030.png?v=2"
+  },
+  {
+    "id": "story_034",
+    "level": 3,
+    "titles": {
+      "hk": "小河狸的森林快遞公司",
+      "tw": "小河狸的森林快遞公司",
+      "cn": "小河狸的森林快递公司",
+      "en": "Little Beaver's Forest Express"
+    },
+    "cover": "/reading/assets/covers/story_034.png?v=2"
+  },
+  {
+    "id": "story_035",
+    "level": 3,
+    "titles": {
+      "hk": "小豬存錢罐裡的金蘋果樹",
+      "tw": "小豬存錢罐裡的金蘋果樹",
+      "cn": "小猪存钱罐里的金苹果树",
+      "en": "The Golden Apple Tree Investment"
+    },
+    "cover": "/reading/assets/covers/story_035.png?v=2"
+  }
+]
