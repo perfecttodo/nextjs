@@ -840,7 +840,6 @@ async function init() {
   try {
     const list = await loadLevelStories(selectedLevel);
     renderStoryList(list);
-    setTimeout(() => { ensureAllLevelsLoaded(); }, 300);
   } catch (e) {
     console.error('init load stories error:', e);
     storyGrid.innerHTML = `<p style="text-align:center;width:100%;color:#DC2626;padding:24px;">⚠️ 加載出錯：${e.message || '請檢查網絡'}</p>`;
@@ -1746,9 +1745,10 @@ async function switchRelativeStory(delta) {
 
 let switcherFilterLv = '1';
 
-window.setSwitcherLv = (lv) => {
+window.setSwitcherLv = async (lv) => {
   if (typeof window.checkLevelCanSelect === 'function' && !window.checkLevelCanSelect(lv)) return;
   switcherFilterLv = lv;
+  await loadLevelStories(Number(lv));
   renderQuickStoryList();
 };
 
@@ -1818,10 +1818,6 @@ async function openQuickStorySwitcher() {
   const rndBtn = document.getElementById('btn-switcher-random');
   if (!modal) return;
 
-  if (typeof ensureAllLevelsLoaded === 'function') {
-    await ensureAllLevelsLoaded();
-  }
-
   if (typeof window.getHighestUnlockedLevel === 'function') {
     switcherFilterLv = String(window.getHighestUnlockedLevel());
   } else {
@@ -1830,6 +1826,7 @@ async function openQuickStorySwitcher() {
   if (!['1', '2', '3'].includes(String(switcherFilterLv))) {
     switcherFilterLv = '1';
   }
+  await loadLevelStories(Number(switcherFilterLv));
 
   const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
