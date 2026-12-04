@@ -300,12 +300,14 @@ PluginManager.define('quiz_exam', (() => {
       });
     }
 
-    const locked = !active && isRequireReadEnabled() && !hasCompletedCurrentStory();
+    const curSt = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+    const seqLocked = !active && typeof window.isQuizStepLockedForUI === 'function' && curSt && curSt.id && window.isQuizStepLockedForUI(curSt.id);
+    const locked = seqLocked || (!active && isRequireReadEnabled() && !hasCompletedCurrentStory());
     if (locked) {
       qBtn.style.background = '#F1F5F9';
       qBtn.style.color = '#64748B';
       qBtn.style.border = '2px dashed #CBD5E1';
-      qBtn.innerHTML = '<span class="icon">🔒</span><span class="label">' + t('讀完解鎖測驗', '读完解锁测验', 'Read to Unlock') + '</span>';
+      qBtn.innerHTML = '<span class="icon">🔒</span><span class="label">' + t('測驗', '测验', 'Quiz') + '</span>';
     } else {
       qBtn.style.background = '#FEF3C7';
       qBtn.style.color = '#92400E';

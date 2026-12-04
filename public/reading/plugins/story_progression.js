@@ -134,6 +134,7 @@ PluginManager.define('story_progression', (() => {
     }
     return true;
   };
+  window.isQuizStepLockedForUI = (sid) => isEnabled() && getCfg().mode === 'sequential' && !!sid && !isStepCompleted(sid, 'read');
   window.isStoryLockedForUI = (sid) => isEnabled() && !!getStoryLockStatus(sid).locked;
   window.checkStoryCanOpen = (sid) => {
     const st = getStoryLockStatus(sid);
@@ -171,9 +172,13 @@ PluginManager.define('story_progression', (() => {
       if (locked) {
         btn.dataset.stepLocked = '1'; btn.dataset.lockedByStep = stepLabel(prevStep);
         btn.style.background = '#F1F5F9'; btn.style.color = '#64748B'; btn.style.border = '2px dashed #CBD5E1'; btn.style.boxShadow = 'none';
-        const shortMap = { listen: t('聽完解鎖', '听完解锁', 'Listen 1st'), read: t('讀完解鎖', '读完解锁', 'Read 1st') };
-        const shortTip = shortMap[prevStep.id] || t('先' + stepLabel(prevStep), '先' + stepLabel(prevStep), stepLabel(prevStep) + ' 1st');
-        btn.innerHTML = '<span class="icon">🔒</span><span class="label" data-short="' + shortTip + '">' + t('先「' + stepLabel(prevStep) + '」解鎖', '先「' + stepLabel(prevStep) + '」解锁', 'Finish ' + stepLabel(prevStep)) + '</span>';
+        if (step.id === 'quiz') {
+          btn.innerHTML = '<span class="icon">🔒</span><span class="label">' + stepLabel(step) + '</span>';
+        } else {
+          const shortMap = { listen: t('聽完解鎖', '听完解锁', 'Listen 1st'), read: t('讀完解鎖', '读完解锁', 'Read 1st') };
+          const shortTip = shortMap[prevStep.id] || t('先' + stepLabel(prevStep), '先' + stepLabel(prevStep), stepLabel(prevStep) + ' 1st');
+          btn.innerHTML = '<span class="icon">🔒</span><span class="label" data-short="' + shortTip + '">' + t('先「' + stepLabel(prevStep) + '」解鎖', '先「' + stepLabel(prevStep) + '」解锁', 'Finish ' + stepLabel(prevStep)) + '</span>';
+        }
       } else {
         delete btn.dataset.stepLocked; delete btn.dataset.lockedByStep;
         btn.style.background = step.id === 'quiz' ? '#FEF3C7' : ''; btn.style.color = step.id === 'quiz' ? '#92400E' : ''; btn.style.border = step.id === 'quiz' ? '2px solid #F59E0B' : ''; btn.style.boxShadow = '';
@@ -283,6 +288,7 @@ PluginManager.define('story_progression', (() => {
     const gridEl = document.getElementById('story-grid');
     if (gridEl) new MutationObserver(() => refreshAllCardsLockUI()).observe(gridEl, { childList: true });
     window.addEventListener('reading:steps-changed', () => { injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); });
+    window.addEventListener('reading:quiz-btn-ready', () => syncReaderActionLocks());
     window.addEventListener('reading:step-completed', (e) => {
       const stepId = e && e.detail && e.detail.stepId, cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
       if (stepId && cur && cur.id) recordStepDone(cur.id, stepId);
