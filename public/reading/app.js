@@ -1945,14 +1945,9 @@ function ensurePluginSettingsRendered() {
   }
   if (typeof PluginManager !== 'undefined') {
     PluginManager.registerMeta({
-    id: 'leaderboard', src: './plugins/leaderboard.js?v=3',
+    id: 'leaderboard', src: './plugins/leaderboard.js?v=4',
     titles: { hk: '🏆 家庭閱讀排行榜', tw: '🏆 家庭閱讀排行榜', cn: '🏆 家庭阅读排行榜', en: '🏆 Reading Leaderboard' },
-    descs: {
-      hk: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',
-      tw: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',
-      cn: '根据家庭成员录音与完读次数统计星星积分与奖牌排名',
-      en: 'Track family reading stars, recordings & medals'
-    }
+    descs: { hk: '根據家庭成員通關解鎖的故事總數量與各語言進度進行排名', tw: '根據家庭成員通關解鎖的故事總數量與各語言進度進行排名', cn: '根据家庭成员通关解锁的故事总数量与各语言进度进行排名', en: 'Rank family learners by total stories cleared & unlocked' }
   });
   PluginManager.renderSettingsSection();
   }
@@ -1974,7 +1969,7 @@ document.body.addEventListener('click', (e) => {
 if (typeof PluginManager !== 'undefined') {
 PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js?v=42', titles: { hk: '☁️ Google Drive 同步', tw: '☁️ Google Drive 同步', cn: '☁️ Google Drive 同步', en: '☁️ Google Drive Sync' }, descs: { hk: '啟用後可在錄音庫備份或還原家庭錄音', tw: '啟用後可在錄音庫備份或還原家庭錄音', cn: '启用后可在录音库备份或还原家庭录音', en: 'Backup & restore recordings via Google Drive' } });
   PluginManager.registerMeta({
-    id: 'leaderboard', src: './plugins/leaderboard.js?v=3',
+    id: 'leaderboard', src: './plugins/leaderboard.js?v=4',
     titles: { hk: '🏆 家庭閱讀排行榜', tw: '🏆 家庭閱讀排行榜', cn: '🏆 家庭阅读排行榜', en: '🏆 Reading Leaderboard' },
     descs: {
       hk: '根據家庭成員錄音與完讀次數統計星星積分與獎牌排名',

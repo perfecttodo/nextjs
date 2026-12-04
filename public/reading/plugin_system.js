@@ -57,7 +57,7 @@ const PluginManager = (() => {
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = src + '?v=' + Date.now();
+      s.src = src + (src.includes('?') ? '&_t=' : '?v=') + Date.now();
       s.async = true;
       s.onload = resolve;
       s.onerror = reject;

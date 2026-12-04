@@ -1,30 +1,74 @@
 PluginManager.define('leaderboard', (() => {
   const BTN_ID = 'btn-open-leaderboard';
   const MODAL_ID = 'modal-leaderboard';
-  const STATS_KEY = 'reading_listen_stats_v1';
+  const PROG_KEY = 'reading_story_prog_done_v1';
   const QUIZ_KEY = 'reading_quiz_records_v1';
 
-  function getStats() {
-    try { return JSON.parse(localStorage.getItem(STATS_KEY) || '{}'); } catch (e) { return {}; }
+  function getProgMap() {
+    try { return JSON.parse(localStorage.getItem(PROG_KEY) || '{}'); } catch (e) { return {}; }
   }
 
   function getQuizRecords() {
     try { return JSON.parse(localStorage.getItem(QUIZ_KEY) || '[]'); } catch (e) { return []; }
   }
 
-  function recordListenComplete() {
-    if (typeof FamilyManager === 'undefined') return;
-    const active = FamilyManager.getActiveMember();
-    if (!active) return;
-    const stats = getStats();
-    stats[active.id] = (stats[active.id] || 0) + 1;
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  function getMemberUnlockedStats(memberId) {
+    const map = getProgMap();
+    const voiceLabels = { hk: '粵語', tw: '國語', cn: '普通話', en: 'English' };
+    let totalPassed = 0;
+    const byVoice = [];
+
+    Object.keys(voiceLabels).forEach(vId => {
+      const bucket = map[memberId + '__' + vId];
+      const passedArr = bucket && Array.isArray(bucket.passed) ? Array.from(new Set(bucket.passed)) : [];
+      if (passedArr.length > 0) {
+        totalPassed += passedArr.length;
+        byVoice.push({ vId, label: voiceLabels[vId], count: passedArr.length });
+      }
+    });
+
+    // 兼容早期未分語音的舊版進度鍵
+    if (totalPassed === 0 && map[memberId] && Array.isArray(map[memberId].passed)) {
+      totalPassed = Array.from(new Set(map[memberId].passed)).length;
+    }
+
+    return { totalPassed, byVoice };
   }
 
   function getTexts(lang) {
-    if (lang === 'en') return { btn: '🏆 Rank', title: '🏆 Family Reading Leaderboard', rule: 'Rec +10 ⭐ ｜ Story +5 ⭐ ｜ Quiz up to +8 ⭐', rec: 'Rec', read: 'Read', quiz: 'Quiz', pts: '⭐', close: '✅ Close', empty: 'No family members yet' };
-    if (lang === 'cn') return { btn: '🏆 排行榜', title: '🏆 家庭阅读排行榜', rule: '录音 +10 ⭐ ｜ 完读 +5 ⭐ ｜ 测验最高 +8 ⭐', rec: '录音', read: '完读', quiz: '测验', pts: '⭐', close: '✅ 关闭', empty: '暂无家庭成员' };
-    return { btn: '🏆 排行榜', title: '🏆 家庭閱讀排行榜', rule: '錄音 +10 ⭐ ｜ 完讀 +5 ⭐ ｜ 測驗最高 +8 ⭐', rec: '錄音', read: '完讀', quiz: '測驗', pts: '⭐', close: '✅ 關閉', empty: '暫無家庭成員' };
+    if (lang === 'en') return {
+      btn: '🏆 Rank',
+      title: '🏆 Story Unlock Leaderboard',
+      rule: 'Ranked by total stories cleared & unlocked across all voices',
+      unit: 'Stories',
+      rec: 'Rec',
+      quiz: 'Quiz',
+      close: '✅ Close',
+      empty: 'No learners yet',
+      noneYet: '0 cleared yet'
+    };
+    if (lang === 'cn') return {
+      btn: '🏆 排行榜',
+      title: '🏆 故事闯关解锁排行榜',
+      rule: '按已通关解锁的故事总数量排名（含各语音版本累计）',
+      unit: '篇',
+      rec: '录音',
+      quiz: '测验',
+      close: '✅ 关闭',
+      empty: '暂无家庭成员',
+      noneYet: '暂未通关故事'
+    };
+    return {
+      btn: '🏆 排行榜',
+      title: '🏆 故事闖關解鎖排行榜',
+      rule: '按已通關解鎖的故事總數量排名（含各語音版本累計）',
+      unit: '篇',
+      rec: '錄音',
+      quiz: '測驗',
+      close: '✅ 關閉',
+      empty: '暫無家庭成員',
+      noneYet: '暫未通關故事'
+    };
   }
 
   async function renderModal(ctx) {
@@ -44,39 +88,41 @@ PluginManager.define('leaderboard', (() => {
     const learners = allMembers.filter(m => !m.canTutor);
     const members = learners.length > 0 ? learners : allMembers;
     const recs = typeof ParentVoice !== 'undefined' ? await ParentVoice.getAllRecordings() : [];
-    const listenStats = getStats();
     const quizList = getQuizRecords();
 
     const rows = members.map((m) => {
       const dispName = FamilyManager.getDisplayName ? FamilyManager.getDisplayName(m) : m.name;
+      const unlockInfo = getMemberUnlockedStats(m.id);
       const recCount = recs.filter(r => r.memberId === m.id || r.label === m.name || r.label === dispName || (r.label && r.label.includes(dispName))).length;
-      const readCount = listenStats[m.id] || 0;
-
       const myQuizzes = quizList.filter(q => q.learnerId === m.id);
       const quizCount = myQuizzes.length;
       const avgQuiz = quizCount > 0 ? Math.round(myQuizzes.reduce((s, q) => s + (q.score || 0), 0) / quizCount) : 0;
-      const quizStars = myQuizzes.reduce((sum, q) => {
-        if (q.score >= 100) return sum + 8;
-        if (q.score >= 80) return sum + 5;
-        if (q.score >= 60) return sum + 3;
-        return sum + 1;
-      }, 0);
 
-      const score = recCount * 10 + readCount * 5 + quizStars;
-      return { m, dispName, recCount, readCount, quizCount, avgQuiz, score };
-    }).sort((a, b) => b.score - a.score || b.quizCount - a.quizCount || b.recCount - a.recCount);
+      return {
+        m,
+        dispName,
+        unlockedCount: unlockInfo.totalPassed,
+        byVoice: unlockInfo.byVoice,
+        recCount,
+        quizCount,
+        avgQuiz
+      };
+    }).sort((a, b) => b.unlockedCount - a.unlockedCount || b.avgQuiz - a.avgQuiz || b.quizCount - a.quizCount || b.recCount - a.recCount);
 
-    const maxScore = Math.max(10, ...rows.map(r => r.score));
+    const maxUnlocked = Math.max(1, ...rows.map(r => r.unlockedCount));
     const medals = ['🥇', '🥈', '🥉'];
 
     const listHtml = rows.length ? rows.map((r, idx) => {
       const badge = medals[idx] || ('#' + (idx + 1));
-      const pct = Math.min(100, Math.round((r.score / maxScore) * 100));
-      const isTop = idx === 0 && r.score > 0;
-      const roleBadge = r.m.canTutor
-        ? '<span style="font-size:11px;padding:1px 6px;border-radius:99px;background:#E0F2FE;color:#0369A1;font-weight:bold;">' + (lang === 'en' ? 'Tutor' : '輔導') + '</span>'
-        : '<span style="font-size:11px;padding:1px 6px;border-radius:99px;background:#FEF3C7;color:#B45309;font-weight:bold;">' + (lang === 'en' ? 'Learner' : '學習') + '</span>';
-      const quizInfo = r.quizCount > 0 ? ('<span>📝 ' + txt.quiz + ': <b>' + r.quizCount + '</b> (' + r.avgQuiz + '分)</span>') : '';
+      const pct = Math.min(100, Math.round((r.unlockedCount / maxUnlocked) * 100));
+      const isTop = idx === 0 && r.unlockedCount > 0;
+      const voiceDetail = r.byVoice.length > 0
+        ? r.byVoice.map(v => '<span style="background:#FEF3C7;color:#92400E;padding:1px 7px;border-radius:99px;font-weight:bold;">🗣️ ' + v.label + ' ' + v.count + '</span>').join(' ')
+        : '<span>' + txt.noneYet + '</span>';
+      const extraStats = [
+        r.recCount > 0 ? ('<span>🎤 ' + txt.rec + ': <b>' + r.recCount + '</b></span>') : '',
+        r.quizCount > 0 ? ('<span>📝 ' + txt.quiz + ': <b>' + r.quizCount + '</b> (' + r.avgQuiz + '分)</span>') : ''
+      ].filter(Boolean).join('');
 
       return '<div style="background:' + (isTop ? '#FFFBEB' : '#F8FAFC') + ';border:2px solid ' + (isTop ? '#F59E0B' : '#E2E8F0') + ';border-radius:16px;padding:12px 14px;margin-bottom:8px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
@@ -84,17 +130,15 @@ PluginManager.define('leaderboard', (() => {
             '<span style="font-size:20px;flex-shrink:0;">' + badge + '</span>' +
             '<span style="font-size:20px;flex-shrink:0;">' + r.m.avatar + '</span>' +
             '<span style="font-size:16px;font-weight:900;color:#1E293B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + r.dispName + '</span>' +
-            roleBadge +
           '</div>' +
-          '<span style="font-size:17px;font-weight:900;color:#D97706;flex-shrink:0;">' + r.score + ' ' + txt.pts + '</span>' +
+          '<span style="font-size:17px;font-weight:900;color:#D97706;flex-shrink:0;">🔓 ' + r.unlockedCount + ' ' + txt.unit + '</span>' +
         '</div>' +
-        '<div style="height:8px;background:#E2E8F0;border-radius:99px;overflow:hidden;margin-bottom:6px;">' +
+        '<div style="height:8px;background:#E2E8F0;border-radius:99px;overflow:hidden;margin-bottom:8px;">' +
           '<div style="width:' + pct + '%;height:100%;background:' + (isTop ? 'linear-gradient(90deg,#F59E0B,#EA580C)' : '#38BDF8') + ';border-radius:99px;transition:width 0.4s ease;"></div>' +
         '</div>' +
-        '<div style="font-size:12px;color:#64748B;display:flex;flex-wrap:wrap;gap:10px;">' +
-          '<span>🎤 ' + txt.rec + ': <b>' + r.recCount + '</b></span>' +
-          '<span>📖 ' + txt.read + ': <b>' + r.readCount + '</b></span>' +
-          quizInfo +
+        '<div style="font-size:12px;color:#64748B;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
+          voiceDetail +
+          extraStats +
         '</div>' +
       '</div>';
     }).join('') : '<p style="text-align:center;color:#64748B;padding:20px 0;">' + txt.empty + '</p>';
@@ -132,7 +176,6 @@ PluginManager.define('leaderboard', (() => {
       document.getElementById(BTN_ID)?.remove();
       document.getElementById(MODAL_ID)?.remove();
     },
-    onLangChange: (payload, ctx) => syncButton(ctx),
-    onStoryComplete: () => recordListenComplete()
+    onLangChange: (payload, ctx) => syncButton(ctx)
   };
 })());
