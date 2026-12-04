@@ -51,15 +51,7 @@ PluginManager.define('story_progression', (() => {
         lockLevels: true
       }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
     } catch (e) {
-      const spCtrlDock = document.querySelector('.control-dock');
-  if (spCtrlDock && !spCtrlDock.__spDockObs) {
-    spCtrlDock.__spDockObs = true;
-    new MutationObserver(() => {
-      requestAnimationFrame(() => syncReaderActionLocks());
-    }).observe(spCtrlDock, { childList: true });
-  }
-
-  return { mode: 'sequential', lockLevels: true };
+      return { mode: 'sequential', lockLevels: true };
     }
   }
 
@@ -358,6 +350,31 @@ PluginManager.define('story_progression', (() => {
       if (stepId && cur && cur.id) recordStepDone(cur.id, stepId);
     });
   }
+
+  window.isStoryLockedForUI = (sid) => {
+    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return false;
+    return !!getStoryLockStatus(sid).locked;
+  };
+
+  window.checkStoryCanOpen = (sid) => {
+    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return true;
+    const st = getStoryLockStatus(sid);
+    if (st.locked) {
+      if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast(t('🔒 請先完成《' + st.prevTitle + '》即可解鎖！', '🔒 请先完成《' + st.prevTitle + '》即可解锁！', '🔒 Complete "' + st.prevTitle + '" first!'));
+      }
+      return false;
+    }
+    return true;
+  };
+
+  window.getHighestUnlockedLevel = () => {
+    let highest = 1;
+    [1, 2, 3].forEach(lv => {
+      if (!getLevelUnlockStatus(lv).locked) highest = lv;
+    });
+    return highest;
+  };
 
   return {
     mount: () => { injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); setTimeout(syncReaderActionLocks, 220); },

@@ -936,6 +936,7 @@ function renderStoryList(stories) {
 }
 
 async function openStory(id, autoPlay = false) {
+  if (typeof window.checkStoryCanOpen === 'function' && !window.checkStoryCanOpen(id)) return;
   _lastCheckedTokenIdx = -1;
   viewList.classList.remove('active'); viewReader.classList.add('active'); recordPanel.classList.add('hidden');
   storyContent.innerHTML = '載入故事中...';
@@ -945,6 +946,8 @@ async function openStory(id, autoPlay = false) {
   applyTrackToReader(autoPlay);
   if (typeof PluginManager !== 'undefined') PluginManager.notifyHook('onStoryOpen');
 }
+
+window.openStory = openStory;
 
 function getCurrentTrack() {
   const vId = VOICE_PREFS[voiceIdx].id;
@@ -1739,6 +1742,7 @@ async function switchRelativeStory(delta) {
   const curIdx = allStories.findIndex(s => s.id === currentStory.id);
   const nextIdx = (curIdx + delta + allStories.length) % allStories.length;
   const target = allStories[nextIdx];
+  if (typeof window.checkStoryCanOpen === 'function' && !window.checkStoryCanOpen(target.id)) return;
   const wasPlaying = !ttsAudioEl.paused;
   await openStory(target.id, false);
   if (wasPlaying) {
@@ -1751,7 +1755,7 @@ async function switchRelativeStory(delta) {
   }
 }
 
-let switcherFilterLv = 'ALL';
+let switcherFilterLv = '1';
 
 window.setSwitcherLv = (lv) => {
   switcherFilterLv = lv;
@@ -1771,7 +1775,6 @@ window.renderQuickStoryList = () => {
 
   if (tabsEl) {
     const tabDefs = [
-      { id: 'ALL', label: isEn ? 'All' : '全部' },
       { id: '1', label: '🌱 Lv.1' },
       { id: '2', label: '🌿 Lv.2' },
       { id: '3', label: '🌳 Lv.3' }
@@ -1798,21 +1801,30 @@ window.renderQuickStoryList = () => {
 
   listEl.innerHTML = filtered.map(({ st, num }) => {
     const active = currentStory && st.id === currentStory.id;
+    const locked = typeof window.isStoryLockedForUI === 'function' && window.isStoryLockedForUI(st.id);
     const tText = (st.titles && st.titles[titleKey]) || (st.titles && st.titles.hk) || st.id;
     const lv = st.level || 1;
+    const rightBadge = locked
+      ? `<span style="padding:2px 8px;border-radius:99px;background:#E2E8F0;color:#475569;font-size:11px;font-weight:800;flex-shrink:0;">🔒 ${isEn ? 'Locked' : '未解鎖'}</span>`
+      : `<span style="font-size:15px;flex-shrink:0;">${active ? '📖' : '👉'}</span>`;
     return `
-      <div class="quick-story-item ${active ? 'active' : ''}" data-mgr-act="selectQuickStory" data-rec-id="${st.id}">
+      <div class="quick-story-item ${active ? 'active' : ''}" style="${locked ? 'opacity:0.52;' : ''}" data-mgr-act="selectQuickStory" data-rec-id="${st.id}">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <span style="background:${lvlColors[lv] || '#10B981'};color:#fff;font-size:11px;font-weight:bold;padding:3px 7px;border-radius:9px;flex-shrink:0;">Lv.${lv}</span>
           <span style="font-size:15px;font-weight:800;color:#1E293B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${num}. ${tText}</span>
         </div>
-        <span style="font-size:15px;flex-shrink:0;">${active ? '📖' : '👉'}</span>
+        ${rightBadge}
       </div>`;
   }).join('');
 };
 
 function openQuickStorySwitcher() {
   const modal = document.getElementById('modal-story-switcher');
+  if (typeof window.getHighestUnlockedLevel === 'function') {
+    switcherFilterLv = String(window.getHighestUnlockedLevel());
+  } else if (switcherFilterLv === 'ALL') {
+    switcherFilterLv = String((currentStory && currentStory.level) || 1);
+  }
   const titleEl = document.getElementById('switcher-title');
   const searchEl = document.getElementById('switcher-search-input');
   const rndBtn = document.getElementById('btn-switcher-random');
@@ -1830,6 +1842,7 @@ function openQuickStorySwitcher() {
   switcherFilterLv = 'ALL';
   renderQuickStoryList();
   modal.classList.remove('hidden');
+  if (typeof window.refreshQuickListLockUI === 'function') window.refreshQuickListLockUI();
 
   setTimeout(() => {
     const activeItem = document.querySelector('#quick-story-list .quick-story-item.active');
@@ -1839,12 +1852,15 @@ function openQuickStorySwitcher() {
 
 document.getElementById('btn-switcher-random')?.addEventListener('click', () => {
   if (!allStories || allStories.length === 0) return;
-  const pool = allStories.length > 1 ? allStories.filter(s => !currentStory || s.id !== currentStory.id) : allStories;
+  const unlockedAll = allStories.filter(s => !(typeof window.isStoryLockedForUI === 'function' && window.isStoryLockedForUI(s.id)));
+  const basePool = unlockedAll.length > 0 ? unlockedAll : allStories;
+  const pool = basePool.length > 1 ? basePool.filter(s => !currentStory || s.id !== currentStory.id) : basePool;
   const pick = pool[Math.floor(Math.random() * pool.length)];
   if (pick) selectQuickStory(pick.id);
 });
 
 window.selectQuickStory = async (storyId) => {
+  if (typeof window.checkStoryCanOpen === 'function' && !window.checkStoryCanOpen(storyId)) return;
   document.getElementById('modal-story-switcher')?.classList.add('hidden');
   if (typeof SoundFX !== 'undefined') SoundFX.play('open_story', true);
   await openStory(storyId, false);
