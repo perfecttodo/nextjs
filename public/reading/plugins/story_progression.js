@@ -61,20 +61,6 @@ PluginManager.define('story_progression', (() => {
   function markStoryPassed(storyId, reason = '') {
     if (!storyId) return;
     if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return;
-
-    const lvlTab = e.target.closest('#level-tabs .level-tab');
-    if (lvlTab) {
-      const targetLv = Number(lvlTab.dataset.lvl || 1);
-      const lvSt = getLevelUnlockStatus(targetLv);
-      if (lvSt.locked) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
-          CustomUI.showToast(t('🔒 請先完成 Lv.' + lvSt.prevLvl + ' 的全部故事（進度 ' + lvSt.doneCount + '/' + lvSt.totalCount + '）即可解鎖！', '🔒 请先完成 Lv.' + lvSt.prevLvl + ' 的全部故事（进度 ' + lvSt.doneCount + '/' + lvSt.totalCount + '）即可解锁！', '🔒 Complete all Lv.' + lvSt.prevLvl + ' stories (' + lvSt.doneCount + '/' + lvSt.totalCount + ') first!'));
-        }
-        return;
-      }
-    }
     const all = getDoneMap();
     const uid = getCurUid();
     if (!all[uid]) all[uid] = { read: [], passed: [] };
@@ -297,6 +283,21 @@ PluginManager.define('story_progression', (() => {
   // 在捕獲階段攔截未解鎖故事卡片及「下一篇」按鈕點擊
   document.addEventListener('click', (e) => {
     if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return;
+
+
+    const lvlTab = e.target.closest('#level-tabs .level-tab');
+    if (lvlTab) {
+      const targetLv = Number(lvlTab.dataset.lvl || 1);
+      const lvSt = getLevelUnlockStatus(targetLv);
+      if (lvSt.locked) {
+        storyId.preventDefault();
+        storyId.stopImmediatePropagation();
+        if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+          CustomUI.showToast(t('🔒 請先完成 Lv.' + lvSt.prevLvl + ' 的全部故事（進度 ' + lvSt.doneCount + '/' + lvSt.totalCount + '）即可解鎖！', '🔒 请先完成 Lv.' + lvSt.prevLvl + ' 的全部故事（进度 ' + lvSt.doneCount + '/' + lvSt.totalCount + '）即可解锁！', '🔒 Complete all Lv.' + lvSt.prevLvl + ' stories (' + lvSt.doneCount + '/' + lvSt.totalCount + ') first!'));
+        }
+        return;
+      }
+    }
 
     const card = e.target.closest('#story-grid .story-card, #quick-story-list [data-id], #quick-story-list [onclick*="openStory"]');
     if (card) {

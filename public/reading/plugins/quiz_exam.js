@@ -434,6 +434,7 @@ PluginManager.define('quiz_exam', (() => {
     const dock = document.getElementById('quiz-exam-dock');
     if (dock) dock.remove();
     ensureQuizButton();
+    try { window.dispatchEvent(new CustomEvent('reading:quiz-closed')); } catch (e) {}
     setTimeout(() => { isMutatingOwnDom = false; }, 30);
   }
   function highlightActiveSlot() {

@@ -2,21 +2,14 @@ PluginManager.define('attempt_quota', (() => {
   'use strict';
 
   const CFG_KEY = 'reading_attempt_quota_cfg_v1';
+  let isMounted = false;
   const USAGE_KEY = 'reading_attempt_quota_usage_v2';
-  const QUIZ_REC_KEY = 'reading_quiz_records_v1';
-
-  let lastQuizRecCount = 0;
-  let watchTimer = null;
 
   function getCfg() {
     try {
       return Object.assign({ readLimit: 0, quizLimit: 0, scope: 'story' }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
     } catch (e) {
-      window.addEventListener('reading:quiz-completed', () => {
-    addCount('quiz');
-  });
-
-  return { readLimit: 0, quizLimit: 0, scope: 'story' };
+      return { readLimit: 0, quizLimit: 0, scope: 'story' };
     }
   }
 
@@ -53,7 +46,7 @@ PluginManager.define('attempt_quota', (() => {
   }
 
   function addCount(type) {
-    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('attempt_quota')) return;
+    if (!isMounted) return;
     const u = getUsage(), k = getBucketKey();
     const cur = u[k] || { read: 0, quiz: 0 };
     cur[type] = (cur[type] || 0) + 1;
@@ -61,8 +54,9 @@ PluginManager.define('attempt_quota', (() => {
     saveUsage(u);
     syncButtonsState();
   }
+
   function syncButtonsState() {
-    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('attempt_quota')) return;
+    if (!isMounted) return;
     const cfg = getCfg(), cnt = getCounts();
 
     const readBtn = document.getElementById('btn-read-along');
@@ -97,7 +91,6 @@ PluginManager.define('attempt_quota', (() => {
       }
     }
   }
-
   function injectSubSettings() {
     const body = document.getElementById('adv-settings-body');
     if (!body || document.getElementById('attempt-quota-subopt')) return;
@@ -127,8 +120,31 @@ PluginManager.define('attempt_quota', (() => {
     sub.querySelectorAll('[data-aq-scope]').forEach(b => { b.onclick = () => { saveCfg({ scope: b.dataset.aqScope }); sub.remove(); injectSubSettings(); syncButtonsState(); }; });
     sub.querySelector('#aq-btn-reset').onclick = () => { const u = getUsage(); delete u[getBucketKey()]; saveUsage(u); syncButtonsState(); if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔄 已重置當前練習次數！', '🔄 已重置当前练习次数！', '🔄 Reset!')); };
   }
+
+  window.addEventListener('reading:quiz-completed', () => {
+    addCount('quiz');
+    setTimeout(syncButtonsState, 30);
+  });
+  window.addEventListener('reading:quiz-closed', () => {
+    setTimeout(syncButtonsState, 20);
+  });
+
+  const bodyObs = new MutationObserver(() => {
+    if (!isMounted) return;
+    const cfg = getCfg(), cnt = getCounts();
+    const quizBtn = document.getElementById('btn-story-quiz');
+    if (quizBtn && !document.getElementById('quiz-exam-dock') && cfg.quizLimit > 0 && cnt.quiz >= cfg.quizLimit) {
+      if (quizBtn.dataset.quotaDone !== '1') syncButtonsState();
+    }
+    const readBtn = document.getElementById('btn-read-along');
+    if (readBtn && !(typeof isReadingAlong !== 'undefined' && isReadingAlong) && cfg.readLimit > 0 && cnt.read >= cfg.readLimit) {
+      if (readBtn.dataset.quotaDone !== '1') syncButtonsState();
+    }
+  });
+  bodyObs.observe(document.body, { childList: true, subtree: true });
+
   document.addEventListener('click', (e) => {
-    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('attempt_quota')) return;
+    if (!isMounted) return;
     const cfg = getCfg(), cnt = getCounts();
 
     const readBtn = e.target.closest('#btn-read-along');
@@ -145,15 +161,14 @@ PluginManager.define('attempt_quota', (() => {
     }
   }, true);
 
-  const readQuizLen = () => { try { return JSON.parse(localStorage.getItem(QUIZ_REC_KEY) || '[]').length; } catch (e) { return 0; } };
-
   return {
     mount: () => {
+      isMounted = true;
       injectSubSettings();
       syncButtonsState();
     },
     unmount: () => {
-      if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+      isMounted = false;
       const sub = document.getElementById('attempt-quota-subopt');
       if (sub) sub.remove();
       ['btn-read-along', 'btn-story-quiz'].forEach(id => {
