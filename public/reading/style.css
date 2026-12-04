@@ -1421,3 +1421,55 @@ body::-webkit-scrollbar {
     font-size: 13px !important;
   }
 }
+
+/* ==================== 手機端閱讀器底部三按鈕緊湊防折行排版 ==================== */
+@media (max-width: 600px) {
+  .control-dock {
+    padding: 10px 8px calc(14px + env(safe-area-inset-bottom)) !important;
+    gap: 6px !important;
+  }
+
+  .control-dock .btn-big {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    height: 60px !important;
+    padding: 6px 4px !important;
+    border-radius: 16px !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    font-size: 13px !important;
+    line-height: 1.15 !important;
+  }
+
+  .control-dock .btn-big .icon {
+    font-size: 18px !important;
+    line-height: 1 !important;
+  }
+
+  .control-dock .btn-big .label {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+  }
+
+  .btn-nav-story {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 60px !important;
+    border-radius: 14px !important;
+    font-size: 16px !important;
+  }
+}
+
+/* ==================== 手機端鎖定按鈕自動切換為 4 字精煉短詞 ==================== */
+@media (max-width: 640px) {
+  .control-dock [data-step-locked="1"] .label[data-short] {
+    font-size: 0 !important;
+  }
+  .control-dock [data-step-locked="1"] .label[data-short]::after {
+    content: attr(data-short);
+    font-size: 13px !important;
+    font-weight: 800;
+  }
+}

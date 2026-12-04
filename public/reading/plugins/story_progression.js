@@ -156,7 +156,10 @@ PluginManager.define('story_progression', (() => {
         btn.style.setProperty('color', '#64748B', 'important');
         btn.style.setProperty('border', '2px dashed #CBD5E1', 'important');
         btn.style.setProperty('box-shadow', 'none', 'important');
-        btn.innerHTML = '<span class="icon">🔒</span><span class="label">' + t('先「' + stepLabel(prevStep) + '」解鎖', '先「' + stepLabel(prevStep) + '」解锁', 'Finish ' + stepLabel(prevStep)) + '</span>';
+        const shortMap = { listen: t('聽完解鎖', '听完解锁', 'Listen 1st'), read: t('讀完解鎖', '读完解锁', 'Read 1st') };
+        const shortTip = shortMap[prevStep.id] || t('先' + stepLabel(prevStep), '先' + stepLabel(prevStep), stepLabel(prevStep) + ' 1st');
+        const fullTip = t('先「' + stepLabel(prevStep) + '」解鎖', '先「' + stepLabel(prevStep) + '」解锁', 'Finish ' + stepLabel(prevStep));
+        btn.innerHTML = '<span class="icon">🔒</span><span class="label" data-short="' + shortTip + '">' + fullTip + '</span>';
       } else if (btn.dataset.stepLocked === '1') {
         delete btn.dataset.stepLocked; delete btn.dataset.lockedByStep;
         btn.style.removeProperty('background'); btn.style.removeProperty('color'); btn.style.removeProperty('border'); btn.style.removeProperty('box-shadow');
