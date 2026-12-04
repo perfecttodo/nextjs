@@ -15,7 +15,18 @@ PluginManager.define('story_progression', (() => {
         lockLevels: true
       }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
     } catch (e) {
-      return { rule: 'listen_or_read' };
+      if (!window.__spQuizBound) {
+    window.__spQuizBound = true;
+    window.addEventListener('reading:quiz-completed', (e) => {
+      const det = e && e.detail ? e.detail : null;
+      const isAllCorrect = det && typeof det.total === 'number' && det.total > 0 && det.rightCount === det.total;
+      if (!isAllCorrect) return;
+      const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+      if (cur && cur.id) recordStepDone(cur.id, 'quiz');
+    });
+  }
+
+  return { rule: 'listen_or_read' };
     }
   }
 
@@ -48,59 +59,63 @@ PluginManager.define('story_progression', (() => {
 
   function getUserProgress(uid = getCurUid()) {
     const all = getDoneMap();
-    if (!all[uid]) all[uid] = { read: [], passed: [] };
+    if (!all[uid]) all[uid] = { listened: [], read: [], quizPassed: [], passed: [] };
+    if (!Array.isArray(all[uid].listened)) all[uid].listened = Array.isArray(all[uid].passed) ? [...all[uid].passed] : [];
+    if (!Array.isArray(all[uid].read)) all[uid].read = [];
+    if (!Array.isArray(all[uid].quizPassed)) all[uid].quizPassed = [];
+    if (!Array.isArray(all[uid].passed)) all[uid].passed = [];
     return all[uid];
   }
 
   function isStoryPassed(storyId, uid = getCurUid()) {
     if (!storyId) return true;
     const prog = getUserProgress(uid);
-    return Array.isArray(prog.passed) && prog.passed.includes(storyId);
-  }
-
-  function markStoryPassed(storyId, reason = '') {
-    if (!storyId) return;
-    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return;
-    const all = getDoneMap();
-    const uid = getCurUid();
-    if (!all[uid]) all[uid] = { read: [], passed: [] };
-    if (!all[uid].passed.includes(storyId)) {
-      all[uid].passed.push(storyId);
-      saveDoneMap(all);
-      if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
-        CustomUI.showToast(t('🎉 恭喜過關！已解鎖下一個故事！', '🎉 恭喜过关！已解锁下一个故事！', '🎉 Stage Cleared! Next story unlocked!'));
-      }
-      refreshAllCardsLockUI();
+    const rule = getCfg().rule;
+    if (rule === 'read_only') {
+      return prog.read.includes(storyId);
     }
+    if (rule === 'read_and_quiz') {
+      return prog.read.includes(storyId) && prog.quizPassed.includes(storyId);
+    }
+    return prog.listened.includes(storyId) || prog.read.includes(storyId) || prog.passed.includes(storyId);
   }
 
   function recordStepDone(storyId, stepType) {
     if (!storyId) return;
-    const rule = getCfg().rule;
+    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return;
+    const wasPassed = isStoryPassed(storyId);
     const all = getDoneMap();
     const uid = getCurUid();
-    if (!all[uid]) all[uid] = { read: [], passed: [] };
+    const prog = getUserProgress(uid);
 
-    if (stepType === 'read' && !all[uid].read.includes(storyId)) {
-      all[uid].read.push(storyId);
-      saveDoneMap(all);
-    }
+    if (stepType === 'listen' && !prog.listened.includes(storyId)) prog.listened.push(storyId);
+    if (stepType === 'read' && !prog.read.includes(storyId)) prog.read.push(storyId);
+    if (stepType === 'quiz' && !prog.quizPassed.includes(storyId)) prog.quizPassed.push(storyId);
 
-    if (rule === 'listen_or_read') {
-      markStoryPassed(storyId, stepType);
-    } else if (rule === 'read_only' && stepType === 'read') {
-      markStoryPassed(storyId, 'read');
-    } else if (rule === 'read_and_quiz') {
-      const hasRead = all[uid].read.includes(storyId);
-      let hasQuizPass = false;
-      try {
-        const qList = JSON.parse(localStorage.getItem(QUIZ_REC_KEY) || '[]');
-        hasQuizPass = qList.some(q => q.learnerId === uid && q.storyId === storyId && (q.score || 0) >= 60);
-      } catch (e) {}
-      if (hasRead && hasQuizPass) markStoryPassed(storyId, 'read_and_quiz');
+    all[uid] = prog;
+    saveDoneMap(all);
+
+    const nowPassed = isStoryPassed(storyId);
+    if (!wasPassed && nowPassed) {
+      if (!prog.passed.includes(storyId)) {
+        prog.passed.push(storyId);
+        all[uid] = prog;
+        saveDoneMap(all);
+      }
+      if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast(t('🎉 恭喜過關！已解鎖下一個故事！', '🎉 恭喜过关！已解锁下一个故事！', '🎉 Stage Cleared! Next story unlocked!'));
+      }
+    } else if (!nowPassed && getCfg().rule === 'read_and_quiz') {
+      if (stepType === 'read' && typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast(t('✅ 自己讀已完成！再通過「📝 測驗」即可解鎖下一篇喔！', '✅ 自己读已完成！再通过「📝 测验」即可解锁下一篇哦！', '✅ Read done! Pass the Quiz to unlock next!'));
+      } else if (stepType === 'quiz' && typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast(t('✅ 測驗已通過！還需完成「🎤 自己讀」即可解鎖下一篇喔！', '✅ 测验已通过！还需完成「🎤 自己读」即可解锁下一篇哦！', '✅ Quiz passed! Finish Read Along to unlock next!'));
+      }
     }
+    refreshAllCardsLockUI();
   }
 
+  // 獲取某個等級下的有序故事列表並判斷指定故事是否已解鎖
   function isLevelCompleted(lvl, uid = getCurUid()) {
     const list = Array.isArray(window.allStories) ? window.allStories : [];
     const sameLvl = list.filter(s => Number(s.level || 1) === Number(lvl));
@@ -140,7 +155,6 @@ PluginManager.define('story_progression', (() => {
     });
   }
 
-  // 獲取某個等級下的有序故事列表並判斷指定故事是否已解鎖
   function getStoryLockStatus(storyId) {
     if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) {
       return { locked: false, passed: false, prevTitle: '' };
@@ -258,6 +272,7 @@ PluginManager.define('story_progression', (() => {
         saveCfg({ rule: b.dataset.spRule });
         sub.remove();
         injectSubSettings();
+        refreshAllCardsLockUI();
       };
     });
 
@@ -265,7 +280,7 @@ PluginManager.define('story_progression', (() => {
       const list = Array.isArray(window.allStories) ? window.allStories : ((typeof allStories !== 'undefined' && Array.isArray(allStories)) ? allStories : []);
       const all = getDoneMap();
       const uid = getCurUid();
-      all[uid] = { read: list.map(s => s.id), passed: list.map(s => s.id) };
+      all[uid] = { listened: list.map(s => s.id), read: list.map(s => s.id), quizPassed: list.map(s => s.id), passed: list.map(s => s.id) };
       saveDoneMap(all);
       refreshAllCardsLockUI();
       if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔓 已為當前小朋友解鎖全部故事！', '🔓 已为当前小朋友解锁全部故事！', '🔓 All stories unlocked!'));

@@ -3,7 +3,7 @@ PluginManager.define('attempt_quota', (() => {
 
   const CFG_KEY = 'reading_attempt_quota_cfg_v1';
   let isMounted = false;
-  const USAGE_KEY = 'reading_attempt_quota_usage_v2';
+  const USAGE_KEY = 'reading_attempt_quota_usage_v3';
 
   function getCfg() {
     try {
@@ -68,7 +68,7 @@ PluginManager.define('attempt_quota', (() => {
         readBtn.style.background = '#DCFCE7'; readBtn.style.color = '#15803D'; readBtn.style.borderColor = '#22C55E';
         const lbl = readBtn.querySelector('.label'), ico = readBtn.querySelector('.icon');
         if (ico) ico.textContent = '✅';
-        if (lbl) lbl.textContent = t('已完成', '已完成', 'Done') + ' (' + cnt.read + '/' + cfg.readLimit + ')';
+        if (lbl) lbl.textContent = t('已完成', '已完成', 'Done') + ' (' + Math.min(cnt.read, cfg.readLimit) + '/' + cfg.readLimit + ')';
       } else if (readBtn.dataset.quotaDone === '1') {
         delete readBtn.dataset.quotaDone;
         readBtn.style.background = ''; readBtn.style.color = ''; readBtn.style.borderColor = '';
@@ -82,12 +82,21 @@ PluginManager.define('attempt_quota', (() => {
     if (quizBtn) {
       const isQuizOpen = !!document.getElementById('quiz-exam-dock');
       const reached = !isQuizOpen && cfg.quizLimit > 0 && cnt.quiz >= cfg.quizLimit;
+      const doneText = t('已完成', '已完成', 'Done') + ' (' + Math.min(cnt.quiz, cfg.quizLimit) + '/' + cfg.quizLimit + ')';
       if (reached) {
         quizBtn.dataset.quotaDone = '1';
-        quizBtn.style.background = '#DCFCE7'; quizBtn.style.color = '#15803D'; quizBtn.style.border = '2px solid #22C55E';
-        quizBtn.innerHTML = '<span class="icon">✅</span><span class="label">' + t('已完成', '已完成', 'Done') + ' (' + cnt.quiz + '/' + cfg.quizLimit + ')</span>';
+        quizBtn.style.setProperty('background', '#DCFCE7', 'important');
+        quizBtn.style.setProperty('color', '#15803D', 'important');
+        quizBtn.style.setProperty('border', '2px solid #22C55E', 'important');
+        if (!quizBtn.textContent.includes(doneText)) {
+          quizBtn.innerHTML = '<span class="icon">✅</span><span class="label">' + doneText + '</span>';
+        }
       } else if (quizBtn.dataset.quotaDone === '1') {
         delete quizBtn.dataset.quotaDone;
+        quizBtn.style.background = '#FEF3C7';
+        quizBtn.style.color = '#92400E';
+        quizBtn.style.border = '2px solid #F59E0B';
+        quizBtn.innerHTML = '<span class="icon">📝</span><span class="label">' + t('測驗', '测验', 'Quiz') + '</span>';
       }
     }
   }
@@ -121,20 +130,29 @@ PluginManager.define('attempt_quota', (() => {
     sub.querySelector('#aq-btn-reset').onclick = () => { const u = getUsage(); delete u[getBucketKey()]; saveUsage(u); syncButtonsState(); if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔄 已重置當前練習次數！', '🔄 已重置当前练习次数！', '🔄 Reset!')); };
   }
 
-  window.addEventListener('reading:quiz-completed', () => {
-    addCount('quiz');
-    setTimeout(syncButtonsState, 30);
-  });
-  window.addEventListener('reading:quiz-closed', () => {
-    setTimeout(syncButtonsState, 20);
-  });
+  if (!window.__aqBound) {
+    window.__aqBound = true;
+    window.addEventListener('reading:quiz-completed', (e) => {
+      const det = e && e.detail ? e.detail : null;
+      const isAllCorrect = det && typeof det.total === 'number' && det.total > 0 && det.rightCount === det.total;
+      if (isAllCorrect) {
+        addCount('quiz');
+        setTimeout(syncButtonsState, 30);
+      } else if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast(t('💪 差一點就全部答對啦！再挑戰一次吧（全對才算通過）', '💪 差一点就全部答对啦！再挑战一次吧（全对才算通过）', '💪 Almost! Get 100% right to pass!'));
+      }
+    });
+    window.addEventListener('reading:quiz-closed', () => {
+      setTimeout(syncButtonsState, 20);
+    });
+  }
 
   const bodyObs = new MutationObserver(() => {
     if (!isMounted) return;
     const cfg = getCfg(), cnt = getCounts();
     const quizBtn = document.getElementById('btn-story-quiz');
     if (quizBtn && !document.getElementById('quiz-exam-dock') && cfg.quizLimit > 0 && cnt.quiz >= cfg.quizLimit) {
-      if (quizBtn.dataset.quotaDone !== '1') syncButtonsState();
+      if (!quizBtn.textContent.includes('✅')) syncButtonsState();
     }
     const readBtn = document.getElementById('btn-read-along');
     if (readBtn && !(typeof isReadingAlong !== 'undefined' && isReadingAlong) && cfg.readLimit > 0 && cnt.read >= cfg.readLimit) {
