@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Optimized Alphabet Brick Game</title>
     <style>
-        body { 
+        body { touch-action: none; user-select: none; -webkit-user-select: none; 
             display: flex; 
             justify-content: center; 
             align-items: center; 
@@ -23,7 +23,7 @@
             cursor: none; /* Hides the cursor */
             caret-color: transparent;
         }
-        canvas { 
+        canvas { max-width: 100vw; max-height: 75vh; object-fit: contain; 
             display: block;
             background: #111;
         }
@@ -235,7 +235,7 @@
 
         // Start game function
         function startGame() {
-            if (gameDataLoaded) {
+            if (true) {
                 gameStarted = true;
                 startScreen.style.opacity = '0';
                 setTimeout(() => {
@@ -246,7 +246,7 @@
         }
 
         // Event listener for start button
-        startButton.addEventListener('click', startGame);
+        startButton.onclick = startGame; startButton.ontouchend = (e) => { e.preventDefault(); startGame(); };
 
       // 全局变量声明
     let wordLists = {};
@@ -642,7 +642,7 @@
                 return;
             }
             
-            if (gameOver) {
+            if (gameOver) { document.getElementById("m-rst").style.display = "block";
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 ctx.fillStyle = 'white';
@@ -651,7 +651,7 @@
                 ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 30);
                 ctx.font = '36px Arial';
                 ctx.fillText(`Score: ${score}`, canvas.width / 2, canvas.height / 2 + 20);
-                ctx.fillText('Press R to restart', canvas.width / 2, canvas.height / 2 + 60);
+                ctx.fillText('Tap screen or button to restart', canvas.width / 2, canvas.height / 2 + 60);
                 return;
             }
             
@@ -706,5 +706,5 @@
         // Initial draw
         drawStartScreen();
     </script>
-</body>
+<div id="m-ctrl" style="position:fixed;bottom:15px;left:0;width:100%;display:flex;justify-content:center;gap:25px;z-index:999;"><button type="button" ontouchstart="event.preventDefault();moveLeft()" onclick="moveLeft()" style="width:65px;height:65px;border-radius:50%;font-size:26px;background:rgba(0,0,0,0.6);color:#fff;border:2px solid #fff;">◀</button><button type="button" ontouchstart="event.preventDefault();moveDown()" onclick="moveDown()" style="width:65px;height:65px;border-radius:50%;font-size:26px;background:rgba(0,0,0,0.6);color:#fff;border:2px solid #fff;">▼</button><button type="button" ontouchstart="event.preventDefault();moveRight()" onclick="moveRight()" style="width:65px;height:65px;border-radius:50%;font-size:26px;background:rgba(0,0,0,0.6);color:#fff;border:2px solid #fff;">▶</button></div><button id="m-rst" type="button" ontouchstart="event.preventDefault();location.reload()" onclick="location.reload()" style="display:none;position:fixed;top:62%;left:50%;transform:translateX(-50%);padding:14px 36px;font-size:22px;border-radius:50px;background:#4CAF50;color:#fff;border:2px solid #fff;z-index:1000;box-shadow:0 4px 15px rgba(0,0,0,0.5);">Restart</button></body>
 </html>
