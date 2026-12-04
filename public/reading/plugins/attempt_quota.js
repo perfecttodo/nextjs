@@ -35,7 +35,9 @@ PluginManager.define('attempt_quota', (() => {
   }
 
   function getBucketKey() {
-    const uid = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember().id : 'kid';
+    const baseUid = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember().id : 'kid';
+    const vId = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && VOICE_PREFS.at(voiceIdx)) ? VOICE_PREFS.at(voiceIdx).id : 'hk';
+    const uid = baseUid + '__' + vId;
     if (getCfg().scope === 'daily') return uid + '__daily__' + new Date().toISOString().slice(0, 10);
     const st = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
     return uid + '__story__' + ((st && st.id) ? st.id : 'default');

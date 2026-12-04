@@ -1,14 +1,32 @@
 const CustomUI = (() => {
   let toastTimer = null;
+  let toastShownAt = 0;
 
-  function showToast(msg, duration = 2600) {
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    const el = document.getElementById('custom-toast');
+    if (el) el.classList.remove('show');
+  }
+
+  function showToast(msg, duration = 1800) {
     const el = document.getElementById('custom-toast');
     if (!el) return;
+    const ms = (typeof duration === 'number' && duration > 0) ? duration : 1800;
     el.textContent = msg;
     el.classList.add('show');
+    toastShownAt = Date.now();
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+    toastTimer = setTimeout(hideToast, ms);
   }
+
+  // 點擊螢幕任何地方時立即收起提示（預留 150ms 避開觸發彈出的當次點擊）
+  document.addEventListener('pointerdown', () => {
+    const el = document.getElementById('custom-toast');
+    if (el && el.classList.contains('show') && (Date.now() - toastShownAt > 150)) {
+      hideToast();
+    }
+  }, true);
 
   function attachClearButton(dlgInput, showClear) {
     if (!dlgInput) return;

@@ -159,7 +159,7 @@ PluginManager.define('story_progression', (() => {
         const shortTip = shortMap[prevStep.id] || t('先' + stepLabel(prevStep), '先' + stepLabel(prevStep), stepLabel(prevStep) + ' 1st');
         const fullTip = t('先「' + stepLabel(prevStep) + '」解鎖', '先「' + stepLabel(prevStep) + '」解锁', 'Finish ' + stepLabel(prevStep));
         btn.innerHTML = '<span class="icon">🔒</span><span class="label" data-short="' + shortTip + '">' + fullTip + '</span>';
-      } else if (btn.dataset.stepLocked === '1') {
+      } else {
         delete btn.dataset.stepLocked; delete btn.dataset.lockedByStep;
         btn.style.removeProperty('background'); btn.style.removeProperty('color'); btn.style.removeProperty('border'); btn.style.removeProperty('box-shadow');
         if (step.id === 'quiz') { btn.style.background = '#FEF3C7'; btn.style.color = '#92400E'; btn.style.border = '2px solid #F59E0B'; }
@@ -218,18 +218,18 @@ PluginManager.define('story_progression', (() => {
     });
   }
 
-  function getStoryLockStatus(storyId) {
+  function getStoryLockStatus(storyId, uid = getCurUid()) {
     if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return { locked: false, passed: false, prevTitle: '' };
     const list = Array.isArray(window.allStories) ? window.allStories : [];
     const target = list.find(s => s.id === storyId);
-    if (!target) return { locked: false, passed: isStoryPassed(storyId), prevTitle: '' };
+    if (!target) return { locked: false, passed: isStoryPassed(storyId, uid), prevTitle: '' };
     const lvl = Number(target.level || 1), sameLvlList = list.filter(s => Number(s.level || 1) === lvl);
-    const idx = sameLvlList.findIndex(s => s.id === storyId), passed = isStoryPassed(storyId);
-    const lvGate = getLevelUnlockStatus(lvl);
+    const idx = sameLvlList.findIndex(s => s.id === storyId), passed = isStoryPassed(storyId, uid);
+    const lvGate = getLevelUnlockStatus(lvl, uid);
     if (lvGate.locked) return { locked: true, passed, prevTitle: 'Lv.' + lvGate.prevLvl + ' (' + lvGate.doneCount + '/' + lvGate.totalCount + ')' };
     if (idx <= 0) return { locked: false, passed, prevTitle: '' };
     const prevStory = sameLvlList[idx - 1];
-    return { locked: !isStoryPassed(prevStory.id), passed, prevTitle: (typeof getDisplayTitle === 'function') ? getDisplayTitle(prevStory) : (prevStory.title || prevStory.id) };
+    return { locked: !isStoryPassed(prevStory.id, uid), passed, prevTitle: (typeof getDisplayTitle === 'function') ? getDisplayTitle(prevStory) : (prevStory.title || prevStory.id) };
   }
 
   function refreshAllCardsLockUI() {
@@ -399,6 +399,52 @@ PluginManager.define('story_progression', (() => {
     });
     return highest;
   };
+
+  // ==================== 故事內切換語音防作弊與狀態即時同步 ====================
+  function isActivePracticeRunning() {
+    const audioPlaying = (typeof ttsAudioEl !== 'undefined' && ttsAudioEl && !ttsAudioEl.paused && !ttsAudioEl.ended);
+    const readingNow = (typeof isReadingAlong !== 'undefined' && !!isReadingAlong);
+    const quizNow = !!document.getElementById('quiz-exam-dock');
+    return audioPlaying || readingNow || quizNow;
+  }
+
+  document.addEventListener('click', (e) => {
+    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return;
+    const voiceBtn = e.target.closest('#btn-voice, #btn-reader-voice, [data-pref="voice"]');
+    if (!voiceBtn) return;
+    const readerView = document.getElementById('view-reader');
+    if (readerView && readerView.classList.contains('active') && isActivePracticeRunning()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast(t('🔒 請先暫停或完成當前練習，再切換語音喔！', '🔒 请先暂停或完成当前练习，再切换语音哦！', '🔒 Finish or pause current practice before switching voice!'));
+      }
+      return;
+    }
+    // 預判目標語音下本篇故事是否已解鎖（若未解鎖，原地阻止切換並提示）
+    const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+    if (readerView && readerView.classList.contains('active') && cur && cur.id && typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined') {
+      const targetVoiceId = voiceBtn.dataset.voiceId || (VOICE_PREFS[(voiceIdx + 1) % VOICE_PREFS.length]?.id);
+      const targetVoiceObj = VOICE_PREFS.find(v => v.id === targetVoiceId);
+      const baseId = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember().id : 'kid_default';
+      if (targetVoiceId) {
+        const targetSt = getStoryLockStatus(cur.id, baseId + '__' + targetVoiceId);
+        if (targetSt.locked) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const vLabel = targetVoiceObj ? targetVoiceObj.label : targetVoiceId;
+          if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+            CustomUI.showToast(t('🔒 「' + vLabel + '」尚未解鎖本篇！請先完成《' + targetSt.prevTitle + '》', '🔒 「' + vLabel + '」尚未解锁本篇！请先完成《' + targetSt.prevTitle + '》', '🔒 ' + vLabel + ' locked! Complete "' + targetSt.prevTitle + '" first!'));
+          }
+          return;
+        }
+      }
+    }
+    // 目標語音已解鎖時放行切換，並強制歸零音軌進度防止殘留進度觸發完播
+    if (typeof ttsAudioEl !== 'undefined' && ttsAudioEl) {
+      try { ttsAudioEl.pause(); ttsAudioEl.currentTime = 0; } catch (err) {}
+    }
+  }, true);
 
   return {
     mount: () => { injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); setTimeout(syncReaderActionLocks, 220); },

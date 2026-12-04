@@ -2,6 +2,11 @@ const PluginManager = (() => {
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
+  ['quiz_exam', 'story_progression'].forEach(pid => {
+    if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
+      enabledMap[pid] = true;
+    }
+  });
 
   // 兼容舊版 localStorage 狀態遷移
   if (localStorage.getItem('reading_watermark') === 'true' && enabledMap.watermark === undefined) {
@@ -19,6 +24,7 @@ const PluginManager = (() => {
   }
 
   function registerMeta(meta) {
+    if (registry.has(meta.id)) return;
     registry.set(meta.id, { meta, instance: null, loaded: false, loadingPromise: null });
     if (enabledMap[meta.id]) {
       enable(meta.id, true);
