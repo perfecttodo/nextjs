@@ -149,19 +149,6 @@ PluginManager.define('attempt_quota', (() => {
     });
   }
 
-  const bodyObs = new MutationObserver(() => {
-    if (!isMounted) return;
-    const cfg = getCfg(), cnt = getCounts();
-    const quizBtn = document.getElementById('btn-story-quiz');
-    if (quizBtn && !document.getElementById('quiz-exam-dock') && cfg.quizLimit > 0 && cnt.quiz >= cfg.quizLimit) {
-      if (!quizBtn.textContent.includes('✅')) syncButtonsState();
-    }
-    const readBtn = document.getElementById('btn-read-along');
-    if (readBtn && !(typeof isReadingAlong !== 'undefined' && isReadingAlong) && cfg.readLimit > 0 && cnt.read >= cfg.readLimit) {
-      if (readBtn.dataset.quotaDone !== '1') syncButtonsState();
-    }
-  });
-  bodyObs.observe(document.body, { childList: true, subtree: true });
 
   document.addEventListener('click', (e) => {
     if (!isMounted) return;

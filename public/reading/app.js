@@ -452,8 +452,8 @@ document.getElementById('btn-sound-fx')?.addEventListener('click', () => {
 });
 
 if (typeof PluginManager !== 'undefined') {
-  PluginManager.registerMeta({ id: 'story_progression', defaultEnabled: true, src: './plugins/story_progression.js?v=27', titles: { hk: '🔒 故事順序闖關解鎖', tw: '🔒 故事順序闖關解鎖', cn: '🔒 故事顺序闯关解锁', en: '🔒 Sequential Story Unlock' }, descs: { hk: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', tw: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', cn: '完成前一个故事后才解锁下一个（支持按孩子独立记录进度）', en: 'Unlock stories sequentially after completing the previous one' } });
-  PluginManager.registerMeta({ id: 'attempt_quota', src: './plugins/attempt_quota.js?v=9', titles: { hk: '🎯 學習次數上限與達標鎖定', tw: '🎯 學習次數上限與達標鎖定', cn: '🎯 学习次数上限与达标锁定', en: '🎯 Practice Attempt Limit' }, descs: { hk: '限制自己讀與測驗次數，達標後自動顯示已完成', tw: '限制自己讀與測驗次數，達標後自動顯示已完成', cn: '限制自己读与测验次数，达标后自动显示已完成', en: 'Limit Read Along & Quiz attempts and mark Done' } });
+  PluginManager.registerMeta({ id: 'story_progression', defaultEnabled: true, src: './plugins/story_progression.js?v=30', titles: { hk: '🔒 故事順序闖關解鎖', tw: '🔒 故事順序闖關解鎖', cn: '🔒 故事顺序闯关解锁', en: '🔒 Sequential Story Unlock' }, descs: { hk: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', tw: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', cn: '完成前一个故事后才解锁下一个（支持按孩子独立记录进度）', en: 'Unlock stories sequentially after completing the previous one' } });
+  PluginManager.registerMeta({ id: 'attempt_quota', src: './plugins/attempt_quota.js?v=10', titles: { hk: '🎯 學習次數上限與達標鎖定', tw: '🎯 學習次數上限與達標鎖定', cn: '🎯 学习次数上限与达标锁定', en: '🎯 Practice Attempt Limit' }, descs: { hk: '限制自己讀與測驗次數，達標後自動顯示已完成', tw: '限制自己讀與測驗次數，達標後自動顯示已完成', cn: '限制自己读与测验次数，达标后自动显示已完成', en: 'Limit Read Along & Quiz attempts and mark Done' } });
   PluginManager.registerMeta({ id: 'obs_cam_recorder', src: './plugins/obs_cam_recorder.js?v=3', titles: { hk: '📹 攝像頭浮窗與 OBS 自動錄製', tw: '📹 攝像頭浮窗與 OBS 自動錄製', cn: '📹 摄像头浮窗与 OBS 自动录制', en: '📹 Camera PiP & OBS Auto-Record' }, descs: { hk: '右下角可拖放攝像頭預覽，自己讀或測驗時自動啟動 OBS 錄製並以用戶名+故事名保存', tw: '右下角可拖放攝像頭預覽，自己讀或測驗時自動啟動 OBS 錄製並以用戶名+故事名保存', cn: '右下角可拖放摄像头预览，自己读或测验时自动启动 OBS 录制并以用户名+故事名保存', en: 'Draggable PiP camera + auto OBS recording named User_Story' } });
   PluginManager.registerMeta({ id: 'quiz_exam', defaultEnabled: true, src: './plugins/quiz_exam.js?v=27', titles: { hk: '📝 故事詞彙填空測驗', tw: '📝 故事詞彙填空測驗', cn: '📝 故事词汇填空测验', en: '📝 Story Fill-in Quiz' }, descs: { hk: '在故事頁提供填空考試與提示練習模式並記錄得分', tw: '在故事頁提供填空考試與提示練習模式並記錄得分', cn: '在故事页提供填空考试与提示练习模式并记录得分', en: 'Fill-in-the-blank quiz with hint & exam modes' } });
 }
@@ -649,7 +649,7 @@ function renderTopRightUserPills() {
       btnR.id = 'top-user-pill-reader';
       btnR.type = 'button';
       btnR.className = 'top-user-pill';
-      btnR.style.cssText = 'position:sticky;top:64px;float:right;margin:8px 14px 4px 8px;z-index:85;display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;border:1.5px solid #F59E0B;background:rgba(255,251,235,0.95);backdrop-filter:blur(6px);color:#78350F;font-size:13px;font-weight:bold;cursor:pointer;box-shadow:0 3px 10px rgba(245,158,11,0.18);';
+      btnR.style.cssText = 'position:sticky;top:64px;float:right;margin:8px 14px 4px 8px;z-index:85;display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;border:1.5px solid #F59E0B;background:rgba(255,251,235,0.95);color:#78350F;font-size:13px;font-weight:bold;cursor:pointer;box-shadow:0 3px 10px rgba(245,158,11,0.18);';
       const articleEl = document.getElementById('story-content');
       if (articleEl && articleEl.parentElement) {
         articleEl.parentElement.insertBefore(btnR, articleEl);
@@ -898,7 +898,7 @@ function renderStoryList(stories) {
   storyGrid.innerHTML = filtered.map(s => {
     const lvl = s.level || 1;
     return `
-    <div class="story-card" data-mgr-act="openStory" data-rec-id="${s.id}">
+    <div class="story-card" role="button" tabindex="0" onclick="window.openStory && window.openStory('${s.id}')" data-story-id="${s.id}" data-rec-id="${s.id}">
       <img src="${s.cover || svg}" alt="${getDisplayTitle(s)}">
       <h3>${getDisplayTitle(s)}</h3>
       <div>
@@ -975,7 +975,12 @@ async function applyTrackToReader(autoPlay) {
   const rt = document.getElementById('reader-title'); if (rt) rt.textContent = getDisplayTitle(currentStory);
   renderTokens(track.tokens, track.lang);
 
-  storyParentRecs = await ParentVoice.getRecordingsForStory(currentStory.id, VOICE_PREFS[voiceIdx].id);
+  try {
+    storyParentRecs = await Promise.race([
+      ParentVoice.getRecordingsForStory(currentStory.id, VOICE_PREFS[voiceIdx].id),
+      new Promise(res => setTimeout(() => res([]), 1200))
+    ]);
+  } catch (e) { storyParentRecs = []; }
   if (selectedParentRecIdx >= storyParentRecs.length) selectedParentRecIdx = 0;
   if (storyParentRecs.length > 0) {
     await ParentVoice.activateRecord(storyParentRecs[selectedParentRecIdx]);
@@ -1796,7 +1801,7 @@ window.renderQuickStoryList = () => {
       ? `<span style="padding:2px 8px;border-radius:99px;background:#E2E8F0;color:#475569;font-size:11px;font-weight:800;flex-shrink:0;">🔒 ${isEn ? 'Locked' : '未解鎖'}</span>`
       : `<span style="font-size:15px;flex-shrink:0;">${active ? '📖' : '👉'}</span>`;
     return `
-      <div class="quick-story-item ${active ? 'active' : ''}" style="${locked ? 'opacity:0.52;' : ''}" data-mgr-act="selectQuickStory" data-rec-id="${st.id}">
+      <div class="quick-story-item ${active ? 'active' : ''}" role="button" tabindex="0" onclick="window.selectQuickStory && window.selectQuickStory('${st.id}')" style="${locked ? 'opacity:0.52;' : ''}" data-rec-id="${st.id}">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <span style="background:${lvlColors[lv] || '#10B981'};color:#fff;font-size:11px;font-weight:bold;padding:3px 7px;border-radius:9px;flex-shrink:0;">Lv.${lv}</span>
           <span style="font-size:15px;font-weight:800;color:#1E293B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${num}. ${tText}</span>

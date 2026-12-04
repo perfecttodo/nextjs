@@ -140,15 +140,7 @@ PluginManager.define('quiz_exam', (() => {
   function getDifficultyMeta(diff) {
     if (diff === 'easy') return { ratio: 0.12, min: 3, max: 5, label: t('🌱 簡單', '🌱 简单', '🌱 Easy') };
     if (diff === 'hard') return { ratio: 0.32, min: 6, max: 14, label: t('🌳 挑戰', '🌳 挑战', '🌳 Hard') };
-    const qzDockEl = document.querySelector('.control-dock');
-  if (qzDockEl && !qzDockEl.__qzDockGuard) {
-    qzDockEl.__qzDockGuard = true;
-    new MutationObserver(() => {
-      if (isQuizPluginMounted && !document.getElementById('btn-story-quiz')) {
-        ensureQuizButton();
-      }
-    }).observe(qzDockEl, { childList: true, subtree: true });
-  }
+  
 
   window.addEventListener('reading:steps-changed', () => { const s = document.getElementById('quiz-plugin-subopt'); if (s) s.remove(); injectPluginSubSetting(); ensureQuizButton(); });
 
@@ -378,48 +370,6 @@ PluginManager.define('quiz_exam', (() => {
   }, true);
 
   // 監聽小朋友「自己讀」完成（當錄音試聽面板打開時代表已完成本篇跟讀）
-  const recPanelEl = document.getElementById('record-panel');
-  if (recPanelEl && !recPanelEl.__qzObs) {
-    recPanelEl.__qzObs = true;
-    const obs = new MutationObserver(() => {
-      if (!recPanelEl.classList.contains('hidden')) {
-        markCurrentStoryReadDone();
-      }
-    });
-    obs.observe(recPanelEl, { attributes: true, attributeFilter: ['class'] });
-  }
-
-  // 當打開設定抽屜時確保子設定開關已渲染
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('#btn-open-settings, #btn-open-settings-home, #adv-settings-toggle-hdr')) {
-      setTimeout(injectPluginSubSetting, 30);
-    }
-  });
-
-  const storyContentEl = document.getElementById('story-content');
-  if (storyContentEl && !storyContentEl.__qzContentObs) {
-    storyContentEl.__qzContentObs = true;
-    const contentObs = new MutationObserver(() => {
-      if (!active || isMutatingOwnDom) return;
-      // 檢查原有空格是否已被主程式切換語言/字形時覆蓋還原
-      const stillHasSlots = storyContentEl.querySelector('[data-quiz-slot]');
-      if (!stillHasSlots) {
-        clearTimeout(regenTimer);
-        regenTimer = setTimeout(() => {
-          if (!active) return;
-          slots = [];
-          bankItems = [];
-          submitted = false;
-          startQuiz();
-          if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
-            CustomUI.showToast(t('🔄 已隨語言/字形切換更新測驗題目', '🔄 已随语言/字形切换更新测验题目', '🔄 Quiz updated for new language/script'));
-          }
-        }, 80);
-      }
-    });
-    contentObs.observe(storyContentEl, { childList: true, subtree: true, characterData: true });
-  }
-
   return { sPos, idx: item.idx, tokenIdx: item.tokenIdx, el: item.el, origHtml, answer: item.text, units, isEn, userVal: null, bankId: null, correct: null };
     });
 
