@@ -1148,9 +1148,42 @@ function playSingleToken(idx, el) {
   }
 }
 
-btnPlayTts.addEventListener('click', () => {
-  if (!ttsAudioEl.paused) stopTtsPlayback();
-  else { stopReadAlong(); requestWakeLock(); applyCurrentPlaybackRate(); ttsAudioEl.play(); btnPlayTts.querySelector('.label').textContent = tUI('pause'); syncHighlightLoop(); }
+btnPlayTts.addEventListener('click', async () => {
+  if (!ttsAudioEl.paused) {
+    stopTtsPlayback();
+    return;
+  }
+  stopReadAlong();
+  requestWakeLock();
+  applyCurrentPlaybackRate();
+  try {
+    await ttsAudioEl.play();
+    btnPlayTts.querySelector('.label').textContent = tUI('pause');
+    syncHighlightLoop();
+  } catch (err) {
+    console.warn('錄製音頻播放失敗，嘗試自動回退至標準故事音頻:', err);
+    if (typeof currentStory !== 'undefined' && currentStory && typeof getCurrentTrack === 'function') {
+      const tr = getCurrentTrack();
+      const fallbackUrl = tr && ((playMode === 'exact' && tr.exactAudioUrl) ? tr.exactAudioUrl : tr.audioUrl);
+      if (fallbackUrl) {
+        useParentVoice = false;
+        localStorage.setItem('reading_useParentVoice', 'false');
+        if (typeof updateParentButtonsUI === 'function') updateParentButtonsUI();
+        ttsAudioEl.src = `${fallbackUrl}?t=${Date.now()}`;
+        applyCurrentPlaybackRate();
+        ttsAudioEl.load();
+        try {
+          await ttsAudioEl.play();
+          btnPlayTts.querySelector('.label').textContent = tUI('pause');
+          syncHighlightLoop();
+          if (typeof CustomUI !== 'undefined') CustomUI.showToast('⚠️ 該錄音格式不受當前瀏覽器支持，已自動切換回標準故事語音');
+          return;
+        } catch (e2) {}
+      }
+    }
+    stopTtsPlayback();
+    if (typeof CustomUI !== 'undefined') CustomUI.showToast('⚠️ 音頻載入失敗，請重試或重新錄製');
+  }
 });
 
 function stopTtsPlayback() {
