@@ -69,10 +69,17 @@ PluginManager.define('story_progression', (() => {
     try { localStorage.setItem(DONE_KEY, JSON.stringify(map)); } catch (e) {}
   }
 
+  function getCurVoiceId() {
+    return (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && VOICE_PREFS.at(voiceIdx))
+      ? VOICE_PREFS.at(voiceIdx).id
+      : 'hk';
+  }
+
   function getCurUid() {
-    return (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember)
+    const baseId = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember)
       ? FamilyManager.getActiveMember().id
       : 'kid_default';
+    return baseId + '__' + getCurVoiceId();
   }
 
   function getLang() {
@@ -398,7 +405,33 @@ PluginManager.define('story_progression', (() => {
     unmount: () => { const sub = document.getElementById('story-prog-subopt'); if (sub) sub.remove(); refreshAllCardsLockUI(); syncReaderActionLocks(); },
     onSettingsRender: () => { injectSubSettings(); },
     onStoryOpen: () => { syncReaderActionLocks(); setTimeout(syncReaderActionLocks, 80); setTimeout(syncReaderActionLocks, 220); },
-    onLangChange: () => { setTimeout(() => { injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); }, 60); },
+    onLangChange: () => {
+      setTimeout(() => {
+        injectSubSettings();
+        const enabled = (typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('story_progression'));
+        const readerView = document.getElementById('view-reader');
+        const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+        if (enabled && readerView && readerView.classList.contains('active') && cur && cur.id) {
+          const st = getStoryLockStatus(cur.id);
+          if (st.locked) {
+            if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+              CustomUI.showToast(t('🔒 該語音版本尚未解鎖本篇故事，已返回目錄！', '🔒 该语音版本尚未解锁本篇故事，已返回目录！', '🔒 Story locked in this voice! Returned to list.'));
+            }
+            document.getElementById('btn-back')?.click();
+            refreshAllCardsLockUI();
+            return;
+          }
+        }
+        // 若首頁當前選中的等級在新語音下未解鎖，自動切回該語音已解鎖的最高等級
+        const activeTab = document.querySelector('#level-tabs .level-tab.active');
+        if (enabled && activeTab && getLevelUnlockStatus(Number(activeTab.dataset.lvl || 1)).locked) {
+          const safeLv = window.getHighestUnlockedLevel ? window.getHighestUnlockedLevel() : 1;
+          document.querySelector('#level-tabs .level-tab[data-lvl="' + safeLv + '"]')?.click();
+        }
+        refreshAllCardsLockUI();
+        syncReaderActionLocks();
+      }, 60);
+    },
     onStoryComplete: () => {
       const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
       if (cur && cur.id) recordStepDone(cur.id, (typeof isReadingAlong !== 'undefined' && isReadingAlong) ? 'read' : 'listen');
