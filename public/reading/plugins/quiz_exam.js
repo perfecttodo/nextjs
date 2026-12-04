@@ -584,6 +584,7 @@ PluginManager.define('quiz_exam', (() => {
     });
 
     if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('win');
+    try { window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total } })); } catch (e) {}
     renderDockPanel({ score, rightCount, total });
   }
 

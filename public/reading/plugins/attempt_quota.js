@@ -2,7 +2,7 @@ PluginManager.define('attempt_quota', (() => {
   'use strict';
 
   const CFG_KEY = 'reading_attempt_quota_cfg_v1';
-  const USAGE_KEY = 'reading_attempt_quota_usage_v1';
+  const USAGE_KEY = 'reading_attempt_quota_usage_v2';
   const QUIZ_REC_KEY = 'reading_quiz_records_v1';
 
   let lastQuizRecCount = 0;
@@ -12,7 +12,11 @@ PluginManager.define('attempt_quota', (() => {
     try {
       return Object.assign({ readLimit: 0, quizLimit: 0, scope: 'story' }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
     } catch (e) {
-      return { readLimit: 0, quizLimit: 0, scope: 'story' };
+      window.addEventListener('reading:quiz-completed', () => {
+    addCount('quiz');
+  });
+
+  return { readLimit: 0, quizLimit: 0, scope: 'story' };
     }
   }
 
@@ -145,14 +149,8 @@ PluginManager.define('attempt_quota', (() => {
 
   return {
     mount: () => {
-      lastQuizRecCount = readQuizLen();
       injectSubSettings();
       syncButtonsState();
-      watchTimer = setInterval(() => {
-        const nowLen = readQuizLen();
-        if (nowLen > lastQuizRecCount) { lastQuizRecCount = nowLen; addCount('quiz'); }
-        syncButtonsState();
-      }, 600);
     },
     unmount: () => {
       if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
