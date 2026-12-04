@@ -844,7 +844,8 @@ async function loadLevelStories(lvl) {
   const validLvl = [1, 2, 3].includes(Number(lvl)) ? Number(lvl) : 1;
   if (!levelStoriesCache[validLvl]) {
     const res = await fetch(`${LEVEL_LIST_API(validLvl)}?t=${Date.now()}`);
-    levelStoriesCache[validLvl] = await res.json();
+    const rawList = await res.json();
+    levelStoriesCache[validLvl] = Array.isArray(rawList) ? rawList.map(item => Object.assign({ level: validLvl }, item)) : [];
     // 同步合併進 allStories 供上下篇切換與快速選書抽屜使用
     const mergedMap = new Map(allStories.map(x => [x.id, x]));
     levelStoriesCache[validLvl].forEach(x => mergedMap.set(x.id, x));
@@ -1758,6 +1759,7 @@ async function switchRelativeStory(delta) {
 let switcherFilterLv = '1';
 
 window.setSwitcherLv = (lv) => {
+  if (typeof window.checkLevelCanSelect === 'function' && !window.checkLevelCanSelect(lv)) return;
   switcherFilterLv = lv;
   renderQuickStoryList();
 };
@@ -1781,14 +1783,17 @@ window.renderQuickStoryList = () => {
     ];
     tabsEl.innerHTML = tabDefs.map(t => {
       const act = String(switcherFilterLv) === t.id;
-      return `<button type="button" class="btn-mini" style="flex-shrink:0;padding:6px 12px;border-radius:14px;background:${act ? '#F59E0B' : '#F1F5F9'};color:${act ? '#FFF' : '#475569'};" data-mgr-act="setSwitcherLv" data-rec-id="${t.id}">${t.label}</button>`;
+      const lvLocked = typeof window.isLevelLockedForUI === 'function' && window.isLevelLockedForUI(t.id);
+      return `<button type="button" class="btn-mini" style="flex-shrink:0;padding:6px 12px;border-radius:14px;opacity:${lvLocked ? '0.55' : '1'};background:${act ? '#F59E0B' : '#F1F5F9'};color:${act ? '#FFF' : '#475569'};" data-mgr-act="setSwitcherLv" data-rec-id="${t.id}">${lvLocked ? '🔒 ' : ''}${t.label}</button>`;
     }).join('');
   }
 
+  const targetLv = ['1', '2', '3'].includes(String(switcherFilterLv)) ? String(switcherFilterLv) : '1';
+  switcherFilterLv = targetLv;
   const lvlColors = { 1: '#10B981', 2: '#F59E0B', 3: '#8B5CF6' };
-  const indexedStories = allStories.map((st, idx) => ({ st, num: idx + 1 }));
+  const levelOnly = allStories.filter(st => String(st.level || 1) === targetLv);
+  const indexedStories = levelOnly.map((st, idx) => ({ st, num: idx + 1 }));
   const filtered = indexedStories.filter(({ st, num }) => {
-    if (switcherFilterLv !== 'ALL' && String(st.level || 1) !== String(switcherFilterLv)) return false;
     if (!kw) return true;
     const allTitles = Object.values(st.titles || {}).join(' ').toLowerCase();
     return allTitles.includes(kw) || String(num) === kw || (`#${num}`).includes(kw);
@@ -1818,17 +1823,25 @@ window.renderQuickStoryList = () => {
   }).join('');
 };
 
-function openQuickStorySwitcher() {
+async function openQuickStorySwitcher() {
   const modal = document.getElementById('modal-story-switcher');
-  if (typeof window.getHighestUnlockedLevel === 'function') {
-    switcherFilterLv = String(window.getHighestUnlockedLevel());
-  } else if (switcherFilterLv === 'ALL') {
-    switcherFilterLv = String((currentStory && currentStory.level) || 1);
-  }
   const titleEl = document.getElementById('switcher-title');
   const searchEl = document.getElementById('switcher-search-input');
   const rndBtn = document.getElementById('btn-switcher-random');
   if (!modal) return;
+
+  if (typeof ensureAllLevelsLoaded === 'function') {
+    await ensureAllLevelsLoaded();
+  }
+
+  if (typeof window.getHighestUnlockedLevel === 'function') {
+    switcherFilterLv = String(window.getHighestUnlockedLevel());
+  } else {
+    switcherFilterLv = String((currentStory && currentStory.level) || selectedLevel || 1);
+  }
+  if (!['1', '2', '3'].includes(String(switcherFilterLv))) {
+    switcherFilterLv = '1';
+  }
 
   const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
@@ -1837,16 +1850,13 @@ function openQuickStorySwitcher() {
     searchEl.value = '';
     searchEl.placeholder = isEn ? '🔍 Search title or number...' : (sId === 'cn' ? '🔍 输入故事名称或编号...' : '🔍 輸入故事名稱或編號...');
   }
-  if (rndBtn) rndBtn.textContent = isEn ? '🎲 Random Story' : (sId === 'cn' ? '🎲 随机挑一篇故事' : '🎲 隨機挑一篇故事');
+  if (rndBtn) rndBtn.textContent = isEn ? '🎲 Random' : (sId === 'cn' ? '🎲 随机抽一篇' : '🎲 隨機抽一篇');
 
-  switcherFilterLv = 'ALL';
   renderQuickStoryList();
   modal.classList.remove('hidden');
-  if (typeof window.refreshQuickListLockUI === 'function') window.refreshQuickListLockUI();
-
   setTimeout(() => {
     const activeItem = document.querySelector('#quick-story-list .quick-story-item.active');
-  // [已統一交由 ensureTokenInView 防抖滾動] if (activeItem) activeItem.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (activeItem) activeItem.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, 50);
 }
 

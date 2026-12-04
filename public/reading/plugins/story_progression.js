@@ -351,6 +351,23 @@ PluginManager.define('story_progression', (() => {
     });
   }
 
+  window.isLevelLockedForUI = (lv) => {
+    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return false;
+    return !!getLevelUnlockStatus(lv).locked;
+  };
+
+  window.checkLevelCanSelect = (lv) => {
+    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return true;
+    const st = getLevelUnlockStatus(lv);
+    if (st.locked) {
+      if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast(t('🔒 請先完成 Lv.' + st.prevLvl + ' 的全部故事（進度 ' + st.doneCount + '/' + st.totalCount + '）即可解鎖！', '🔒 请先完成 Lv.' + st.prevLvl + ' 的全部故事（进度 ' + st.doneCount + '/' + st.totalCount + '）即可解锁！', '🔒 Complete Lv.' + st.prevLvl + ' first!'));
+      }
+      return false;
+    }
+    return true;
+  };
+
   window.isStoryLockedForUI = (sid) => {
     if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('story_progression')) return false;
     return !!getStoryLockStatus(sid).locked;
