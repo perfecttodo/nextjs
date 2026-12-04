@@ -27,7 +27,7 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC",
 .btn-pill { flex: 1; padding: 12px; border-radius: 14px; border: none; font-size: 16px; font-weight: bold; background: #E2E8F0; color: #1E293B; text-align: center; text-decoration: none; }
 .btn-pill.active { background: #38BDF8; color: #fff; }
 .btn-save { background: #10B981; color: #fff; }
-.control-dock { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); padding: 14px 20px 24px; display: flex; gap: 16px; justify-content: center; border-top: 2px solid #F1F5F9; }
+.control-dock { position: fixed; bottom: 0; left: 0; right: 0; z-index: 90; background: rgba(255,255,255,0.98);  padding: 14px 20px 24px; display: flex; gap: 16px; justify-content: center; border-top: 2px solid #F1F5F9; }
 .btn-big { flex: 1; max-width: 240px; height: 72px; border: none; border-radius: 24px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 22px; font-weight: bold; color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,0.15); }
 .btn-big:active { transform: translateY(4px); box-shadow: none; }
 .btn-tts { background: var(--primary); }
@@ -96,7 +96,7 @@ body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC",
 
 /* 彈窗與管理列表樣式 */
 .modal-backdrop {
-  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px);
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); 
   z-index: 999; display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .modal-backdrop.hidden { display: none; }
@@ -441,8 +441,8 @@ html, body {
   width: 100% !important;
   height: 62px !important;
   background: rgba(255, 255, 255, 0.96) !important;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  
+  
   z-index: 200 !important;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
 }
@@ -613,8 +613,8 @@ html, body {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  
+  
   z-index: 2500;
   display: flex;
   flex-direction: column;
@@ -1347,8 +1347,8 @@ body::-webkit-scrollbar {
 /* ==================== 故事閱讀頁頂部欄（.reader-header）清爽繪本撞色層次優化 ==================== */
 .reader-header {
   background: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(10px) !important;
-  -webkit-backdrop-filter: blur(10px) !important;
+  
+  
   border-bottom: 1.5px solid #E2E8F0 !important;
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
 }
@@ -1420,4 +1420,73 @@ body::-webkit-scrollbar {
     padding: 6px 9px !important;
     font-size: 13px !important;
   }
+}
+
+/* ==================== 手機端閱讀器底部三按鈕緊湊防折行排版 ==================== */
+@media (max-width: 600px) {
+  .control-dock {
+    padding: 10px 8px calc(14px + env(safe-area-inset-bottom)) !important;
+    gap: 6px !important;
+  }
+
+  .control-dock .btn-big {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    height: 60px !important;
+    padding: 6px 4px !important;
+    border-radius: 16px !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    font-size: 13px !important;
+    line-height: 1.15 !important;
+  }
+
+  .control-dock .btn-big .icon {
+    font-size: 18px !important;
+    line-height: 1 !important;
+  }
+
+  .control-dock .btn-big .label {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+  }
+
+  .btn-nav-story {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 60px !important;
+    border-radius: 14px !important;
+    font-size: 16px !important;
+  }
+}
+
+/* ==================== 手機端鎖定按鈕自動切換為 4 字精煉短詞 ==================== */
+@media (max-width: 640px) {
+  .control-dock [data-step-locked="1"] .label[data-short] {
+    font-size: 0 !important;
+  }
+  .control-dock [data-step-locked="1"] .label[data-short]::after {
+    content: attr(data-short);
+    font-size: 13px !important;
+    font-weight: 800;
+  }
+}
+
+/* ==================== 手機瀏覽器動態視口高度與底部防遮擋留白 ==================== */
+
+
+@media (max-width: 768px) {
+  #story-content, .story-content {
+    padding-bottom: calc(170px + env(safe-area-inset-bottom)) !important;
+    scroll-padding-bottom: calc(170px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* ==================== iOS / Android 真實手機瀏覽器 <div> 委託點擊穿透修復 ==================== */
+.story-card, .quick-story-item, [data-mgr-act] {
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: rgba(245, 158, 11, 0.18);
 }
