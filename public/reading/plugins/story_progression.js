@@ -255,6 +255,65 @@ PluginManager.define('story_progression', (() => {
     sub.querySelector('#sp-btn-unlock-all').onclick = () => { const list = Array.isArray(window.allStories) ? window.allStories : [], all = getDoneMap(), uid = getCurUid(), stepMap = {}; window.StoryStepRegistry.getActiveSteps().forEach(s => { stepMap[s.id] = list.map(x => x.id); }); all[uid] = { steps: stepMap, passed: list.map(s => s.id) }; saveDoneMap(all); refreshAllCardsLockUI(); syncReaderActionLocks(); if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔓 已解鎖當前語音全部故事！', '🔓 已解锁当前语音全部故事！', '🔓 All unlocked!')); };
     sub.querySelector('#sp-btn-reset').onclick = () => { const all = getDoneMap(); delete all[getCurUid()]; saveDoneMap(all); refreshAllCardsLockUI(); syncReaderActionLocks(); if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔄 已重置當前語音闖關進度！', '🔄 已重置当前语音闯关进度！', '🔄 Reset!')); };
   }
+
+  // ==================== 「聽故事」防作弊：有效連續聆聽時長累計（≥85% 總時長才解鎖） ====================
+  let listenTrackSid = '';
+  let validListenedSec = 0;
+  let lastAudioPos = 0;
+  let lastJumpWarnAt = 0;
+
+  
+  let seenTokenIndices = new Set();
+  function resetTokenTracker() { seenTokenIndices = new Set(); }
+
+  const contentNode = document.getElementById('story-content');
+  if (contentNode && !contentNode.__spTokObs) {
+    contentNode.__spTokObs = true;
+    new MutationObserver((muts) => {
+      for (const m of muts) {
+        const el = m.target;
+        if (el && el.classList && el.classList.contains('token') && el.classList.contains('active')) {
+          seenTokenIndices.add(el.dataset.idx || el);
+        }
+      }
+    }).observe(contentNode, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+
+  function resetListenTracker(sid = '') {
+    resetTokenTracker();
+    listenTrackSid = sid;
+    validListenedSec = 0;
+    lastAudioPos = 0;
+  }
+
+  function bindAudioAntiCheat() {
+    const audioEl = document.getElementById('tts-audio') || document.querySelector('#view-reader audio') || document.querySelector('audio');
+    if (!audioEl || audioEl.__spAntiCheatBound) return;
+    audioEl.__spAntiCheatBound = true;
+
+    audioEl.addEventListener('timeupdate', () => {
+      if (!isEnabled()) return;
+      if (typeof isReadingAlong !== 'undefined' && isReadingAlong) return;
+      const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+      const sid = cur && cur.id ? cur.id : '';
+      if (!sid) return;
+
+      if (listenTrackSid !== sid) resetListenTracker(sid);
+      const nowPos = Number(audioEl.currentTime || 0);
+      if (nowPos < 0.8 && lastAudioPos > 3) {
+        // 重新從頭播放時重置累計
+        resetListenTracker(sid);
+      }
+
+      const dt = nowPos - lastAudioPos;
+      if (dt > 0 && dt <= 1.8) {
+        validListenedSec += dt;
+      }
+      lastAudioPos = nowPos;
+    });
+  }
+  bindAudioAntiCheat();
+
   if (!window.__spClickBound) {
     window.__spClickBound = true;
     document.addEventListener('click', (e) => {
@@ -299,7 +358,7 @@ PluginManager.define('story_progression', (() => {
     mount: () => { injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); },
     unmount: () => { document.getElementById('story-prog-subopt')?.remove(); refreshAllCardsLockUI(); syncReaderActionLocks(); },
     onSettingsRender: () => { injectSubSettings(); },
-    onStoryOpen: () => { syncReaderActionLocks(); setTimeout(syncReaderActionLocks, 180); },
+    onStoryOpen: () => { bindAudioAntiCheat(); const c = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null); resetListenTracker(c && c.id ? c.id : ''); syncReaderActionLocks(); setTimeout(syncReaderActionLocks, 180); },
     onLangChange: () => {
       const activeTab = document.querySelector('#level-tabs .level-tab.active');
       if (isEnabled() && activeTab && getLevelUnlockStatus(Number(activeTab.dataset.lvl || 1)).locked) {
@@ -309,7 +368,25 @@ PluginManager.define('story_progression', (() => {
     },
     onStoryComplete: () => {
       const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
-      if (cur && cur.id) recordStepDone(cur.id, (typeof isReadingAlong !== 'undefined' && isReadingAlong) ? 'read' : 'listen');
+      if (!cur || !cur.id) return;
+      const isRead = (typeof isReadingAlong !== 'undefined' && isReadingAlong);
+      if (!isRead && isEnabled() && getCfg().mode === 'sequential' && !isStepCompleted(cur.id, 'listen')) {
+        const audioEl = document.getElementById('tts-audio') || document.querySelector('#view-reader audio') || document.querySelector('audio');
+        const totalToks = document.querySelectorAll('#story-content .token:not(.punct)').length;
+        const tokRatio = totalToks > 0 ? (seenTokenIndices.size / totalToks) : 1;
+        const dur = audioEl && isFinite(audioEl.duration) ? audioEl.duration : 0;
+        const timeIncomplete = (dur > 3 && validListenedSec < dur * 0.80);
+        const tokIncomplete = (totalToks >= 6 && tokRatio < 0.85);
+        if (timeIncomplete || tokIncomplete) {
+          resetListenTracker(cur.id);
+          if (audioEl) { try { audioEl.currentTime = 0; } catch (e) {} }
+          if (typeof CustomUI !== 'undefined') {
+            CustomUI.showToast(t('🎧 剛才跳過了部分段落喔！請完整聽完故事再解鎖「自己讀」吧！', '🎧 刚才跳过了部分段落哦！请完整听完故事再解锁「自己读」吧！', '🎧 Some parts were skipped! Please listen to the full story to unlock!'));
+          }
+          return;
+        }
+      }
+      recordStepDone(cur.id, isRead ? 'read' : 'listen');
     }
   };
 })());
