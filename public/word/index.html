@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>漢字筆順手寫練習</title>
+  <link rel="stylesheet" href="https://cloudflare.com" />
+  <style>
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Segoe UI", Roboto, sans-serif;
+      margin: 0; padding: 8px 12px; box-sizing: border-box;
+      display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+      background-color: #f4f5f7; color: #222;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Segoe UI", Roboto, sans-serif;
+      margin: 0; padding: 12px; box-sizing: border-box;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      background-color: #f4f5f7; color: #222;
+    }
+    .container {
+      width: 100%; max-width: 420px; margin: 0 auto;
+      display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 8px;
+    }
+    .word-input-bar { display: flex; gap: 6px; width: 100%; }
+    .word-input-bar.hidden { display: none; }
+    .word-input-bar input { flex: 1; padding: 7px 12px; font-size: 16px; border: 1px solid #dcdfe6; border-radius: 8px; background: #fff; }
+    .word-input-bar button { padding: 7px 14px; font-size: 14px; font-weight: 600; background: #2c3e50; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+
+    #group-bar:empty { display: none; } #group-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+    .nav-step-btn { padding: 6px 12px; font-size: 13px; font-weight: 500; border-radius: 8px; border: 1px solid #e0e0e0; background: #fff; color: #444; cursor: pointer; }
+    .nav-step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .group-status-pill { padding: 6px 14px; font-size: 13px; font-weight: 600; border-radius: 20px; background: #2c3e50; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 6px rgba(44,62,80,0.18); }
+
+    #word-display { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 2px 0; }
+    #word-display span { padding: 4px 14px; font-size: 22px; font-weight: 700; border-radius: 10px; border: 2px solid #e4e7ed; background: #fff; color: #333; cursor: pointer; transition: all 0.2s; }
+    #word-display span.active { border-color: #ff5722; color: #ff5722; background: #fff8f6; transform: scale(1.06); box-shadow: 0 2px 8px rgba(255,87,34,0.2); }
+    #word-display span.done { color: #2e7d32; background: #edf7ed; border-color: #a5d6a7; }
+
+    #stroke-svg {
+      cursor: crosshair; width: min(78vw, 52vh, 300px); height: min(78vw, 52vh, 300px);
+      background-color: #e8e6e1; touch-action: none; user-select: none;
+      border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+    }
+
+    .toolbar {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; margin-top: 2px;
+    }
+    .btn-item {
+      cursor: pointer; color: #444; user-select: none; font-size: 12px; font-weight: 500;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      padding: 8px 4px; background: #fff; border: 1px solid #e4e7ed; border-radius: 10px;
+      transition: all 0.15s; box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .btn-item:active { transform: scale(0.95); }
+    .btn-item i { font-size: 15px; color: #555; }
+    .btn-item.selected { color: #e53935; border-color: #ffcdd2; background: #ffebee; font-weight: 600; }
+    .btn-item.selected i { color: #e53935; }
+
+    .footer-info { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 38px; }
+    #stroke-progress { font-size: 13px; color: #666; font-weight: 500; }
+    #status-msg { font-size: 13px; color: #2e7d32; font-weight: 500; text-align: center; }
+    #status-msg.warn { color: #d32f2f; }
+
+    @keyframes pulse-dot { 0%, 100% { r: 3.5; opacity: 0.95; } 50% { r: 6; opacity: 0.35; } }
+    .start-hint { animation: pulse-dot 1.4s infinite ease-in-out; pointer-events: none; }
+    @keyframes tip-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.85; } }
+    .tip-stroke-anim { animation: tip-pulse 1.2s infinite ease-in-out; }
+    @keyframes shake-err { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    #stroke-svg.error-flash { animation: shake-err 0.3s ease-in-out; box-shadow: 0 0 0 3px #e53935 !important; }
+
+    #group-drawer { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 999; justify-content: center; align-items: center; padding: 16px; }
+    #group-drawer.open { display: flex; }
+    .drawer-box { background: #fff; border-radius: 14px; width: 100%; max-width: 400px; max-height: 75vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,0.2); }
+    .drawer-header { padding: 14px 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; }
+    .drawer-grid { padding: 14px; overflow-y: auto; touch-action: pan-y; display: flex; flex-wrap: wrap; gap: 8px; }
+    .group-chip { padding: 6px 12px; font-size: 14px; border-radius: 8px; border: 1px solid #ddd; background: #f9f9f9; color: #333; cursor: pointer; }
+    .group-chip.active { background: #ff5722; color: #fff; border-color: #ff5722; font-weight: bold; }
+    .group-chip.done { background: #e8f5e9; color: #2e7d32; border-color: #81c784; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="word-input-bar">
+      <input type="text" id="word-input" value="你好" placeholder="多組用逗號或空格分隔，如：你好,香港" />
+      <button id="btn-load">載入字詞</button>
+    </div>
+    <div id="group-bar"></div><div id="word-display"></div><svg id="stroke-svg" viewBox="0 0 100 100">
+      <defs><mask id="stroke-mask"></mask></defs>
+      <g id="layer-grid"></g><g id="layer-white"></g><g id="layer-played"></g>
+      <g id="layer-tip"></g><g id="layer-drawing" mask="url(#stroke-mask)"><g id="layer-ink-dots"></g><polyline id="live-ink-line" fill="none" stroke="#111" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></g><g id="layer-track"></g><circle id="pen-cursor" r="3.5" fill="#e53935" opacity="0" pointer-events="none"/>
+    </svg>
+    <div class="toolbar">
+      <div class="btn-item" id="btn-play"><i class="fas fa-play"></i><span>演示</span></div>
+      <div class="btn-item" id="btn-sound"><i class="fas fa-volume-up"></i><span>讀音</span></div>
+      <div class="btn-item" id="btn-next-tip"><i class="fas fa-eye"></i><span>提示</span></div>
+      <div class="btn-item selected" id="btn-auto-tips"><i class="fas fa-lightbulb"></i><span>自動提示</span></div>
+      <div class="btn-item" id="btn-reset"><i class="fas fa-redo"></i><span>重寫</span></div>
+    </div>
+    <div class="footer-info"><div id="stroke-progress"></div><div id="status-msg"></div></div>
+  </div>
+  <script>
+    const SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
+    const state = { word: null, playedIndex: -1, activeCharIdx: 0, wordGroups: [], activeGroupIdx: 0, completedGroups: new Set(), tipIndex: -1, autoTips: true, points: [], trackPoints: [], isDrawing: false, drawPoints: [], playingId: 0, currentAudio: null };
+    const svgEl = document.getElementById("stroke-svg"), layerGrid = document.getElementById("layer-grid"), layerWhite = document.getElementById("layer-white"), layerPlayed = document.getElementById("layer-played"), layerTip = document.getElementById("layer-tip"), maskEl = document.getElementById("stroke-mask"), layerDrawing = document.getElementById("layer-ink-dots"), liveInkLine = document.getElementById("live-ink-line"), penCursor = document.getElementById("pen-cursor"), layerTrack = document.getElementById("layer-track"), wordDisplay = document.getElementById("word-display"), groupBar = document.getElementById("group-bar"), statusMsg = document.getElementById("status-msg"), progressEl = document.getElementById("stroke-progress"); let wrongMoveDist = 0, lastMovePt = null, liveInkPts = [], totalDrawnLen = 0;
+
+    function createSvgElement(tag, attrs = {}) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function extractPointsOnPath(pathD, radius, scale, tranX) {
+      const pts = [], nums = (pathD.match(/-?\d+(\.\d+)?/g) || []).map(Number), raw = [];
+      for (let i = 0; i + 1 < nums.length; i += 2) raw.push({ x: nums[i], y: nums[i + 1] });
+      if (!raw.length) return pts;
+      const step = Math.max(radius * 0.6, 2);
+      for (let i = 0; i < raw.length - 1; i++) {
+        const p1 = raw[i], p2 = raw[i + 1], dist = Math.hypot((p2.x - p1.x) * scale, (p2.y - p1.y) * scale), n = Math.max(1, Math.ceil(dist / step));
+        for (let k = 0; k < n; k++) { const t = k / n; pts.push({ x: (p1.x + (p2.x - p1.x) * t) * scale + tranX, y: (p1.y + (p2.y - p1.y) * t) * scale, r: radius }); }
+      }
+      const last = raw[raw.length - 1];
+      pts.push({ x: last.x * scale + tranX, y: last.y * scale, r: radius });
+      return pts;
+    }
+
+    function getSvgCoordinates(e) {
+      const pt = svgEl.createSVGPoint();
+      if (e.touches && e.touches.length > 0) { pt.x = e.touches[0].clientX; pt.y = e.touches[0].clientY; } else { pt.x = e.clientX; pt.y = e.clientY; }
+      const ctm = svgEl.getScreenCTM();
+      return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+    }
+
+    function setStatus(txt, isWarn = false) { statusMsg.textContent = txt; statusMsg.classList.toggle("warn", isWarn); } function getDistance(p1, p2) { return Math.hypot(p1.x - p2.x, p1.y - p2.y); }
+
+    function speakCantoneseFallback(ch) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(ch);
+      u.lang = "zh-HK"; u.rate = 0.85;
+      window.speechSynthesis.speak(u);
+    }
+
+    function playAudio(ch) {
+      if (state.currentAudio) state.currentAudio.pause();
+      state.currentAudio = new Audio("/word/data/sound/Cantonese/" + encodeURIComponent(ch) + ".mp3");
+      state.currentAudio.play().catch(() => speakCantoneseFallback(ch));
+    }
+
+    async function fetchOpenSourceStrokeData(ch) {
+      const url = "https://jsdelivr.net" + encodeURIComponent(ch) + ".json";
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Not found in open-source DB");
+      const raw = await res.json();
+      const s = 100 / 1024;
+      const strokes = raw.strokes.map((dStr, idx) => {
+        const transformedD = dStr.replace(/([MLQTCSAZmlqtcsaz])|(-?\d+(?:\.\d+)?)/g, (match, cmd, num, offset, fullStr) => {
+          if (cmd) return cmd;
+          const prefix = fullStr.slice(0, offset);
+          const numsBefore = (prefix.match(/-?\d+(?:\.\d+)?/g) || []).length;
+          const val = parseFloat(num);
+          return numsBefore % 2 === 0 ? (val * s).toFixed(2) : ((900 - val) * s).toFixed(2);
+        });
+        const med = raw.medians[idx] || [];
+        const tStr = med.map((pt, i) => (i === 0 ? "M" : "L") + (pt[0] * s).toFixed(2) + "," + ((900 - pt[1]) * s).toFixed(2)).join(" ");
+        return { d: transformedD, t: tStr || transformedD, r: 7.5 };
+      });
+      return { w: 100, h: 100, r: 7.5, stroke: strokes, isFallback: true };
+    }
+
+    async function fetchOpenSourceStrokeData(ch) {
+      const urls = [
+        "https://jsdelivr.net" + encodeURIComponent(ch) + ".json",
+        "https://unpkg.com" + encodeURIComponent(ch) + ".json"
+      ];
+      let raw = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) { raw = await res.json(); break; }
+        } catch {}
+      }
+      if (!raw) throw new Error("Not found");
+      const s = 100 / 1024;
+      const strokes = raw.strokes.map((dStr, idx) => {
+        const transformedD = dStr.replace(/([MLQTCSAZmlqtcsaz])|(-?\d+(?:\.\d+)?)/g, (match, cmd, num, offset, fullStr) => {
+          if (cmd) return cmd;
+          const prefix = fullStr.slice(0, offset);
+          const numsBefore = (prefix.match(/-?\d+(?:\.\d+)?/g) || []).length;
+          const val = parseFloat(num);
+          return numsBefore % 2 === 0 ? (val * s).toFixed(2) : ((900 - val) * s).toFixed(2);
+        });
+        const med = raw.medians[idx] || [];
+        const tStr = med.map((pt, i) => (i === 0 ? "M" : "L") + (pt[0] * s).toFixed(2) + "," + ((900 - pt[1]) * s).toFixed(2)).join(" ");
+        return { d: transformedD, t: tStr || transformedD, r: 7.5 };
+      });
+      return { w: 100, h: 100, r: 7.5, stroke: strokes };
+    }
+
+    function renderGroupBar() {
+      if (!groupBar) return;
+      groupBar.innerHTML = "";
+      if (state.wordGroups.length <= 1) return;
+      const total = state.wordGroups.length, cur = state.activeGroupIdx, doneCnt = state.completedGroups.size;
+
+      const prevBtn = document.createElement("button");
+      prevBtn.className = "nav-step-btn"; prevBtn.textContent = "‹ 上一組";
+      prevBtn.disabled = cur <= 0;
+      prevBtn.onclick = () => switchGroup(cur - 1);
+
+      const pill = document.createElement("div");
+      pill.className = "group-status-pill";
+      pill.innerHTML = "<span>第 " + (cur + 1) + " / " + total + " 組</span><span style='font-weight:normal;opacity:0.85;'>(完成 " + doneCnt + ") ▾</span>";opacity:0.85;">(完成 " + doneCnt + ") ▾</span>";
+      pill.onclick = () => openGroupDrawer();
+
+      const nextBtn = document.createElement("button");
+      nextBtn.className = "nav-step-btn"; nextBtn.textContent = "下一組 ›";
+      nextBtn.disabled = cur >= total - 1;
+      nextBtn.onclick = () => switchGroup(cur + 1);
+
+      groupBar.appendChild(prevBtn); groupBar.appendChild(pill); groupBar.appendChild(nextBtn);
+    }
+
+    function openGroupDrawer() {
+      const drawer = document.getElementById("group-drawer"), grid = document.getElementById("drawer-grid");
+      document.getElementById("drawer-title").textContent = "全部詞組（已完成 " + state.completedGroups.size + " / " + state.wordGroups.length + "）";
+      grid.innerHTML = "";
+      state.wordGroups.forEach((grp, idx) => {
+        const chip = document.createElement("div");
+        const isDone = state.completedGroups.has(idx);
+        chip.className = "group-chip" + (idx === state.activeGroupIdx ? " active" : "") + (isDone ? " done" : "");
+        chip.textContent = (idx + 1) + ". " + (isDone ? "✓ " : "") + grp;
+        chip.onclick = () => { drawer.classList.remove("open"); switchGroup(idx); };
+        grid.appendChild(chip);
+      });
+      drawer.classList.add("open");
+    }
+
+    if (document.getElementById("btn-close-drawer")) document.getElementById("btn-close-drawer").onclick = () => document.getElementById("group-drawer").classList.remove("open");
+    if (document.getElementById("group-drawer")) document.getElementById("group-drawer").onclick = (e) => { if (e.target.id === "group-drawer") e.target.classList.remove("open"); };
+
+    async function switchGroup(idx) {
+      if (idx < 0 || idx >= state.wordGroups.length) return;
+      state.activeGroupIdx = idx;
+      renderGroupBar();
+      await loadSingleWord(state.wordGroups[idx]);
+    }
+
+    async function loadDatas(rawStr) {
+      if (!rawStr) return;
+      const u = new URL(window.location); u.searchParams.set("w", rawStr); window.history.replaceState({}, "", u);
+      const groups = rawStr.split(/[,，、\s\/;|]+/).map(s => s.trim()).filter(Boolean);
+      if (!groups.length) return;
+      state.wordGroups = groups;
+      state.activeGroupIdx = 0;
+      state.completedGroups = new Set();
+      renderGroupBar();
+      await loadSingleWord(groups[0]);
+    }
+
+    async function loadSingleWord(str) {
+      if (!str) return;
+      
+      state.playingId = 0; setStatus("正在載入字庫...", false);
+      const word = { stroke: [], chs: [], viewBoxWidth: 100 };
+      let missingChars = [];
+      for (const c of str.split("")) {
+        if (!c.trim()) continue;
+        try {
+          const hex = c.charCodeAt(0).toString(16).toUpperCase();
+          let cdata = null;
+          try {
+            const res = await fetch("/word/data/api/stroke/" + hex + ".json");
+            if (res.ok) cdata = await res.json();
+          } catch {}
+          if (!cdata) cdata = await fetchOpenSourceStrokeData(c);
+          const scale = 100 / (cdata.h || 100);
+          const chData = { ch: c, begin: word.stroke.length, startX: 0, tranX: 100, w: 100 };
+          cdata.stroke.forEach((s) => {
+            const r = scale * (s.r || cdata.r || 8);
+            word.stroke.push({ d: s.d, nf: s.nf, transform: "scale(" + scale + ")", track: extractPointsOnPath(s.t || s.d, r, scale, 0) });
+          });
+          chData.end = word.stroke.length;
+          word.chs.push(chData);
+        } catch { missingChars.push(c); }
+      }
+      state.word = word; state.activeCharIdx = 0; state.activeCharIdx = 0; state.playedIndex = -1; state.points = []; state.drawPoints = []; state.trackPoints = []; liveInkPts = [];
+      if (missingChars.length > 0) setStatus("⚠️ 字庫暫未收錄：[" + missingChars.join("、") + "]", true);
+      else if (word.chs.length > 0) setStatus("請沿著橘色光圈起點開始規範書寫", false);
+      updateTipIndex(); renderAll();
+    }
+
+    function selectChar(idx) {
+      if (!state.word || !state.word.chs[idx]) return;
+      state.playingId = 0;
+      state.activeCharIdx = idx;
+      state.playedIndex = state.word.chs[idx].begin - 1;
+      state.points = []; state.drawPoints = []; state.trackPoints = []; liveInkPts = [];
+      setStatus("正在練習第 " + (idx + 1) + " 字：「" + state.word.chs[idx].ch + "」", false);
+      updateTipIndex(); renderAll();
+    }
+
+    function renderAll() {
+      const word = state.word; if (!word) return;
+      svgEl.setAttribute("viewBox", "0 0 100 100");
+      layerGrid.innerHTML = "";
+      layerGrid.appendChild(createSvgElement("rect", { x: 0, y: 0, width: "100%", height: "100%", stroke: "#555", "stroke-width": 1.5, fill: "#e8e6e1", "vector-effect": "non-scaling-stroke" }));
+      layerGrid.appendChild(createSvgElement("line", { x1: 0, y1: "50%", x2: "100%", y2: "50%", "stroke-dasharray": "4, 4", stroke: "#777", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
+      layerGrid.appendChild(createSvgElement("line", { x1: 50, y1: 0, x2: 50, y2: "100%", "stroke-dasharray": "4, 4", stroke: "#777", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
+      renderDynamicLayers();
+    }
+
+    function renderDynamicLayers() {
+      const word = state.word; if (!word) return;
+      const curCh = word.chs[state.activeCharIdx] || word.chs[0];
+      wordDisplay.innerHTML = "";
+      word.chs.forEach((ch, idx) => {
+        const span = document.createElement("span");
+        span.textContent = ch.ch;
+        if (state.playedIndex + 1 >= ch.end) span.classList.add("done");
+        if (idx === state.activeCharIdx) span.classList.add("active");
+        span.onclick = () => selectChar(idx);
+        wordDisplay.appendChild(span);
+      });
+      layerWhite.innerHTML = "";
+      if (curCh) {
+        for (let i = curCh.begin; i < curCh.end; i++) {
+          const s = word.stroke[i];
+          layerWhite.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#FFF", "stroke-width": 1, fill: s.nf ? "none" : "#FFF", "stroke-linejoin": "round" }));
+        }
+      }
+      layerPlayed.innerHTML = "";
+      if (curCh) {
+        for (let idx = curCh.begin; idx < curCh.end; idx++) {
+          if (state.playedIndex >= idx) {
+            const s = word.stroke[idx];
+            layerPlayed.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#111", "stroke-width": 2, fill: s.nf ? "none" : "#111", "stroke-linejoin": "round" }));
+          }
+        }
+      }
+      layerTip.innerHTML = "";
+      if (curCh && state.tipIndex >= curCh.begin && state.tipIndex < curCh.end) {
+        const s = word.stroke[state.tipIndex];
+        layerTip.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#e53935", "stroke-width": 2, fill: s.nf ? "none" : "#e53935", opacity: 0.75, class: "tip-stroke-anim" }));
+      }
+      maskEl.innerHTML = "";
+      if (curCh && state.playedIndex + 1 >= curCh.begin && state.playedIndex + 1 < curCh.end) {
+        const s = word.stroke[state.playedIndex + 1];
+        maskEl.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "white", "stroke-width": 2, fill: s.nf ? "none" : "#FFF" }));
+      }
+      layerDrawing.innerHTML = "";
+      state.points.forEach((pt) => layerDrawing.appendChild(createSvgElement("circle", { cx: pt.x, cy: pt.y, r: pt.r, fill: "#111" })));
+      
+      const totalStrokes = curCh ? (curCh.end - curCh.begin) : 0;
+      const doneStrokes = curCh ? Math.max(0, Math.min(totalStrokes, state.playedIndex + 1 - curCh.begin)) : 0;
+      progressEl.textContent = totalStrokes > 0 ? "筆畫進度：第 " + doneStrokes + " / " + totalStrokes + " 劃" : "";
+      layerTrack.innerHTML = "";
+      const nextStroke = word.stroke[state.playedIndex + 1];
+      if (nextStroke && nextStroke.track.length > 0 && state.points.length === 0 && !state.playingId) {
+        const p0 = nextStroke.track[0], p1 = nextStroke.track[1] || p0;
+        const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI;
+        layerTrack.appendChild(createSvgElement("circle", { cx: p0.x, cy: p0.y, r: 4, fill: "#ff5722", class: "start-hint" }));
+        if (nextStroke.track.length > 1) {
+          layerTrack.appendChild(createSvgElement("polygon", {
+            points: "-2,-2.5 3.5,0 -2,2.5", fill: "#ff5722",
+            transform: "translate(" + (p0.x + Math.cos(angle * Math.PI / 180) * 6.5) + "," + (p0.y + Math.sin(angle * Math.PI / 180) * 6.5) + ") rotate(" + angle + ")"
+          }));
+        }
+      }
+      if (liveInkLine) liveInkLine.setAttribute("points", liveInkPts.map(pt => pt.x + "," + pt.y).join(" ")); if (penCursor) { if (state.isDrawing && lastMovePt) { penCursor.setAttribute("cx", lastMovePt.x); penCursor.setAttribute("cy", lastMovePt.y); penCursor.setAttribute("opacity", "0.9"); } else { penCursor.setAttribute("opacity", "0"); } }
+      if (state.autoTips) state.trackPoints.forEach((pt, idx) => layerTrack.appendChild(createSvgElement("circle", { cx: pt.x, cy: pt.y, r: 1.2, fill: idx <= state.points.length - 1 ? "#4caf50" : "#ffeb3b" })));
+    }
+
+    async function playStroke(stroke, curTime) {
+      await new Promise((r) => setTimeout(r, 45)); if (curTime !== state.playingId) return;
+      for (let j = 0; j < stroke.track.length; j++) {
+        state.points.push(stroke.track[j]); renderDynamicLayers();
+        if (j !== stroke.track.length - 1) { await new Promise((r) => setTimeout(r, 45)); if (curTime !== state.playingId) return; }
+      }
+    }
+
+    async function playAllStrokes() {
+      if (!state.word?.stroke) return;
+      const curTime = Date.now(); state.playingId = curTime; state.playedIndex = -1; state.points = []; state.drawPoints = []; state.trackPoints = [];
+      setStatus("正在示範筆順...", false); renderDynamicLayers();
+      for (let cIdx = 0; cIdx < state.word.chs.length; cIdx++) { const w = state.word.chs[cIdx]; state.activeCharIdx = cIdx;
+        for (let i = w.begin; i < w.end; i++) {
+          state.points = []; renderDynamicLayers(); await playStroke(state.word.stroke[i], curTime);
+          if (curTime !== state.playingId) return;
+          state.playedIndex = i; updateTipIndex(); renderDynamicLayers();
+        }
+        playAudio(w.ch); await new Promise((r) => setTimeout(r, 900)); if (curTime !== state.playingId) return;
+      }
+      state.playingId = 0; setStatus("示範完畢，可點擊 Reset 重新練習", false); renderDynamicLayers();
+    }
+
+    async function playAllSounds() {
+      if (!state.word?.chs) return;
+      for (const w of state.word.chs) { playAudio(w.ch); await new Promise((r) => setTimeout(r, 900)); }
+    }
+
+    function notifyParentCompleted() {
+      const payload = {
+        type: "WORD_PRACTICE_COMPLETED",
+        status: "completed",
+        words: state.wordGroups,
+        totalGroups: state.wordGroups.length,
+        completedCount: state.completedGroups.size,
+        timestamp: Date.now()
+      };
+      try { if (window.parent && window.parent !== window) window.parent.postMessage(payload, "*"); } catch {}
+      try { if (window.opener && !window.opener.closed) window.opener.postMessage(payload, "*"); } catch {}
+      try { const bc = new BroadcastChannel("word_practice_channel"); bc.postMessage(payload); bc.close(); } catch {}
+      try { localStorage.setItem("word_practice_last_completed", JSON.stringify(payload)); } catch {}
+      const redirectUrl = new URLSearchParams(window.location.search).get("redirect");
+      if (redirectUrl) {
+        setTimeout(() => {
+          const target = new URL(redirectUrl, window.location.origin);
+          target.searchParams.set("status", "completed");
+          target.searchParams.set("w", state.wordGroups.join(","));
+          window.location.href = target.toString();
+        }, 1200);
+      }
+    }
+
+    function updateTipIndex() {
+      if (!state.word) return;
+      const curCh = state.word.chs[state.activeCharIdx];
+      if (state.autoTips && curCh) {
+        const next = state.playedIndex + 1;
+        state.tipIndex = (next >= curCh.begin && next < curCh.end) ? next : -1;
+      } else {
+        state.tipIndex = -1;
+      }
+    }
+
+    function triggerStrokeFail(msg) {
+      state.isDrawing = false; state.points = []; state.drawPoints = []; liveInkPts = []; wrongMoveDist = 0; totalDrawnLen = 0;
+      svgEl.classList.remove("error-flash"); void svgEl.offsetWidth; svgEl.classList.add("error-flash");
+      setStatus("⚠️ " + msg, true);
+      renderDynamicLayers();
+    }
+
+    function startDrawing(e) {
+      if (e.cancelable) e.preventDefault();
+      if (!state.word) return;
+      const nextIdx = state.playedIndex + 1;
+      if (nextIdx >= state.word.stroke.length) return;
+      const sp = getSvgCoordinates(e);
+      const spoints = state.word.stroke[nextIdx].track;
+      if (state.drawPoints.length === 0 && spoints.length > 0) {
+        if (getDistance(sp, spoints[0]) > spoints[0].r * 2.8) {
+          triggerStrokeFail("請在橘色光圈附近下筆！");
+          return;
+        }
+      }
+      state.playingId = 0; state.isDrawing = true; wrongMoveDist = 0; totalDrawnLen = 0;
+      lastMovePt = sp; liveInkPts = [sp];
+      moveDraw(e);
+    }
+
+    function moveDraw(e) {
+      if (!state.isDrawing || !state.word) return;
+      if (e.cancelable) e.preventDefault();
+      const nextIdx = state.playedIndex + 1;
+      if (nextIdx >= state.word.stroke.length) return;
+      const newPoint = getSvgCoordinates(e);
+      if (lastMovePt) totalDrawnLen += getDistance(newPoint, lastMovePt);
+      liveInkPts.push(newPoint);
+      const spoints = state.word.stroke[nextIdx].track;
+      state.trackPoints = spoints;
+
+      let idealLen = 0;
+      for (let i = 1; i < spoints.length; i++) idealLen += getDistance(spoints[i - 1], spoints[i]);
+      if (totalDrawnLen > Math.max(40, idealLen * 1.85)) {
+        triggerStrokeFail("檢測到重複塗抹，請一筆順暢寫完！");
+        return;
+      }
+
+      const curLen = state.drawPoints.length;
+      if (curLen < spoints.length) {
+        let matchedIdx = -1;
+        const lookAhead = Math.min(spoints.length - 1, curLen + 3);
+        for (let idx = curLen; idx <= lookAhead; idx++) {
+          if (getDistance(newPoint, spoints[idx]) <= spoints[idx].r * 1.8) { matchedIdx = idx; break; }
+        }
+        if (matchedIdx !== -1) {
+          for (let k = curLen; k <= matchedIdx; k++) { state.points.push(spoints[k]); state.drawPoints.push(newPoint); }
+          wrongMoveDist = 0;
+        } else {
+          let minDistToStroke = Infinity;
+          for (let i = 0; i < spoints.length; i++) {
+            const d = getDistance(newPoint, spoints[i]);
+            if (d < minDistToStroke) minDistToStroke = d;
+          }
+          const tol = (spoints[0]?.r || 8) * 2.3;
+          if (minDistToStroke > tol) {
+            triggerStrokeFail("筆畫偏離軌道，已重置本筆！");
+            return;
+          }
+        }
+      }
+      lastMovePt = newPoint;
+      renderDynamicLayers();
+    }
+
+    function stopDrawing() {
+      if (!state.isDrawing || !state.word) return;
+      state.isDrawing = false; liveInkPts = [];
+      const nextIdx = state.playedIndex + 1;
+      if (nextIdx >= state.word.stroke.length) { renderDynamicLayers(); return; }
+      const trackLen = state.word.stroke[nextIdx].track.length;
+      if (state.drawPoints.length >= Math.max(1, Math.ceil(trackLen * 0.92))) {
+        state.playedIndex = nextIdx; state.points = []; state.drawPoints = [];
+        const completedChar = state.word.chs.find((c) => c.end === state.playedIndex + 1);
+        if (completedChar) {
+          state.trackPoints = []; playAudio(completedChar.ch);
+          if (state.activeCharIdx + 1 < state.word.chs.length) {
+            setTimeout(() => selectChar(state.activeCharIdx + 1), 650);
+          }
+        }
+        if (state.playedIndex + 1 >= state.word.stroke.length) {
+          state.completedGroups.add(state.activeGroupIdx);
+          renderGroupBar();
+          if (state.activeGroupIdx + 1 < state.wordGroups.length) {
+            setStatus("🎉 本組完成！即將自動進入下一組：「" + state.wordGroups[state.activeGroupIdx + 1] + "」", false);
+            setTimeout(() => switchGroup(state.activeGroupIdx + 1), 1100);
+          } else {
+            setStatus("🏆 太棒了！全部 " + state.wordGroups.length + " 組字詞已通關！", false); notifyParentCompleted();
+          }
+        }
+        else setStatus("✓ 筆畫正確，請繼續下一筆", false);
+        updateTipIndex();
+      } else {
+        triggerStrokeFail("筆畫未寫完整，請重新書寫本筆");
+        return;
+      }
+      renderDynamicLayers();
+    }
+
+    svgEl.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      try { svgEl.setPointerCapture(e.pointerId); } catch {}
+      startDrawing(e);
+    });
+    svgEl.addEventListener("pointermove", (e) => {
+      if (state.isDrawing) moveDraw(e);
+    });
+    svgEl.addEventListener("pointerup", (e) => {
+      try { svgEl.releasePointerCapture(e.pointerId); } catch {}
+      stopDrawing();
+    });
+    svgEl.addEventListener("pointercancel", stopDrawing);
+    document.getElementById("btn-load").addEventListener("click", () => loadDatas(document.getElementById("word-input").value.trim()));
+    document.getElementById("word-input").addEventListener("keydown", (e) => { if (e.key === "Enter") loadDatas(e.target.value.trim()); });
+    document.getElementById("btn-next-tip").addEventListener("click", () => { if (!state.word) return; state.tipIndex = (state.playedIndex + 1 < state.word.stroke.length) ? state.playedIndex + 1 : 0; renderDynamicLayers(); });
+    document.getElementById("btn-auto-tips").addEventListener("click", (e) => { state.autoTips = !state.autoTips; e.currentTarget.classList.toggle("selected", state.autoTips); updateTipIndex(); renderDynamicLayers(); });
+    document.getElementById("btn-reset").addEventListener("click", () => { state.playingId = 0; state.points = []; state.drawPoints = []; state.trackPoints = []; state.playedIndex = -1; setStatus("已重置，請重新開始練習", false); updateTipIndex(); renderDynamicLayers(); });
+    document.getElementById("btn-play").addEventListener("click", playAllStrokes);
+    document.getElementById("btn-sound").addEventListener("click", playAllSounds);
+    
+    const params = new URLSearchParams(window.location.search); const urlWord = params.get("w"); if (params.get("hideInput") === "1" || (urlWord && params.get("edit") !== "1")) document.querySelector(".word-input-bar").classList.add("hidden");
+    const initWord = urlWord ? urlWord.trim() : document.getElementById("word-input").value;
+    document.getElementById("word-input").value = initWord;
+    loadDatas(initWord);
+  
+    document.addEventListener("gesturestart", function(e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener("gesturechange", function(e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener("gestureend", function(e) { e.preventDefault(); }, { passive: false });
+    
+  </script>
+  <div id="group-drawer"><div class="drawer-box"><div class="drawer-header"><span id="drawer-title">選擇練習詞組</span><button id="btn-close-drawer" style="border:none;background:none;font-size:18px;cursor:pointer;">✕</button></div><div class="drawer-grid" id="drawer-grid"></div></div></div>
+</body>
+</html>

@@ -68,40 +68,87 @@ const CustomUI = (() => {
     }
   }
 
-  function showConfirm({ title = '確認操作', desc = '', okText = '確定', cancelText = '取消', isDanger = false }) {
+  
+  function ensureCustomDialogDOM() {
+    let modal = document.getElementById('custom-dialog');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'custom-dialog';
+      modal.className = 'modal-backdrop hidden';
+      modal.innerHTML = `
+        <div class="modal-card" style="max-width:380px;padding:20px 18px;border-radius:22px;border:2.5px solid #FDE68A;background:#FFFDF7;box-shadow:0 18px 40px rgba(15,23,42,0.28);text-align:center;display:flex;flex-direction:column;gap:12px;">
+          <h3 id="dlg-title" style="margin:0;font-size:18px;font-weight:900;color:#78350F;"></h3>
+          <p id="dlg-desc" style="margin:0;font-size:14px;line-height:1.55;color:#475569;white-space:pre-line;"></p>
+          <input id="dlg-input" type="text" class="hidden" style="width:100%;padding:10px 12px;border-radius:12px;border:2px solid #FCD34D;font-size:15px;box-sizing:border-box;" />
+          <div id="dlg-extra"></div>
+          <div style="display:flex;gap:10px;margin-top:4px;">
+            <button type="button" id="dlg-cancel" style="flex:1;padding:10px 12px;border-radius:14px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#475569;font-size:15px;font-weight:800;cursor:pointer;">取消</button>
+            <button type="button" id="dlg-delete" class="hidden" style="flex:1;padding:10px 12px;border-radius:14px;border:none;background:#EF4444;color:#FFFFFF;font-size:15px;font-weight:800;cursor:pointer;">刪除</button>
+            <button type="button" id="dlg-ok" style="flex:1;padding:10px 12px;border-radius:14px;border:none;background:linear-gradient(135deg,#F59E0B,#EA580C);color:#FFFFFF;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(245,158,11,0.3);">確定</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+    // 確保彈窗層級永遠高於練字 iframe (z-index: 9500+)
+    modal.style.zIndex = '12000';
+    return modal;
+  }
+
+  function showConfirm(opts, legacyDesc = '') {
+    const isObj = opts && typeof opts === 'object';
+    const title = isObj ? (opts.title || '確認操作') : String(opts || '確認操作');
+    const desc = isObj ? (opts.desc || '') : String(legacyDesc || '');
+    const okText = (isObj && opts.okText) ? opts.okText : '確定';
+    const cancelText = (isObj && opts.cancelText) ? opts.cancelText : '取消';
+
     return new Promise((resolve) => {
-      const modal = document.getElementById('modal-dialog');
-      const dlgTitle = document.getElementById('dlg-title');
-      const dlgDesc = document.getElementById('dlg-desc');
-      const dlgExtra = document.getElementById('dlg-extra');
-      const dlgInput = document.getElementById('dlg-input');
-      const btnOk = document.getElementById('dlg-btn-ok');
-      const btnCancel = document.getElementById('dlg-btn-cancel');
-      const btnDel = document.getElementById('dlg-btn-delete');
+      const modal = ensureCustomDialogDOM();
+      const dlgTitle = modal.querySelector('#dlg-title');
+      const dlgDesc = modal.querySelector('#dlg-desc');
+      const dlgInput = modal.querySelector('#dlg-input');
+      const dlgExtra = modal.querySelector('#dlg-extra');
+      const btnOk = modal.querySelector('#dlg-ok');
+      const btnCancel = modal.querySelector('#dlg-cancel');
+      const btnDel = modal.querySelector('#dlg-delete');
 
       dlgTitle.textContent = title;
       dlgDesc.textContent = desc;
-      dlgExtra.innerHTML = '';
-      dlgInput.classList.add('hidden');
-      attachClearButton(dlgInput, false);
-      btnDel.classList.add('hidden');
-      btnCancel.classList.remove('hidden');
+      dlgDesc.style.whiteSpace = 'pre-line';
+      dlgDesc.classList.toggle('hidden', !desc);
+
+      if (dlgInput) {
+        dlgInput.value = '';
+        dlgInput.classList.add('hidden');
+        dlgInput.style.display = 'none';
+        if (dlgInput.parentElement && dlgInput.parentElement.classList.contains('dlg-input-wrap')) {
+          dlgInput.parentElement.style.display = 'none';
+        }
+      }
+      if (dlgExtra) dlgExtra.innerHTML = '';
+      if (btnDel) btnDel.classList.add('hidden');
       btnOk.textContent = okText;
       btnCancel.textContent = cancelText;
-      btnOk.style.background = isDanger ? '#EF4444' : '';
-
+      btnCancel.classList.remove('hidden');
       modal.classList.remove('hidden');
 
-      const cleanup = (val) => {
+      const cleanup = (res) => {
         modal.classList.add('hidden');
-        btnOk.style.background = '';
+        if (dlgInput) {
+          dlgInput.style.display = '';
+          if (dlgInput.parentElement && dlgInput.parentElement.classList.contains('dlg-input-wrap')) {
+            dlgInput.parentElement.style.display = '';
+          }
+        }
         btnOk.onclick = null;
         btnCancel.onclick = null;
-        resolve(val);
+        modal.onclick = null;
+        resolve(res);
       };
 
       btnOk.onclick = () => cleanup(true);
       btnCancel.onclick = () => cleanup(false);
+      modal.onclick = (e) => { if (e.target === modal) cleanup(false); };
     });
   }
 

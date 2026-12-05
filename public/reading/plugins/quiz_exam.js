@@ -353,6 +353,7 @@ PluginManager.define('quiz_exam', (() => {
 
     active = true;
     submitted = false;
+    window.__qzTaskState = { fillDone: false, hwDone: false };
     activeSlotPos = 0;
     ensureQuizButton();
 
@@ -564,7 +565,17 @@ PluginManager.define('quiz_exam', (() => {
     });
 
     if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('win');
-    try { window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total } })); if (total > 0 && rightCount === total) window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } })); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total } })); if (total > 0 && rightCount === total) { const finalizeQuizPass = () => {
+        window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } }));
+      };
+      const hwEnabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled && PluginManager.isEnabled('handwriting_practice');
+      const vIdNow = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
+      if (hwEnabled && vIdNow !== 'en' && typeof window.openHandwritingStep === 'function') {
+        const testedWords = Array.isArray(slots) ? slots.map(s => s.answer).filter(Boolean) : [];
+        window.openHandwritingStep({ isExamStep2: true, preferredWords: testedWords, onComplete: finalizeQuizPass });
+      } else {
+        finalizeQuizPass();
+      } } } catch (e) {}
     renderDockPanel({ score, rightCount, total });
   }
 
@@ -597,9 +608,19 @@ PluginManager.define('quiz_exam', (() => {
     const allFilled = filledCount === slots.length;
 
     if (result) {
-      dock.innerHTML = '<div style="max-width:640px;margin:0 auto;text-align:center;"><div style="font-size:18px;font-weight:900;color:#78350F;margin-bottom:4px;">🎉 ' + t('測驗完成！得分：', '测验完成！得分：', 'Quiz Complete! Score: ') + '<span style="color:#16A34A;font-size:24px;">' + result.score + '</span> 分（' + result.rightCount + '/' + result.total + '）</div><div style="display:flex;justify-content:center;gap:10px;margin-top:10px;"><button type="button" id="qz-btn-retry" style="padding:8px 16px;border-radius:12px;border:none;background:#F59E0B;color:#fff;font-weight:bold;font-size:14px;cursor:pointer;">🔄 ' + t('再測一次', '再测一次', 'Try Again') + '</button><button type="button" id="qz-btn-hist" style="padding:8px 16px;border-radius:12px;border:1.5px solid #F59E0B;background:#FEF3C7;color:#92400E;font-weight:bold;font-size:14px;cursor:pointer;">🏆 ' + t('成績記錄', '成绩记录', 'Records') + '</button><button type="button" id="qz-btn-done" style="padding:8px 16px;border-radius:12px;border:1px solid #CBD5E1;background:#fff;color:#475569;font-weight:bold;font-size:14px;cursor:pointer;">🚪 ' + t('返回閱讀', '返回阅读', 'Done') + '</button></div></div>';
+      const hwOnRes = typeof PluginManager !== 'undefined' && PluginManager.isEnabled && PluginManager.isEnabled('handwriting_practice') && (typeof VOICE_PREFS === 'undefined' || VOICE_PREFS.at(voiceIdx)?.id !== 'en');
+      const tsRes = window.__qzTaskState || (window.__qzTaskState = { fillDone: false, hwDone: false });
+      const resTabsHtml = hwOnRes ? (
+        '<div style="display:flex;gap:6px;margin-bottom:8px;padding:4px;background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:12px;">' +
+          '<button type="button" style="flex:1;padding:6px 8px;border-radius:9px;border:1.5px solid #22C55E;background:#DCFCE7;color:#15803D;font-size:12px;font-weight:900;">✅ ' + t('詞彙填空', '词汇填空', 'Fill-in') + '</button>' +
+          '<button type="button" id="qz-res-tab-hw" style="flex:1;padding:6px 8px;border-radius:9px;border:1.5px solid ' + (tsRes.hwDone ? '#22C55E' : '#F59E0B') + ';background:' + (tsRes.hwDone ? '#DCFCE7' : '#F59E0B') + ';color:' + (tsRes.hwDone ? '#15803D' : '#FFFFFF') + ';font-size:12px;font-weight:900;cursor:pointer;">' + (tsRes.hwDone ? '✅ ' : '✍️ ') + t('筆順寫字', '笔顺写字', 'Handwriting') + '</button>' +
+        '</div>'
+      ) : '';
+      dock.innerHTML = '<div style="max-width:640px;margin:0 auto;text-align:center;">' + resTabsHtml + '<div style="font-size:18px;font-weight:900;color:#78350F;margin-bottom:4px;">🎉 ' + t('測驗完成！得分：', '测验完成！得分：', 'Quiz Complete! Score: ') + '<span style="color:#16A34A;font-size:24px;">' + result.score + '</span> 分（' + result.rightCount + '/' + result.total + '）</div><div style="display:flex;justify-content:center;gap:10px;margin-top:10px;"><button type="button" id="qz-btn-retry" style="padding:8px 16px;border-radius:12px;border:none;background:#F59E0B;color:#fff;font-weight:bold;font-size:14px;cursor:pointer;">🔄 ' + t('再測一次', '再测一次', 'Try Again') + '</button><button type="button" id="qz-btn-hist" style="padding:8px 16px;border-radius:12px;border:1.5px solid #F59E0B;background:#FEF3C7;color:#92400E;font-weight:bold;font-size:14px;cursor:pointer;">🏆 ' + t('成績記錄', '成绩记录', 'Records') + '</button><button type="button" id="qz-btn-done" style="padding:8px 16px;border-radius:12px;border:1px solid #CBD5E1;background:#fff;color:#475569;font-weight:bold;font-size:14px;cursor:pointer;">🚪 ' + t('返回閱讀', '返回阅读', 'Done') + '</button></div></div>';
       dock.querySelector('#qz-btn-retry').onclick = () => { exitQuiz(); startQuiz(); };
       dock.querySelector('#qz-btn-hist').onclick = showHistoryModal;
+      const resHwBtn = dock.querySelector('#qz-res-tab-hw');
+      if (resHwBtn) resHwBtn.onclick = () => { if (typeof window.openHandwritingStep === 'function') window.openHandwritingStep({ preferredWords: slots.map(s => s.answer).filter(Boolean), onComplete: () => { window.__qzTaskState.hwDone = true; renderDockPanel(result); if (window.__qzTaskState.fillDone) window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } })); } }); };
       dock.querySelector('#qz-btn-done').onclick = exitQuiz;
       return;
     }
@@ -611,8 +632,48 @@ PluginManager.define('quiz_exam', (() => {
 
     const submitHtml = !hintMode ? '<button type="button" id="qz-btn-submit" ' + (allFilled ? '' : 'disabled') + ' style="padding:5px 12px;border-radius:10px;border:none;background:' + (allFilled ? '#16A34A' : '#CBD5E1') + ';color:#fff;font-size:13px;font-weight:bold;cursor:' + (allFilled ? 'pointer' : 'not-allowed') + ';">🎯 ' + t('交卷計分', '交卷计分', 'Submit') + '</button>' : '';
 
-    dock.innerHTML = '<div style="max-width:640px;margin:0 auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;"><div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:bold;color:#78350F;cursor:pointer;background:#FEF3C7;padding:4px 10px;border-radius:99px;border:1px solid #FDE68A;"><input type="checkbox" id="qz-hint-chk" ' + (hintMode ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" /><span>💡 ' + t('提示模式', '提示模式', 'Hint') + '</span></label><span style="padding:4px 9px;border-radius:99px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:12px;font-weight:800;user-select:none;">' + getDifficultyMeta(getQuizDifficulty()).label + '</span></div><div style="display:flex;align-items:center;gap:6px;">' + (resolveQuizTimerLimitSec() > 0 ? '<span id="qz-timer-badge" style="padding:3px 8px;border-radius:99px;border:1px solid ' + (remainSeconds <= 10 ? '#EF4444' : '#F59E0B') + ';background:' + (remainSeconds <= 10 ? '#FEE2E2' : '#FFFBEB') + ';color:' + (remainSeconds <= 10 ? '#DC2626' : '#B45309') + ';font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;">⏱️ ' + formatSec(remainSeconds) + '</span>' : '') + '<span style="font-size:12px;color:#92400E;font-weight:bold;">' + filledCount + '/' + slots.length + '</span><button type="button" id="qz-btn-hist" style="padding:4px 9px;border-radius:8px;border:1px solid #FDE68A;background:#fff;color:#92400E;font-size:12px;font-weight:bold;cursor:pointer;">🏆 ' + t('記錄', '记录', 'Scores') + '</button>' + submitHtml + '<button type="button" id="qz-btn-exit" style="padding:4px 9px;border-radius:8px;border:1px solid #E2E8F0;background:#F8FAFC;color:#64748B;font-size:12px;font-weight:bold;cursor:pointer;">✕</button></div></div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:130px;overflow-y:auto;padding:2px;">' + bankHtml + '</div></div>';
+    const hwOn = typeof PluginManager !== 'undefined' && PluginManager.isEnabled && PluginManager.isEnabled('handwriting_practice') && (typeof VOICE_PREFS === 'undefined' || VOICE_PREFS.at(voiceIdx)?.id !== 'en');
+    const tsObj = window.__qzTaskState || (window.__qzTaskState = { fillDone: false, hwDone: false });
+    const dualTabsHtml = hwOn ? (
+      '<div style="display:flex;gap:6px;margin-bottom:8px;padding:4px;background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:12px;">' +
+        '<button type="button" id="qz-tab-fill" style="flex:1;padding:6px 8px;border-radius:9px;border:1.5px solid #F59E0B;background:#F59E0B;color:#fff;font-size:12px;font-weight:900;cursor:pointer;">' +
+          (tsObj.fillDone ? '✅ ' : '1️⃣ ') + t('詞彙填空', '词汇填空', 'Fill-in') +
+        '</button>' +
+        '<button type="button" id="qz-tab-hw" style="flex:1;padding:6px 8px;border-radius:9px;border:1.5px solid ' + (tsObj.hwDone ? '#22C55E' : '#FCD34D') + ';background:' + (tsObj.hwDone ? '#DCFCE7' : '#FFFFFF') + ';color:' + (tsObj.hwDone ? '#15803D' : '#92400E') + ';font-size:12px;font-weight:900;cursor:pointer;">' +
+          (tsObj.hwDone ? '✅ ' : '✍️ ') + t('筆順寫字', '笔顺写字', 'Handwriting') +
+        '</button>' +
+      '</div>'
+    ) : '';
 
+    dock.innerHTML = '<div style="max-width:640px;margin:0 auto;">' + dualTabsHtml + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;"><div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:bold;color:#78350F;cursor:pointer;background:#FEF3C7;padding:4px 10px;border-radius:99px;border:1px solid #FDE68A;"><input type="checkbox" id="qz-hint-chk" ' + (hintMode ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#D97706;" /><span>💡 ' + t('提示模式', '提示模式', 'Hint') + '</span></label><span style="padding:4px 9px;border-radius:99px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:12px;font-weight:800;user-select:none;">' + getDifficultyMeta(getQuizDifficulty()).label + '</span></div><div style="display:flex;align-items:center;gap:6px;">' + (resolveQuizTimerLimitSec() > 0 ? '<span id="qz-timer-badge" style="padding:3px 8px;border-radius:99px;border:1px solid ' + (remainSeconds <= 10 ? '#EF4444' : '#F59E0B') + ';background:' + (remainSeconds <= 10 ? '#FEE2E2' : '#FFFBEB') + ';color:' + (remainSeconds <= 10 ? '#DC2626' : '#B45309') + ';font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;">⏱️ ' + formatSec(remainSeconds) + '</span>' : '') + '<span style="font-size:12px;color:#92400E;font-weight:bold;">' + filledCount + '/' + slots.length + '</span><button type="button" id="qz-btn-hist" style="padding:4px 9px;border-radius:8px;border:1px solid #FDE68A;background:#fff;color:#92400E;font-size:12px;font-weight:bold;cursor:pointer;">🏆 ' + t('記錄', '记录', 'Scores') + '</button>' + submitHtml + '<button type="button" id="qz-btn-exit" style="padding:4px 9px;border-radius:8px;border:1px solid #E2E8F0;background:#F8FAFC;color:#64748B;font-size:12px;font-weight:bold;cursor:pointer;">✕</button></div></div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:130px;overflow-y:auto;padding:2px;">' + bankHtml + '</div></div>';
+
+    const hwTabBtn = dock.querySelector('#qz-tab-hw');
+    if (hwTabBtn) {
+      hwTabBtn.onclick = () => {
+        const hasFilledSome = Array.isArray(slots) && slots.some(s => s.userVal !== null && s.userVal !== '');
+        if (!submitted && hasFilledSome && !(window.__qzTaskState && window.__qzTaskState.fillDone)) {
+          try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {}
+          if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 詞彙填空作答進行中，請先交卷計分或清空空格後再切換寫字喔！', '🔒 词汇填空作答进行中，请先交卷计分或清空空格后再切换写字哦！', '🔒 Submit or clear Fill-in quiz before switching to Handwriting!'));
+          return;
+        }
+        if (typeof window.openHandwritingStep === 'function') {
+          const testedWords = Array.isArray(slots) ? slots.map(s => s.answer).filter(Boolean) : [];
+          window.openHandwritingStep({
+            preferredWords: testedWords,
+            onComplete: () => {
+              if (!window.__qzTaskState) window.__qzTaskState = { fillDone: false, hwDone: false };
+              window.__qzTaskState.hwDone = true;
+              renderDockPanel(result);
+              if (window.__qzTaskState.fillDone) {
+                window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } }));
+              } else if (typeof CustomUI !== 'undefined') {
+                CustomUI.showToast(t('✅ 筆順寫字完成！請繼續完成「詞彙填空」即可通關！', '✅ 笔顺写字完成！请继续完成「词汇填空」即可通关！', '✅ Handwriting done! Now finish Fill-in quiz!'));
+              }
+            }
+          });
+        }
+      };
+    }
     dock.querySelector('#qz-hint-chk').onchange = (e) => { hintMode = e.target.checked; localStorage.setItem(HINT_PREF_KEY, hintMode ? 'true' : 'false'); renderDockPanel(); };
     dock.querySelector('#qz-btn-hist').onclick = showHistoryModal;
     dock.querySelector('#qz-btn-exit').onclick = exitQuiz;
