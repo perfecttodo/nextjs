@@ -100,6 +100,72 @@
     <div class="footer-info"><div id="stroke-progress"></div><div id="status-msg"></div></div>
   </div>
   <script>
+    var uiLocale = "zh-Hant";
+    var I18N = {
+      "zh-Hant": {
+        title: "漢字筆順手寫練習", placeholder: "多組用逗號或空格分隔，如：你好,香港", load: "載入",
+        prevGrp: "‹ 上一組", nextGrp: "下一組 ›", grpPill: "第 {cur} / {tot} 組", grpDone: "(完成 {done})",
+        drawerTitle: "全部詞組（已完成 {done} / {tot}）",
+        demo: "演示", sound: "讀音", tip: "提示", autoTip: "自動提示", reset: "重寫",
+        progress: "筆畫進度：第 {done} / {tot} 劃",
+        loading: "正在載入字庫...", missing: "⚠️ 字庫暫未收錄：[{chars}]",
+        ready: "請沿著橘色光圈起點開始規範書寫", selectChar: "正在練習第 {idx} 字：「{ch}」",
+        demoing: "正在示範筆順...", demoDone: "示範完畢，可點擊重寫重新練習", resetDone: "已重置，請重新開始練習",
+        errStart: "請在橘色光圈附近下筆！", errScribble: "檢測到重複塗抹，請一筆順暢寫完！",
+        errDrift: "筆畫偏離軌道，已重置本筆！", errIncomplete: "筆畫未寫完整，請重新書寫本筆",
+        strokeOk: "✓ 筆畫正確，請繼續下一筆", grpComplete: "🎉 本組完成！正在播放讀音...",
+        allComplete: "🏆 太棒了！全部 {tot} 組字詞已通關！"
+      },
+      "zh-Hans": {
+        title: "汉字笔顺手写练习", placeholder: "多组用逗号或空格分隔，如：你好,北京", load: "加载",
+        prevGrp: "‹ 上一组", nextGrp: "下一组 ›", grpPill: "第 {cur} / {tot} 组", grpDone: "(完成 {done})",
+        drawerTitle: "全部词组（已完成 {done} / {tot}）",
+        demo: "演示", sound: "读音", tip: "提示", autoTip: "自动提示", reset: "重写",
+        progress: "笔画进度：第 {done} / {tot} 画",
+        loading: "正在加载字库...", missing: "⚠️ 字库暂未收录：[{chars}]",
+        ready: "请沿着橙色光圈起点开始规范书写", selectChar: "正在练习第 {idx} 字：「{ch}」",
+        demoing: "正在示范笔顺...", demoDone: "示范完毕，可点击重写重新练习", resetDone: "已重置，请重新开始练习",
+        errStart: "请在橙色光圈附近下笔！", errScribble: "检测到重复涂抹，请一笔顺畅写完！",
+        errDrift: "笔画偏离轨道，已重置本笔！", errIncomplete: "笔画未写完整，请重新书写本笔",
+        strokeOk: "✓ 笔画正确，请继续下一笔", grpComplete: "🎉 本组完成！正在播放读音...",
+        allComplete: "🏆 太棒了！全部 {tot} 组字词已通关！"
+      },
+      "en": {
+        title: "Chinese Stroke Order Practice", placeholder: "Separate words by comma, e.g. 你好,香港", load: "Load",
+        prevGrp: "‹ Prev", nextGrp: "Next ›", grpPill: "Group {cur} / {tot}", grpDone: "({done} done)",
+        drawerTitle: "All Words ({done} / {tot} completed)",
+        demo: "Demo", sound: "Audio", tip: "Hint", autoTip: "Auto Hint", reset: "Reset",
+        progress: "Stroke: {done} / {tot}",
+        loading: "Loading characters...", missing: "⚠️ Missing characters: [{chars}]",
+        ready: "Start writing from the orange dot", selectChar: "Practicing #{idx}: '{ch}'",
+        demoing: "Demonstrating stroke order...", demoDone: "Demo finished. Tap Reset to practice", resetDone: "Reset complete. Ready to write",
+        errStart: "Please start near the orange dot!", errScribble: "Scribbling detected. Write smoothly!",
+        errDrift: "Off track! Stroke reset.", errIncomplete: "Stroke incomplete. Try again",
+        strokeOk: "✓ Good! Next stroke", grpComplete: "🎉 Group completed! Playing audio...",
+        allComplete: "🏆 Awesome! All {tot} groups completed!"
+      }
+    };
+    function t(key, vars = {}) {
+      const dict = (I18N && I18N[uiLocale]) || (I18N && I18N["zh-Hant"]) || {};
+      let str = dict[key] || (I18N && I18N["zh-Hant"] && I18N["zh-Hant"][key]) || key;
+      for (const [k, v] of Object.entries(vars)) str = str.replace("{" + k + "}", v);
+      return str;
+    }
+    function applyUiLanguage() {
+      document.title = t("title");
+      const inp = document.getElementById("word-input"); if (inp) inp.placeholder = t("placeholder");
+      const btnLoad = document.getElementById("btn-load"); if (btnLoad) btnLoad.textContent = t("load");
+      const map = { "btn-play": "demo", "btn-sound": "sound", "btn-next-tip": "tip", "btn-auto-tips": "autoTip", "btn-reset": "reset" };
+      for (const [id, k] of Object.entries(map)) {
+        const sp = document.querySelector("#" + id + " span"); if (sp) sp.textContent = t(k);
+      }
+    }
+
+    var uiLocale = "zh-Hant";
+    
+
+    
+    
     const SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
     const state = { word: null, playedIndex: -1, activeCharIdx: 0, wordGroups: [], activeGroupIdx: 0, completedGroups: new Set(), customAudioMap: {}, audioBase: "", audioMode: "auto", speechLang: "zh-HK", soundFolder: "Cantonese", tipIndex: -1, autoTips: true, points: [], trackPoints: [], isDrawing: false, drawPoints: [], playingId: 0, currentAudio: null };
     const svgEl = document.getElementById("stroke-svg"), layerGrid = document.getElementById("layer-grid"), layerWhite = document.getElementById("layer-white"), layerPlayed = document.getElementById("layer-played"), layerTip = document.getElementById("layer-tip"), maskEl = document.getElementById("stroke-mask"), layerDrawing = document.getElementById("layer-ink-dots"), liveInkLine = document.getElementById("live-ink-line"), penCursor = document.getElementById("pen-cursor"), layerTrack = document.getElementById("layer-track"), wordDisplay = document.getElementById("word-display"), groupBar = document.getElementById("group-bar"), statusMsg = document.getElementById("status-msg"), progressEl = document.getElementById("stroke-progress"); let wrongMoveDist = 0, lastMovePt = null, liveInkPts = [], totalDrawnLen = 0;
@@ -134,11 +200,12 @@
     function setStatus(txt, isWarn = false) { statusMsg.textContent = txt; statusMsg.classList.toggle("warn", isWarn); } function getDistance(p1, p2) { return Math.hypot(p1.x - p2.x, p1.y - p2.y); }
 
     function resolveLanguageSetting(rawLang) {
-      if (!rawLang) return { lang: "zh-HK", folder: "Cantonese" };
+      if (!rawLang) { uiLocale = "zh-Hant"; return { lang: "zh-HK", folder: "Cantonese" }; }
       const v = rawLang.trim().toLowerCase();
-      if (v === "yue" || v === "cantonese" || v === "hk" || v === "zh-hk") return { lang: "zh-HK", folder: "Cantonese" };
-      if (v === "zh" || v === "mandarin" || v === "putonghua" || v === "cn" || v === "zh-cn") return { lang: "zh-CN", folder: "Mandarin" };
-      if (v === "tw" || v === "zh-tw") return { lang: "zh-TW", folder: "Taiwan" };
+      if (v === "yue" || v === "cantonese" || v === "hk" || v === "zh-hk") { uiLocale = "zh-Hant"; return { lang: "zh-HK", folder: "Cantonese" }; }
+      if (v === "tw" || v === "zh-tw") { uiLocale = "zh-Hant"; return { lang: "zh-TW", folder: "Taiwan" }; }
+      if (v === "zh" || v === "mandarin" || v === "putonghua" || v === "cn" || v === "zh-cn" || v === "zh-hans") { uiLocale = "zh-Hans"; return { lang: "zh-CN", folder: "Mandarin" }; }
+      uiLocale = "en";
       return { lang: rawLang.trim(), folder: rawLang.trim() };
     }
 
@@ -165,7 +232,7 @@
     function parseCustomAudioParam() {
       const sp = new URLSearchParams(window.location.search);
       const baseParam = sp.get("audioBase");
-      if (baseParam) state.audioBase = baseParam.trim(); const modeParam = sp.get("audioMode"); if (modeParam) state.audioMode = modeParam.trim().toLowerCase(); const langInfo = resolveLanguageSetting(sp.get("lang")); state.speechLang = langInfo.lang; state.soundFolder = langInfo.folder;
+      if (baseParam) state.audioBase = baseParam.trim(); const modeParam = sp.get("audioMode"); if (modeParam) state.audioMode = modeParam.trim().toLowerCase(); const langInfo = resolveLanguageSetting(sp.get("lang")); state.speechLang = langInfo.lang; state.soundFolder = langInfo.folder; applyUiLanguage();
       const aParam = sp.get("audio");
       if (!aParam) return;
       try {
@@ -255,17 +322,17 @@
       const total = state.wordGroups.length, cur = state.activeGroupIdx, doneCnt = state.completedGroups.size;
 
       const prevBtn = document.createElement("button");
-      prevBtn.className = "nav-step-btn"; prevBtn.textContent = "‹ 上一組";
+      prevBtn.className = "nav-step-btn"; prevBtn.textContent = t("prevGrp");
       prevBtn.disabled = cur <= 0;
       prevBtn.onclick = () => switchGroup(cur - 1);
 
       const pill = document.createElement("div");
       pill.className = "group-status-pill";
-      pill.innerHTML = "<span>第 " + (cur + 1) + " / " + total + " 組</span><span style='font-weight:normal;opacity:0.85;'>(完成 " + doneCnt + ") ▾</span>";opacity:0.85;">(完成 " + doneCnt + ") ▾</span>";
+      pill.innerHTML = "<span>" + t("grpPill", { cur: cur + 1, tot: total }) + "</span><span style='font-weight:normal;opacity:0.85;'>" + t("grpDone", { done: doneCnt }) + " ▾</span>";
       pill.onclick = () => openGroupDrawer();
 
       const nextBtn = document.createElement("button");
-      nextBtn.className = "nav-step-btn"; nextBtn.textContent = "下一組 ›";
+      nextBtn.className = "nav-step-btn"; nextBtn.textContent = t("nextGrp");
       nextBtn.disabled = cur >= total - 1;
       nextBtn.onclick = () => switchGroup(cur + 1);
 
@@ -274,7 +341,7 @@
 
     function openGroupDrawer() {
       const drawer = document.getElementById("group-drawer"), grid = document.getElementById("drawer-grid");
-      document.getElementById("drawer-title").textContent = "全部詞組（已完成 " + state.completedGroups.size + " / " + state.wordGroups.length + "）";
+      document.getElementById("drawer-title").textContent = t("drawerTitle", { done: state.completedGroups.size, tot: state.wordGroups.length });
       grid.innerHTML = "";
       state.wordGroups.forEach((grp, idx) => {
         const chip = document.createElement("div");
@@ -337,7 +404,7 @@
         } catch { missingChars.push(c); }
       }
       state.word = word; state.activeCharIdx = 0; state.activeCharIdx = 0; state.playedIndex = -1; state.points = []; state.drawPoints = []; state.trackPoints = []; liveInkPts = [];
-      if (missingChars.length > 0) setStatus("⚠️ 字庫暫未收錄：[" + missingChars.join("、") + "]", true);
+      if (missingChars.length > 0) setStatus(t("missing", { chars: missingChars.join(", ") }), true);
       else if (word.chs.length > 0) setStatus("請沿著橘色光圈起點開始規範書寫", false);
       updateTipIndex(); renderAll();
     }
@@ -348,7 +415,7 @@
       state.activeCharIdx = idx;
       state.playedIndex = state.word.chs[idx].begin - 1;
       state.points = []; state.drawPoints = []; state.trackPoints = []; liveInkPts = [];
-      setStatus("正在練習第 " + (idx + 1) + " 字：「" + state.word.chs[idx].ch + "」", false);
+      setStatus(t("selectChar", { idx: idx + 1, ch: state.word.chs[idx].ch }), false);
       updateTipIndex(); renderAll();
     }
 
@@ -405,7 +472,7 @@
       
       const totalStrokes = curCh ? (curCh.end - curCh.begin) : 0;
       const doneStrokes = curCh ? Math.max(0, Math.min(totalStrokes, state.playedIndex + 1 - curCh.begin)) : 0;
-      progressEl.textContent = totalStrokes > 0 ? "筆畫進度：第 " + doneStrokes + " / " + totalStrokes + " 劃" : "";
+      progressEl.textContent = totalStrokes > 0 ? t("progress", { done: doneStrokes, tot: totalStrokes }) : "";
       layerTrack.innerHTML = "";
       const nextStroke = word.stroke[state.playedIndex + 1];
       if (nextStroke && nextStroke.track.length > 0 && state.points.length === 0 && !state.playingId) {
@@ -443,7 +510,7 @@
         }
         playAudio(w.ch); await new Promise((r) => setTimeout(r, 900)); if (curTime !== state.playingId) return;
       }
-      state.playingId = 0; setStatus("示範完畢，可點擊 Reset 重新練習", false); renderDynamicLayers();
+      state.playingId = 0; setStatus(t("demoDone"), false); renderDynamicLayers();
     }
 
     async function playAllSounds() {
@@ -507,7 +574,7 @@
       const spoints = state.word.stroke[nextIdx].track;
       if (state.drawPoints.length === 0 && spoints.length > 0) {
         if (getDistance(sp, spoints[0]) > spoints[0].r * 2.8) {
-          triggerStrokeFail("請在橘色光圈附近下筆！");
+          triggerStrokeFail(t("errStart"));
           return;
         }
       }
@@ -530,7 +597,7 @@
       let idealLen = 0;
       for (let i = 1; i < spoints.length; i++) idealLen += getDistance(spoints[i - 1], spoints[i]);
       if (totalDrawnLen > Math.max(40, idealLen * 1.85)) {
-        triggerStrokeFail("檢測到重複塗抹，請一筆順暢寫完！");
+        triggerStrokeFail(t("errScribble"));
         return;
       }
 
@@ -552,7 +619,7 @@
           }
           const tol = (spoints[0]?.r || 8) * 2.3;
           if (minDistToStroke > tol) {
-            triggerStrokeFail("筆畫偏離軌道，已重置本筆！");
+            triggerStrokeFail(t("errDrift"));
             return;
           }
         }
@@ -589,7 +656,7 @@
             if (state.activeGroupIdx + 1 < state.wordGroups.length) {
               setStatus("🎉 本組完成！正在播放讀音...", false);
             } else {
-              setStatus("🏆 太棒了！全部 " + state.wordGroups.length + " 組字詞已通關！", false);
+              setStatus(t("allComplete", { tot: state.wordGroups.length }), false);
               notifyParentCompleted();
             }
 
@@ -615,7 +682,7 @@
         }
         updateTipIndex();
       } else {
-        triggerStrokeFail("筆畫未寫完整，請重新書寫本筆");
+        triggerStrokeFail(t("errIncomplete"));
         return;
       }
       renderDynamicLayers();
@@ -647,7 +714,7 @@
     document.getElementById("word-input").value = initWord;
     window.addEventListener("message", (e) => {
       if (e.data?.type === "SET_WORD_AUDIO" && e.data.audioMap) {
-        if (e.data.audioBase) state.audioBase = e.data.audioBase; if (e.data.lang) { const li = resolveLanguageSetting(e.data.lang); state.speechLang = li.lang; state.soundFolder = li.folder; } for (const [k, v] of Object.entries(e.data.audioMap)) state.customAudioMap[k] = resolveAudioUrl(v);
+        if (e.data.audioBase) state.audioBase = e.data.audioBase; if (e.data.lang) { const li = resolveLanguageSetting(e.data.lang); state.speechLang = li.lang; state.soundFolder = li.folder; applyUiLanguage(); } for (const [k, v] of Object.entries(e.data.audioMap)) state.customAudioMap[k] = resolveAudioUrl(v);
       }
     });
     loadDatas(initWord);
