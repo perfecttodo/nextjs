@@ -1,6 +1,6 @@
 const PluginManager = (() => {
 
-  // ==================== 測驗母子插件樹狀聚合與參數折疊優化 ====================
+  // ==================== 測驗母子插件一體化分組卡片（Unified Grouped Card） ====================
   function organizeQuizPluginTree() {
     const body = document.getElementById('adv-settings-body');
     if (!body) return;
@@ -19,78 +19,120 @@ const PluginManager = (() => {
     if (childRows.length === 0) return;
 
     const parentOn = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('quiz_exam') : true;
-    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk'; const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk'; const lang = vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
+    const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    const lang = vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
     const t = (hk, cn, en) => lang === 'en' ? en : (lang === 'cn' ? cn : hk);
 
-    // 建立樹狀子插件容器
-    let treeBox = document.getElementById('quiz-children-tree-box');
-    if (!treeBox) {
-      treeBox = document.createElement('div');
-      treeBox.id = 'quiz-children-tree-box';
-      parentRow.insertAdjacentElement('afterend', treeBox);
+    // 隱藏原始冗餘子插件行與舊子設定框（全部收斂進統一分組卡片）
+    childRows.forEach(({ row }) => { row.style.display = 'none'; });
+    ['quiz-plugin-subopt', 'hw-plugin-subopt', 'qam-plugin-subopt'].forEach(sid => {
+      const el = document.getElementById(sid);
+      if (el) el.style.display = 'none';
+    });
+
+    // 1. 讓總控主行與下方分組列表融為同一張完整的圓角卡片
+    parentRow.style.marginBottom = '0';
+    parentRow.style.borderBottomLeftRadius = '0';
+    parentRow.style.borderBottomRightRadius = '0';
+    parentRow.style.borderBottom = 'none';
+
+    let groupBox = document.getElementById('quiz-children-tree-box');
+    if (!groupBox) {
+      groupBox = document.createElement('div');
+      groupBox.id = 'quiz-children-tree-box';
+      parentRow.insertAdjacentElement('afterend', groupBox);
     }
 
-    treeBox.style.cssText = [
-      'margin: -4px 0 12px 14px',
-      'padding: 8px 10px',
-      'border-left: 3px solid ' + (parentOn ? '#F59E0B' : '#CBD5E1'),
-      'border-radius: 0 12px 12px 0',
-      'background: ' + (parentOn ? '#FFFBEB' : '#F8FAFC'),
-      'opacity: ' + (parentOn ? '1' : '0.58'),
-      'display: flex',
-      'flex-direction: column',
-      'gap: 6px',
-      'transition: all 0.2s ease'
+    const pStyle = getComputedStyle(parentRow);
+    const parentBg = (pStyle.backgroundColor && pStyle.backgroundColor !== 'rgba(0, 0, 0, 0)') ? pStyle.backgroundColor : '#FFFDF7';
+    const parentBorder = pStyle.borderColor || '#FDE68A';
+    groupBox.style.cssText = [
+      'margin: 0 0 12px 0',
+      'padding: 2px 14px 6px 14px',
+      'background: ' + parentBg,
+      'border: 1.5px solid ' + parentBorder,
+      'border-top: 1px dashed rgba(217, 119, 6, 0.25)',
+      'border-radius: 0 0 14px 14px',
+      'opacity: ' + (parentOn ? '1' : '0.55'),
+      'pointer-events: ' + (parentOn ? 'auto' : 'none')
     ].join(';');
 
-    let headerHint = treeBox.querySelector('.qz-tree-hdr');
-    if (!headerHint) {
-      headerHint = document.createElement('div');
-      headerHint.className = 'qz-tree-hdr';
-      treeBox.appendChild(headerHint);
-    }
-    const enabledCnt = childRows.filter(c => PluginManager.isEnabled && PluginManager.isEnabled(c.id)).length;
-    headerHint.style.cssText = 'font-size:11px;font-weight:800;color:' + (parentOn ? '#B45309' : '#64748B') + ';display:flex;justify-content:space-between;align-items:center;padding-bottom:2px;';
-    headerHint.innerHTML = '<span>↳ ' + t('測驗子項目（自由選順序，全部完成即過關）', '测验子项目（自由选顺序，全部完成即过关）', 'Quiz Sub-Modules (Any order, complete all)') + '</span>' +
-      '<span style="background:' + (parentOn ? '#FEF3C7' : '#E2E8F0') + ';padding:1px 7px;border-radius:99px;">' + (parentOn ? (enabledCnt + '/' + childRows.length + ' ' + t('啟用', '启用', 'On')) : t('隨總開關暫停', '随总开关暂停', 'Paused')) + '</span>';
-
-    childRows.forEach(({ id, row }) => {
-      // 樣式緊湊化：縮減子插件卡片內距並接入樹狀容器
-      row.style.margin = '0';
-      row.style.padding = '8px 10px';
-      row.style.borderRadius = '10px';
-      row.style.background = '#FFFFFF';
-      row.style.border = '1px solid ' + (parentOn ? '#FDE68A' : '#E2E8F0');
-      row.style.pointerEvents = parentOn ? 'auto' : 'none';
-      treeBox.appendChild(row);
-
-      // 檢查該子插件是否有對應的 subopt 參數面板（如 quiz-plugin-subopt / hw-plugin-subopt），若有則加上折疊按鈕
-      const subId = id === 'quiz_fill_blank' ? 'quiz-plugin-subopt' : (id === 'handwriting_practice' ? 'hw-plugin-subopt' : 'qam-plugin-subopt');
-      const subEl = document.getElementById(subId);
-      if (subEl) {
-        subEl.style.margin = '2px 0 2px 0';
-        treeBox.appendChild(subEl);
-
-        let gearBtn = row.querySelector('.qz-sub-gear');
-        if (!gearBtn) {
-          gearBtn = document.createElement('button');
-          gearBtn.type = 'button';
-          gearBtn.className = 'qz-sub-gear';
-          gearBtn.style.cssText = 'margin-right:6px;padding:3px 8px;border-radius:8px;border:1px solid #FDE68A;background:#FFFBEB;color:#B45309;font-size:11px;font-weight:800;cursor:pointer;';
-          const toggleBtn = row.querySelector('button[onclick]');
-          if (toggleBtn) toggleBtn.parentNode.insertBefore(gearBtn, toggleBtn);
-        }
-        const isExpanded = subEl.dataset.expanded === '1';
-        subEl.style.display = (parentOn && isExpanded) ? 'flex' : 'none';
-        gearBtn.textContent = isExpanded ? t('▲ 收起', '▲ 收起', '▲ Hide') : t('⚙️ 參數', '⚙️ 参数', '⚙️ Options');
-        gearBtn.onclick = (e) => {
-          e.stopPropagation();
-          const next = subEl.dataset.expanded !== '1';
-          subEl.dataset.expanded = next ? '1' : '0';
-          subEl.style.display = next ? 'flex' : 'none';
-          gearBtn.textContent = next ? t('▲ 收起', '▲ 收起', '▲ Hide') : t('⚙️ 參數', '⚙️ 参数', '⚙️ Options');
-        };
+    const itemsMeta = [
+      {
+        id: 'quiz_fill_blank',
+        title: t('🔤 詞彙填空', '🔤 词汇填空', '🔤 Fill-in Blank'),
+        getVal: () => localStorage.getItem('reading_quiz_difficulty_v1') || 'normal',
+        setVal: (v) => localStorage.setItem('reading_quiz_difficulty_v1', v),
+        opts: [
+          { v: 'easy', l: t('3空', '3空', '3W') },
+          { v: 'normal', l: t('4空', '4空', '4W') },
+          { v: 'hard', l: t('6空', '6空', '6W') }
+        ]
+      },
+      {
+        id: 'handwriting_practice',
+        title: t('✍️ 筆順寫字', '✍️ 笔顺写字', '✍️ Handwriting'),
+        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_hw_plugin_cfg_v1') || '{}').wordCount || 3); } catch (e) { return '3'; } },
+        setVal: (v) => { try { localStorage.setItem('reading_hw_plugin_cfg_v1', JSON.stringify({ wordCount: Number(v) })); } catch (e) {} },
+        opts: [
+          { v: '2', l: '2' + t('組', '组', 'G') },
+          { v: '3', l: '3' + t('組', '组', 'G') },
+          { v: '4', l: '4' + t('組', '组', 'G') }
+        ]
+      },
+      {
+        id: 'quiz_audio_match',
+        title: t('🎧 聽音辨字詞', '🎧 听音辨字词', '🎧 Audio Match'),
+        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_qam_cfg_v1') || '{}').qCount || 3); } catch (e) { return '3'; } },
+        setVal: (v) => { try { localStorage.setItem('reading_qam_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch (e) {} },
+        opts: [
+          { v: '3', l: '3' + t('題', '题', 'Q') },
+          { v: '5', l: '5' + t('題', '题', 'Q') }
+        ]
       }
+    ];
+
+    groupBox.innerHTML = itemsMeta.map((item, idx) => {
+      const isOn = PluginManager.isEnabled && PluginManager.isEnabled(item.id);
+      const curV = item.getVal();
+      const isLast = idx === itemsMeta.length - 1;
+      const segHtml = isOn ? (
+        '<div style="display:inline-flex;background:rgba(245, 158, 11, 0.12);padding:2px;border-radius:8px;margin-right:8px;">' +
+          item.opts.map(o => {
+            const active = curV === o.v;
+            return '<button type="button" data-grp-opt="' + item.id + ':' + o.v + '" style="border:none;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;background:' + (active ? '#FFFFFF' : 'transparent') + ';color:' + (active ? '#D97706' : '#64748B') + ';box-shadow:' + (active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none') + ';">' + o.l + '</button>';
+          }).join('') +
+        '</div>'
+      ) : '';
+
+      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 2px;border-bottom:' + (isLast ? 'none' : '1px solid rgba(217, 119, 6, 0.14)') + ';gap:8px;">' +
+        '<span style="font-size:13px;font-weight:700;color:' + (isOn ? '#1E293B' : '#94A3B8') + ';white-space:nowrap;">' + item.title + '</span>' +
+        '<div style="display:flex;align-items:center;">' +
+          segHtml +
+          '<button type="button" data-grp-sw="' + item.id + '" style="width:42px;height:24px;border-radius:99px;border:none;padding:2px;cursor:pointer;background:' + (isOn ? '#F59E0B' : '#CBD5E1') + ';display:inline-flex;align-items:center;justify-content:' + (isOn ? 'flex-end' : 'flex-start') + ';transition:all 0.15s;">' +
+            '<span style="width:20px;height:20px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,0.2);"></span>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    groupBox.querySelectorAll('[data-grp-opt]').forEach(b => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const [tid, val] = b.dataset.grpOpt.split(':');
+        const meta = itemsMeta.find(m => m.id === tid);
+        if (meta) { meta.setVal(val); organizeQuizPluginTree(); }
+      };
+    });
+
+    groupBox.querySelectorAll('[data-grp-sw]').forEach(b => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const tid = b.dataset.grpSw;
+        const origBtn = childRows.find(c => c.id === tid)?.btn;
+        if (origBtn) origBtn.click();
+      };
     });
   }
   const STATE_KEY = 'reading_plugins_enabled_v1';
