@@ -384,6 +384,62 @@ PluginManager.define('story_progression', (() => {
   }
   bindAudioAntiCheat();
 
+
+  // ==================== 切換用戶 / 新建用戶全鏈路鎖定防護 ====================
+  function handleMemberSwitched() {
+    // 強制清空所有按鈕與卡片的視覺狀態緩存，確保 100% 按新用戶重新計算
+    document.querySelectorAll('[data-sp-state]').forEach(el => delete el.dataset.spState);
+    document.querySelectorAll('[data-sp-card-tag]').forEach(el => delete el.dataset.spCardTag);
+
+    if (!isEnabled()) {
+      refreshAllCardsLockUI();
+      syncReaderActionLocks();
+      return;
+    }
+
+    const readerView = document.getElementById('view-reader');
+    const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+    if (readerView && readerView.classList.contains('active') && cur && cur.id) {
+      const st = getStoryLockStatus(cur.id);
+      if (st.locked) {
+        try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {}
+        if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+          CustomUI.showToast(t('🔒 該成員尚未解鎖本篇故事，已自動返回首頁！', '🔒 该成员尚未解锁本篇故事，已自动返回首页！', '🔒 Story locked for this member! Returned home.'));
+        }
+        document.getElementById('btn-back')?.click();
+        refreshAllCardsLockUI();
+        return;
+      }
+    }
+
+    // 若首頁當前等級對新成員未解鎖，自動切回該成員已解鎖的最高等級
+    const activeTab = document.querySelector('#level-tabs .level-tab.active');
+    if (activeTab && getLevelUnlockStatus(Number(activeTab.dataset.lvl || 1)).locked) {
+      const safeLv = window.getHighestUnlockedLevel ? window.getHighestUnlockedLevel() : 1;
+      document.querySelector('#level-tabs .level-tab[data-lvl="' + safeLv + '"]')?.click();
+    }
+
+    injectSubSettings();
+    refreshAllCardsLockUI();
+    syncReaderActionLocks();
+  }
+
+  function hookFamilyManager() {
+    if (typeof FamilyManager === 'undefined' || FamilyManager.__spHooked) return;
+    FamilyManager.__spHooked = true;
+    ['setActiveMember', 'addMember', 'deleteMember'].forEach(fnName => {
+      if (typeof FamilyManager[fnName] === 'function') {
+        const orig = FamilyManager[fnName].bind(FamilyManager);
+        FamilyManager[fnName] = (...args) => {
+          const res = orig(...args);
+          setTimeout(handleMemberSwitched, 20);
+          return res;
+        };
+      }
+    });
+  }
+  hookFamilyManager();
+
   if (!window.__spClickBound) {
     window.__spClickBound = true;
     document.addEventListener('click', (e) => {
@@ -412,6 +468,21 @@ PluginManager.define('story_progression', (() => {
         const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
         if (cur && cur.id && !isStoryPassed(cur.id)) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof CustomUI !== 'undefined') try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {} CustomUI.showToast(t('🔒 請先完成本篇故事所有步驟！', '🔒 请先完成本篇故事所有步骤！', '🔒 Finish all steps first!')); return; }
       }
+      const memberBtn = e.target.closest('.member-chip, #btn-add-member, [data-member-id]');
+      if (memberBtn) {
+        const readerView = document.getElementById('view-reader');
+        if (readerView && readerView.classList.contains('active')) {
+          const running = (typeof ttsAudioEl !== 'undefined' && ttsAudioEl && !ttsAudioEl.paused && !ttsAudioEl.ended) || (typeof isReadingAlong !== 'undefined' && !!isReadingAlong) || !!document.getElementById('quiz-exam-dock');
+          if (running) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (err) {}
+            if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先暫停或完成當前練習再切換成員喔！', '🔒 请先暂停或完成当前练习再切换成员哦！', '🔒 Finish or pause practice before switching member!'));
+            return;
+          }
+        }
+      }
+
       const voiceBtn = e.target.closest('#btn-voice, #btn-reader-voice');
       if (voiceBtn) {
         const readerView = document.getElementById('view-reader'), cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
@@ -441,7 +512,7 @@ PluginManager.define('story_progression', (() => {
   }
 
   return {
-    mount: () => { injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); },
+    mount: () => { hookFamilyManager(); injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); },
     unmount: () => { document.getElementById('story-prog-subopt')?.remove(); refreshAllCardsLockUI(); syncReaderActionLocks(); },
     onSettingsRender: () => { injectSubSettings(); },
     onStoryOpen: () => { bindAudioAntiCheat(); const c = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null); resetListenTracker(c && c.id ? c.id : ''); syncReaderActionLocks(); setTimeout(syncReaderActionLocks, 180); },
