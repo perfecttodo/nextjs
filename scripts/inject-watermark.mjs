@@ -25,6 +25,7 @@ function getBrandForFile(relPath) {
 }
 
 function mountWatermark(brandCfg) {
+  if (window.self !== window.top) return;
   if (window.__wmMounted) return;
   window.__wmMounted = 1;
   var WM_ID = "soft-domain-watermark-layer", STYLE_ID = "soft-domain-watermark-style", activeTimer = null, hideBtnTimer = null;
