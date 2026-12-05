@@ -2,7 +2,7 @@ const PluginManager = (() => {
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
-  ['quiz_exam', 'story_progression'].forEach(pid => {
+  ['quiz_exam', 'story_progression', 'handwriting_practice'].forEach(pid => {
     if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
       enabledMap[pid] = true;
     }
