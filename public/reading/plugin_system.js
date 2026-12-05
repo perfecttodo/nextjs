@@ -1,8 +1,102 @@
 const PluginManager = (() => {
+
+  // ==================== 測驗母子插件樹狀聚合與參數折疊優化 ====================
+  function organizeQuizPluginTree() {
+    const body = document.getElementById('adv-settings-body');
+    if (!body) return;
+
+    const parentBtn = body.querySelector("button[onclick*=\"'quiz_exam'\"]");
+    const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
+    if (!parentRow) return;
+
+    const childIds = ['quiz_fill_blank', 'handwriting_practice'];
+    const childRows = [];
+    childIds.forEach(cid => {
+      const btn = body.querySelector(`button[onclick*="'${cid}'"]`);
+      const r = btn ? btn.closest('.setting-row') : null;
+      if (r) childRows.push({ id: cid, row: r, btn });
+    });
+    if (childRows.length === 0) return;
+
+    const parentOn = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('quiz_exam') : true;
+    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk'; const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk'; const lang = vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    const t = (hk, cn, en) => lang === 'en' ? en : (lang === 'cn' ? cn : hk);
+
+    // 建立樹狀子插件容器
+    let treeBox = document.getElementById('quiz-children-tree-box');
+    if (!treeBox) {
+      treeBox = document.createElement('div');
+      treeBox.id = 'quiz-children-tree-box';
+      parentRow.insertAdjacentElement('afterend', treeBox);
+    }
+
+    treeBox.style.cssText = [
+      'margin: -4px 0 12px 14px',
+      'padding: 8px 10px',
+      'border-left: 3px solid ' + (parentOn ? '#F59E0B' : '#CBD5E1'),
+      'border-radius: 0 12px 12px 0',
+      'background: ' + (parentOn ? '#FFFBEB' : '#F8FAFC'),
+      'opacity: ' + (parentOn ? '1' : '0.58'),
+      'display: flex',
+      'flex-direction: column',
+      'gap: 6px',
+      'transition: all 0.2s ease'
+    ].join(';');
+
+    let headerHint = treeBox.querySelector('.qz-tree-hdr');
+    if (!headerHint) {
+      headerHint = document.createElement('div');
+      headerHint.className = 'qz-tree-hdr';
+      treeBox.appendChild(headerHint);
+    }
+    const enabledCnt = childRows.filter(c => PluginManager.isEnabled && PluginManager.isEnabled(c.id)).length;
+    headerHint.style.cssText = 'font-size:11px;font-weight:800;color:' + (parentOn ? '#B45309' : '#64748B') + ';display:flex;justify-content:space-between;align-items:center;padding-bottom:2px;';
+    headerHint.innerHTML = '<span>↳ ' + t('測驗子項目（自由選順序，全部完成即過關）', '测验子项目（自由选顺序，全部完成即过关）', 'Quiz Sub-Modules (Any order, complete all)') + '</span>' +
+      '<span style="background:' + (parentOn ? '#FEF3C7' : '#E2E8F0') + ';padding:1px 7px;border-radius:99px;">' + (parentOn ? (enabledCnt + '/' + childRows.length + ' ' + t('啟用', '启用', 'On')) : t('隨總開關暫停', '随总开关暂停', 'Paused')) + '</span>';
+
+    childRows.forEach(({ id, row }) => {
+      // 樣式緊湊化：縮減子插件卡片內距並接入樹狀容器
+      row.style.margin = '0';
+      row.style.padding = '8px 10px';
+      row.style.borderRadius = '10px';
+      row.style.background = '#FFFFFF';
+      row.style.border = '1px solid ' + (parentOn ? '#FDE68A' : '#E2E8F0');
+      row.style.pointerEvents = parentOn ? 'auto' : 'none';
+      treeBox.appendChild(row);
+
+      // 檢查該子插件是否有對應的 subopt 參數面板（如 quiz-plugin-subopt / hw-plugin-subopt），若有則加上折疊按鈕
+      const subId = id === 'quiz_fill_blank' ? 'quiz-plugin-subopt' : 'hw-plugin-subopt';
+      const subEl = document.getElementById(subId);
+      if (subEl) {
+        subEl.style.margin = '2px 0 2px 0';
+        treeBox.appendChild(subEl);
+
+        let gearBtn = row.querySelector('.qz-sub-gear');
+        if (!gearBtn) {
+          gearBtn = document.createElement('button');
+          gearBtn.type = 'button';
+          gearBtn.className = 'qz-sub-gear';
+          gearBtn.style.cssText = 'margin-right:6px;padding:3px 8px;border-radius:8px;border:1px solid #FDE68A;background:#FFFBEB;color:#B45309;font-size:11px;font-weight:800;cursor:pointer;';
+          const toggleBtn = row.querySelector('button[onclick]');
+          if (toggleBtn) toggleBtn.parentNode.insertBefore(gearBtn, toggleBtn);
+        }
+        const isExpanded = subEl.dataset.expanded === '1';
+        subEl.style.display = (parentOn && isExpanded) ? 'flex' : 'none';
+        gearBtn.textContent = isExpanded ? t('▲ 收起', '▲ 收起', '▲ Hide') : t('⚙️ 參數', '⚙️ 参数', '⚙️ Options');
+        gearBtn.onclick = (e) => {
+          e.stopPropagation();
+          const next = subEl.dataset.expanded !== '1';
+          subEl.dataset.expanded = next ? '1' : '0';
+          subEl.style.display = next ? 'flex' : 'none';
+          gearBtn.textContent = next ? t('▲ 收起', '▲ 收起', '▲ Hide') : t('⚙️ 參數', '⚙️ 参数', '⚙️ Options');
+        };
+      }
+    });
+  }
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
-  ['quiz_exam', 'story_progression', 'handwriting_practice'].forEach(pid => {
+  ['quiz_exam', 'story_progression', 'quiz_fill_blank', 'handwriting_practice'].forEach(pid => {
     if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
       enabledMap[pid] = true;
     }
@@ -42,7 +136,9 @@ const PluginManager = (() => {
   }
 
   function getContext() {
-    return {
+  
+
+  return {
       getSlot: (name) => document.querySelector(`[data-plugin-slot="${name}"]`),
       showToast: (msg, ms) => typeof CustomUI !== 'undefined' && CustomUI.showToast(msg, ms),
       showPrompt: (opts) => typeof CustomUI !== 'undefined' ? CustomUI.showPrompt(opts) : Promise.resolve(null),
@@ -77,7 +173,7 @@ const PluginManager = (() => {
           entry.loadingPromise = null;
           enabledMap[id] = false;
           saveState();
-          renderSettingsSection();
+          renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
           if (!silent) getContext().showToast(`⚠️ 插件「${getTitle(entry.meta)}」載入失敗`);
           throw err;
         });
@@ -86,7 +182,7 @@ const PluginManager = (() => {
     } else if (entry.instance && typeof entry.instance.mount === 'function') {
       entry.instance.mount(getContext());
     }
-    renderSettingsSection();
+    renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
     if (!silent) getContext().showToast(`✅ 已啟用插件：${getTitle(entry.meta)}`);
   }
 
@@ -98,7 +194,7 @@ const PluginManager = (() => {
     if (entry.loaded && entry.instance && typeof entry.instance.unmount === 'function') {
       entry.instance.unmount(getContext());
     }
-    renderSettingsSection();
+    renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
     getContext().showToast(`⏹️ 已停用插件：${getTitle(entry.meta)}`);
   }
 
@@ -155,10 +251,10 @@ const PluginManager = (() => {
       hdr.onclick = () => {
         advSettingsExpanded = !advSettingsExpanded;
         localStorage.setItem('reading_adv_settings_open', advSettingsExpanded ? 'true' : 'false');
-        renderSettingsSection();
+        renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
       };
     }
-    notifyHook('onSettingsRender');
+    notifyHook('onSettingsRender'); setTimeout(organizeQuizPluginTree, 10);
   }
 
   function notifyHook(hookName, payload) {

@@ -26,7 +26,6 @@ PluginManager.define('handwriting_practice', (() => {
   }
   const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
-  // 從當前故事抽取核心漢字詞組（供 /word/index.html?w=詞1,詞2 參數使用）
   function extractStoryWords(maxGroups = 3, preferredWords = []) {
     const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
     if (!cur) return [];
@@ -37,12 +36,8 @@ PluginManager.define('handwriting_practice', (() => {
     const pushWord = (raw) => {
       if (!raw) return;
       const clean = String(raw).replace(/[^\u4e00-\u9fa5]/g, '');
-      if (clean.length >= 1 && clean.length <= 4 && !seen.has(clean)) {
-        seen.add(clean);
-        groups.push(clean);
-      }
+      if (clean.length >= 1 && clean.length <= 4 && !seen.has(clean)) { seen.add(clean); groups.push(clean); }
     };
-
     if (Array.isArray(preferredWords)) preferredWords.forEach(pushWord);
     const track = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : (cur.tracks && (cur.tracks[vId] || cur.tracks.hk));
     if (track && Array.isArray(track.tokens)) {
@@ -51,19 +46,19 @@ PluginManager.define('handwriting_practice', (() => {
     return groups.slice(0, Math.max(1, maxGroups));
   }
 
-  window.openHandwritingStep = function openHandwritingStep(opts = {}) {
-    const onComplete = typeof opts.onComplete === 'function' ? opts.onComplete : null;
-    const onCancel = typeof opts.onCancel === 'function' ? opts.onCancel : null;
-    const words = extractStoryWords(getCfg().wordCount || 3, opts.preferredWords || []);
+  let hwActive = false;
+
+  function launchHandwriting(ctx = {}) {
+    const onComplete = typeof ctx.onComplete === 'function' ? ctx.onComplete : null;
+    const onCancel = typeof ctx.onCancel === 'function' ? ctx.onCancel : null;
+    const words = extractStoryWords(getCfg().wordCount || 3, ctx.preferredWords || []);
 
     if (words.length === 0) {
       if (onComplete) onComplete();
       return;
     }
 
-    const wParam = encodeURIComponent(words.join(','));
-    const iframeUrl = `/word/index.html?w=${wParam}`;
-
+    const iframeUrl = `/word/index.html?w=${encodeURIComponent(words.join(','))}`;
     let modal = document.getElementById(MODAL_ID);
     if (!modal) {
       modal = document.createElement('div');
@@ -80,14 +75,13 @@ PluginManager.define('handwriting_practice', (() => {
           <button type="button" id="hw-iframe-close" class="btn-close-circle" style="width:30px;height:30px;font-size:14px;flex-shrink:0;">✕</button>
         </div>
         <iframe id="hw-practice-frame" src="${iframeUrl}" style="flex:1;min-height:0;width:100%;border:1.5px solid #FDE68A;border-radius:12px;background:#f9f9f9;" allow="autoplay"></iframe>
-      </div>
-    `;
+      </div>`;
     modal.classList.remove('hidden');
+    hwActive = true;
 
-    let finished = false;
-    let bc = null;
-
+    let finished = false, bc = null;
     const cleanup = () => {
+      hwActive = false;
       window.removeEventListener('message', onMessage);
       if (bc) { try { bc.close(); } catch (e) {} bc = null; }
       const frame = modal.querySelector('#hw-practice-frame');
@@ -103,43 +97,54 @@ PluginManager.define('handwriting_practice', (() => {
       if (onComplete) onComplete(payload);
     };
 
-    // 情況 A：監聽 iframe postMessage 完成事件
-    const onMessage = (event) => {
-      const data = event && event.data;
-      if (data && data.type === 'WORD_PRACTICE_COMPLETED') {
-        handleCompleted(data);
-      }
-    };
+    const onMessage = (e) => { if (e?.data?.type === 'WORD_PRACTICE_COMPLETED') handleCompleted(e.data); };
     window.addEventListener('message', onMessage);
 
-    // 情況 B：同步監聽 BroadcastChannel 雙保險
     if (typeof BroadcastChannel !== 'undefined') {
       try {
         bc = new BroadcastChannel('word_practice_channel');
-        bc.onmessage = (event) => {
-          const data = event && event.data;
-          if (data && data.type === 'WORD_PRACTICE_COMPLETED') {
-            handleCompleted(data);
-          }
-        };
+        bc.onmessage = (e) => { if (e?.data?.type === 'WORD_PRACTICE_COMPLETED') handleCompleted(e.data); };
       } catch (e) {}
     }
 
     modal.querySelector('#hw-iframe-close').onclick = async () => {
       if (finished) { cleanup(); return; }
-      let okToClose = true;
+      let ok = true;
       if (typeof CustomUI !== 'undefined' && CustomUI.showConfirm) {
-        okToClose = await CustomUI.showConfirm({
+        ok = await CustomUI.showConfirm({
           title: t('✍️ 寫字練習尚未完成', '✍️ 写字练习尚未完成', '✍️ Practice Not Finished'),
-          desc: t('寫完所有詞組才會自動標記為完成喔！確定要暫時關閉視窗嗎？', '写完所有词组才会自动标记为完成哦！确定要暂时关闭窗口吗？', 'Complete all words to pass this step. Close window anyway?'),
+          desc: t('寫完所有詞組才會自動標記為完成喔！確定要暫時關閉視窗嗎？', '写完所有词组才会自动标记为完成哦！确定要暂时关闭窗口吗？', 'Complete all words to pass this step. Close anyway?'),
           okText: t('暫時關閉', '暂时关闭', 'Close')
         });
       }
-      if (!okToClose) return;
+      if (!ok) return;
       cleanup();
       if (onCancel) onCancel();
     };
-  };
+  }
+
+  window.openHandwritingStep = launchHandwriting;
+
+  // 向測驗子插件註冊中心註冊「✍️ 筆順寫字」子任務
+  function registerToQuizHub() {
+    if (!window.QuizTaskRegistry || typeof window.QuizTaskRegistry.registerTask !== 'function') return;
+    window.QuizTaskRegistry.registerTask({
+      id: 'handwriting',
+      pluginId: 'handwriting_practice',
+      order: 20,
+      icon: '✍️',
+      labels: { hk: '筆順寫字', cn: '笔顺写字', en: 'Handwriting' },
+      isAvailable: () => {
+        const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
+        return vId !== 'en' && extractStoryWords(1).length > 0;
+      },
+      isInProgress: () => hwActive,
+      start: (ctx) => launchHandwriting(ctx)
+    });
+  }
+
+  window.addEventListener('reading:quiz-registry-ready', registerToQuizHub);
+  registerToQuizHub();
 
   function injectSubSettings() {
     const body = document.getElementById('adv-settings-body');
@@ -148,13 +153,12 @@ PluginManager.define('handwriting_practice', (() => {
     if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('handwriting_practice')) return;
     const row = body.querySelector("button[onclick*='handwriting_practice']")?.closest('.setting-row');
     if (!row) return;
-
     const cfg = getCfg();
     const sub = document.createElement('div');
     sub.id = SUB_ID;
     sub.style.cssText = 'margin:-2px 0 10px 0;padding:9px 10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;display:flex;flex-direction:column;gap:8px;';
     sub.innerHTML =
-      '<div style="font-size:11px;color:#92400E;">💡 ' + t('調用 /word/index.html 進行筆順手寫闖關，與「詞彙填空」可自由選擇順序，兩項皆完成即通關！', '调用 /word/index.html 进行笔顺手写闯关，与「词汇填空」可自由选择顺序，两项皆完成即通关！', 'Embeds /word/index.html for stroke practice alongside Fill-in quiz.') + '</div>' +
+      '<div style="font-size:11px;color:#92400E;">💡 ' + t('作為「📝 測驗」的可擴展子插件，與「詞彙填空」及其他測驗項並排顯示，可自由選擇順序，全部完成即通關！', '作为「📝 测验」的可扩展子插件，与「词汇填空」及其他测验项并排显示，可自由选择顺序，全部完成即通关！', 'Modular Quiz Sub-Plugin: appears alongside Fill-in & future quiz modules.') + '</div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:bold;color:#78350F;"><span>' + t('每次手寫詞組數量：', '每次手写词组数量：', 'Word groups per test:') + '</span><div style="display:flex;gap:4px;">' +
       [2, 3, 4].map(n => `<button type="button" data-hw-cnt="${n}" style="padding:3px 10px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;border:1.5px solid ${cfg.wordCount === n ? '#D97706' : '#FDE68A'};background:${cfg.wordCount === n ? '#F59E0B' : '#FFF'};color:${cfg.wordCount === n ? '#FFF' : '#78350F'};">${n} 組</button>`).join('') +
       '</div></div>';
@@ -163,8 +167,12 @@ PluginManager.define('handwriting_practice', (() => {
   }
 
   return {
-    mount: () => injectSubSettings(),
-    unmount: () => { document.getElementById(SUB_ID)?.remove(); document.getElementById(MODAL_ID)?.remove(); },
+    mount: () => { registerToQuizHub(); injectSubSettings(); },
+    unmount: () => {
+      if (window.QuizTaskRegistry?.unregisterTask) window.QuizTaskRegistry.unregisterTask('handwriting');
+      document.getElementById(SUB_ID)?.remove();
+      document.getElementById(MODAL_ID)?.remove();
+    },
     onSettingsRender: () => injectSubSettings(),
     onLangChange: () => injectSubSettings()
   };
