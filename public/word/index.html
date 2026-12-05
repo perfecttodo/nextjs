@@ -101,7 +101,7 @@
   </div>
   <script>
     const SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
-    const state = { word: null, playedIndex: -1, activeCharIdx: 0, wordGroups: [], activeGroupIdx: 0, completedGroups: new Set(), tipIndex: -1, autoTips: true, points: [], trackPoints: [], isDrawing: false, drawPoints: [], playingId: 0, currentAudio: null };
+    const state = { word: null, playedIndex: -1, activeCharIdx: 0, wordGroups: [], activeGroupIdx: 0, completedGroups: new Set(), customAudioMap: {}, audioBase: "", audioMode: "auto", speechLang: "zh-HK", soundFolder: "Cantonese", tipIndex: -1, autoTips: true, points: [], trackPoints: [], isDrawing: false, drawPoints: [], playingId: 0, currentAudio: null };
     const svgEl = document.getElementById("stroke-svg"), layerGrid = document.getElementById("layer-grid"), layerWhite = document.getElementById("layer-white"), layerPlayed = document.getElementById("layer-played"), layerTip = document.getElementById("layer-tip"), maskEl = document.getElementById("stroke-mask"), layerDrawing = document.getElementById("layer-ink-dots"), liveInkLine = document.getElementById("live-ink-line"), penCursor = document.getElementById("pen-cursor"), layerTrack = document.getElementById("layer-track"), wordDisplay = document.getElementById("word-display"), groupBar = document.getElementById("group-bar"), statusMsg = document.getElementById("status-msg"), progressEl = document.getElementById("stroke-progress"); let wrongMoveDist = 0, lastMovePt = null, liveInkPts = [], totalDrawnLen = 0;
 
     function createSvgElement(tag, attrs = {}) {
@@ -133,18 +133,69 @@
 
     function setStatus(txt, isWarn = false) { statusMsg.textContent = txt; statusMsg.classList.toggle("warn", isWarn); } function getDistance(p1, p2) { return Math.hypot(p1.x - p2.x, p1.y - p2.y); }
 
+    function resolveLanguageSetting(rawLang) {
+      if (!rawLang) return { lang: "zh-HK", folder: "Cantonese" };
+      const v = rawLang.trim().toLowerCase();
+      if (v === "yue" || v === "cantonese" || v === "hk" || v === "zh-hk") return { lang: "zh-HK", folder: "Cantonese" };
+      if (v === "zh" || v === "mandarin" || v === "putonghua" || v === "cn" || v === "zh-cn") return { lang: "zh-CN", folder: "Mandarin" };
+      if (v === "tw" || v === "zh-tw") return { lang: "zh-TW", folder: "Taiwan" };
+      return { lang: rawLang.trim(), folder: rawLang.trim() };
+    }
+
     function speakCantoneseFallback(ch) {
       if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(ch);
-      u.lang = "zh-HK"; u.rate = 0.85;
+      u.lang = state.speechLang || "zh-HK";
+      u.rate = 0.85;
       window.speechSynthesis.speak(u);
     }
 
-    function playAudio(ch) {
-      if (state.currentAudio) state.currentAudio.pause();
-      state.currentAudio = new Audio("/word/data/sound/Cantonese/" + encodeURIComponent(ch) + ".mp3");
-      state.currentAudio.play().catch(() => speakCantoneseFallback(ch));
+    function resolveAudioUrl(rawUrl) {
+      if (!rawUrl) return "";
+      if (/^(https?:)?\/\//i.test(rawUrl) || rawUrl.startsWith("data:") || rawUrl.startsWith("blob:")) return rawUrl;
+      if (state.audioBase) {
+        const base = state.audioBase.endsWith("/") ? state.audioBase : state.audioBase + "/";
+        const cleanPath = rawUrl.startsWith("/") ? rawUrl.slice(1) : rawUrl;
+        return base + cleanPath;
+      }
+      return rawUrl;
+    }
+
+    function parseCustomAudioParam() {
+      const sp = new URLSearchParams(window.location.search);
+      const baseParam = sp.get("audioBase");
+      if (baseParam) state.audioBase = baseParam.trim(); const modeParam = sp.get("audioMode"); if (modeParam) state.audioMode = modeParam.trim().toLowerCase(); const langInfo = resolveLanguageSetting(sp.get("lang")); state.speechLang = langInfo.lang; state.soundFolder = langInfo.folder;
+      const aParam = sp.get("audio");
+      if (!aParam) return;
+      try {
+        if (aParam.trim().startsWith("{")) {
+          const parsed = JSON.parse(aParam);
+          for (const [k, v] of Object.entries(parsed)) state.customAudioMap[k] = resolveAudioUrl(v);
+        } else {
+          const urls = aParam.split(/[,|]+/).map(s => s.trim());
+          state.wordGroups.forEach((grp, idx) => {
+            if (urls[idx]) state.customAudioMap[grp] = resolveAudioUrl(urls[idx]);
+          });
+        }
+      } catch (e) { console.warn("解析 audio 參數失敗:", e); }
+    }
+
+    function playAudio(targetText, onComplete) {
+      if (state.currentAudio) { state.currentAudio.pause(); state.currentAudio.onended = null; }
+      const curGroup = state.wordGroups[state.activeGroupIdx];
+      let customUrl = state.customAudioMap[targetText];
+      if (!customUrl && targetText === curGroup && state.audioBase) {
+        customUrl = resolveAudioUrl(encodeURIComponent(curGroup) + ".mp3");
+      }
+      const url = customUrl || ("/word/data/sound/" + state.soundFolder + "/" + encodeURIComponent(targetText) + ".mp3");
+      const audio = new Audio(url);
+      state.currentAudio = audio;
+      let finished = false;
+      const done = () => { if (!finished) { finished = true; if (onComplete) onComplete(); } };
+      audio.onended = done;
+      audio.onerror = () => { speakCantoneseFallback(targetText); setTimeout(done, 900); };
+      audio.play().catch(() => { speakCantoneseFallback(targetText); setTimeout(done, 900); });
     }
 
     async function fetchOpenSourceStrokeData(ch) {
@@ -255,6 +306,7 @@
       state.activeGroupIdx = 0;
       state.completedGroups = new Set();
       renderGroupBar();
+      parseCustomAudioParam();
       await loadSingleWord(groups[0]);
     }
 
@@ -396,6 +448,11 @@
 
     async function playAllSounds() {
       if (!state.word?.chs) return;
+      const curGrp = state.wordGroups[state.activeGroupIdx];
+      if (curGrp && (state.customAudioMap[curGrp] || state.audioBase)) {
+        playAudio(curGrp);
+        return;
+      }
       for (const w of state.word.chs) { playAudio(w.ch); await new Promise((r) => setTimeout(r, 900)); }
     }
 
@@ -514,22 +571,48 @@
         state.playedIndex = nextIdx; state.points = []; state.drawPoints = [];
         const completedChar = state.word.chs.find((c) => c.end === state.playedIndex + 1);
         if (completedChar) {
-          state.trackPoints = []; playAudio(completedChar.ch);
-          if (state.activeCharIdx + 1 < state.word.chs.length) {
-            setTimeout(() => selectChar(state.activeCharIdx + 1), 650);
-          }
-        }
-        if (state.playedIndex + 1 >= state.word.stroke.length) {
-          state.completedGroups.add(state.activeGroupIdx);
-          renderGroupBar();
-          if (state.activeGroupIdx + 1 < state.wordGroups.length) {
-            setStatus("🎉 本組完成！即將自動進入下一組：「" + state.wordGroups[state.activeGroupIdx + 1] + "」", false);
-            setTimeout(() => switchGroup(state.activeGroupIdx + 1), 1100);
+          state.trackPoints = [];
+          const curGrp = state.wordGroups[state.activeGroupIdx];
+          const isLastCharOfGrp = state.playedIndex + 1 >= state.word.stroke.length;
+          const hasGroupAudio = Boolean(curGrp && (state.customAudioMap[curGrp] || (state.audioBase && !state.customAudioMap[completedChar.ch])));
+          const hasCharAudio = Boolean(state.customAudioMap[completedChar.ch] || !hasGroupAudio);
+          const mode = state.audioMode;
+
+          if (isLastCharOfGrp) {
+            state.completedGroups.add(state.activeGroupIdx);
+            renderGroupBar();
+            const goNextGroup = () => {
+              if (state.activeGroupIdx + 1 < state.wordGroups.length) {
+                setTimeout(() => switchGroup(state.activeGroupIdx + 1), 400);
+              }
+            };
+            if (state.activeGroupIdx + 1 < state.wordGroups.length) {
+              setStatus("🎉 本組完成！正在播放讀音...", false);
+            } else {
+              setStatus("🏆 太棒了！全部 " + state.wordGroups.length + " 組字詞已通關！", false);
+              notifyParentCompleted();
+            }
+
+            if (mode === "both" && hasGroupAudio) {
+              playAudio(completedChar.ch, () => setTimeout(() => playAudio(curGrp, goNextGroup), 250));
+            } else if ((mode === "group" || (mode === "auto" && hasGroupAudio)) && hasGroupAudio) {
+              playAudio(curGrp, goNextGroup);
+            } else {
+              playAudio(completedChar.ch, goNextGroup);
+            }
           } else {
-            setStatus("🏆 太棒了！全部 " + state.wordGroups.length + " 組字詞已通關！", false); notifyParentCompleted();
+            const goNextChar = () => {
+              if (state.activeCharIdx + 1 < state.word.chs.length) {
+                setTimeout(() => selectChar(state.activeCharIdx + 1), 450);
+              }
+            };
+            if (mode === "char" || mode === "both" || (mode === "auto" && hasCharAudio)) {
+              playAudio(completedChar.ch, goNextChar);
+            } else {
+              goNextChar();
+            }
           }
         }
-        else setStatus("✓ 筆畫正確，請繼續下一筆", false);
         updateTipIndex();
       } else {
         triggerStrokeFail("筆畫未寫完整，請重新書寫本筆");
@@ -562,6 +645,11 @@
     const params = new URLSearchParams(window.location.search); const urlWord = params.get("w"); if (params.get("hideInput") === "1" || (urlWord && params.get("edit") !== "1")) document.querySelector(".word-input-bar").classList.add("hidden");
     const initWord = urlWord ? urlWord.trim() : document.getElementById("word-input").value;
     document.getElementById("word-input").value = initWord;
+    window.addEventListener("message", (e) => {
+      if (e.data?.type === "SET_WORD_AUDIO" && e.data.audioMap) {
+        if (e.data.audioBase) state.audioBase = e.data.audioBase; if (e.data.lang) { const li = resolveLanguageSetting(e.data.lang); state.speechLang = li.lang; state.soundFolder = li.folder; } for (const [k, v] of Object.entries(e.data.audioMap)) state.customAudioMap[k] = resolveAudioUrl(v);
+      }
+    });
     loadDatas(initWord);
   
     document.addEventListener("gesturestart", function(e) { e.preventDefault(); }, { passive: false });

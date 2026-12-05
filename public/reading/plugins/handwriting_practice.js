@@ -26,24 +26,60 @@ PluginManager.define('handwriting_practice', (() => {
   }
   const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
-  function extractStoryWords(maxGroups = 3, preferredWords = []) {
+  function resolveWordLang(vId) {
+    if (vId === 'cn') return 'zh-CN';
+    if (vId === 'tw') return 'zh-TW';
+    return 'zh-HK';
+  }
+
+  function extractStoryWordsWithAudio(maxGroups = 3, preferredWords = []) {
     const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
-    if (!cur) return [];
+    if (!cur) return { words: [], lang: 'zh-HK', audioBase: '/reading/assets/words/', audioMap: {} };
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
-    if (vId === 'en') return [];
+    const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    if (vId === 'en') return { words: [], lang: 'en-US', audioBase: '/reading/assets/words/', audioMap: {} };
+
+    const lang = resolveWordLang(vId);
+    const track = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : (cur.tracks && (cur.tracks[vId] || cur.tracks.hk));
+    const tokens = (track && Array.isArray(track.tokens)) ? track.tokens : [];
+    const sKey = 'text_' + sId;
+
+    // 建立「詞組 -> 純檔名」對照表（優先匹配詞組級音頻，供 audioMode=group 使用）
+    const groupAudioLookup = {};
+    tokens.forEach(tk => {
+      if (!tk || tk.isPunct || !tk.wordAudio) return;
+      const fileName = String(tk.wordAudio).split('/').pop().split('?')[0];
+      if (!fileName) return;
+      const disp = String(tk[sKey] || tk.text || '').replace(/[^\u4e00-\u9fa5]/g, '');
+      const raw = String(tk.text || '').replace(/[^\u4e00-\u9fa5]/g, '');
+      if (disp && !groupAudioLookup[disp]) groupAudioLookup[disp] = fileName;
+      if (raw && !groupAudioLookup[raw]) groupAudioLookup[raw] = fileName;
+    });
 
     const groups = [], seen = new Set();
     const pushWord = (raw) => {
       if (!raw) return;
       const clean = String(raw).replace(/[^\u4e00-\u9fa5]/g, '');
-      if (clean.length >= 1 && clean.length <= 4 && !seen.has(clean)) { seen.add(clean); groups.push(clean); }
+      if (clean.length >= 1 && clean.length <= 4 && !seen.has(clean)) {
+        seen.add(clean);
+        groups.push(clean);
+      }
     };
+
     if (Array.isArray(preferredWords)) preferredWords.forEach(pushWord);
-    const track = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : (cur.tracks && (cur.tracks[vId] || cur.tracks.hk));
-    if (track && Array.isArray(track.tokens)) {
-      track.tokens.forEach(tk => { if (tk && !tk.isPunct) pushWord(tk.text || tk.word || ''); });
-    }
-    return groups.slice(0, Math.max(1, maxGroups));
+    tokens.forEach(tk => {
+      if (tk && !tk.isPunct) pushWord(tk[sKey] || tk.text || tk.word || '');
+    });
+
+    const pickedWords = groups.slice(0, Math.max(1, maxGroups));
+    const audioMap = {};
+    pickedWords.forEach(w => {
+      if (groupAudioLookup[w]) {
+        audioMap[w] = groupAudioLookup[w];
+      }
+    });
+
+    return { words: pickedWords, lang, audioBase: '/reading/assets/words/', audioMap };
   }
 
   let hwActive = false;
@@ -51,14 +87,22 @@ PluginManager.define('handwriting_practice', (() => {
   function launchHandwriting(ctx = {}) {
     const onComplete = typeof ctx.onComplete === 'function' ? ctx.onComplete : null;
     const onCancel = typeof ctx.onCancel === 'function' ? ctx.onCancel : null;
-    const words = extractStoryWords(getCfg().wordCount || 3, ctx.preferredWords || []);
+    const { words, lang, audioBase, audioMap } = extractStoryWordsWithAudio(getCfg().wordCount || 3, ctx.preferredWords || []);
 
     if (words.length === 0) {
       if (onComplete) onComplete();
       return;
     }
 
-    const iframeUrl = `/word/index.html?w=${encodeURIComponent(words.join(','))}`;
+    const params = new URLSearchParams();
+    params.set('w', words.join(','));
+    params.set('lang', lang);
+    params.set('audioMode', 'group');
+    params.set('audioBase', audioBase);
+    if (Object.keys(audioMap).length > 0) {
+      params.set('audio', JSON.stringify(audioMap));
+    }
+    const iframeUrl = `/word/index.html?${params.toString()}`;
     let modal = document.getElementById(MODAL_ID);
     if (!modal) {
       modal = document.createElement('div');
@@ -78,6 +122,21 @@ PluginManager.define('handwriting_practice', (() => {
       </div>`;
     modal.classList.remove('hidden');
     hwActive = true;
+
+    const frameEl = modal.querySelector('#hw-practice-frame');
+    if (frameEl) {
+      frameEl.onload = () => {
+        try {
+          frameEl.contentWindow?.postMessage({
+            type: 'SET_WORD_AUDIO',
+            lang,
+            audioMode: 'group',
+            audioBase,
+            audioMap
+          }, '*');
+        } catch (e) {}
+      };
+    }
 
     let finished = false, bc = null;
     const cleanup = () => {
@@ -136,7 +195,7 @@ PluginManager.define('handwriting_practice', (() => {
       labels: { hk: '筆順寫字', cn: '笔顺写字', en: 'Handwriting' },
       isAvailable: () => {
         const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
-        return vId !== 'en' && extractStoryWords(1).length > 0;
+        return vId !== 'en' && extractStoryWordsWithAudio(1).words.length > 0;
       },
       isInProgress: () => hwActive,
       start: (ctx) => launchHandwriting(ctx)
