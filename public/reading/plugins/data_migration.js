@@ -79,11 +79,17 @@ PluginManager.define('data_migration', (() => {
   async function restoreRecordingsToIndexedDB(recordings) {
     if (!Array.isArray(recordings) || recordings.length === 0) return 0;
     return new Promise((resolve) => {
-      const req = indexedDB.open('ParentVoiceDB');
+      const req = indexedDB.open('KidsReadingParentDB_V2', 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('recordings')) {
+          const store = db.createObjectStore('recordings', { keyPath: 'id' });
+          store.createIndex('storyLang', ['storyId', 'langId'], { unique: false });
+        }
+      };
       req.onsuccess = async (e) => {
         const db = e.target.result;
-        const storeName = Array.from(db.objectStoreNames)[0];
-        if (!storeName) { resolve(0); return; }
+        if (!db.objectStoreNames.contains('recordings')) { resolve(0); return; }
         let count = 0;
         for (const item of recordings) {
           if (!item || !item.blobBase64) continue;
@@ -92,8 +98,8 @@ PluginManager.define('data_migration', (() => {
             const recObj = Object.assign({}, item, { blob });
             delete recObj.blobBase64;
             await new Promise((resPut) => {
-              const tx = db.transaction(storeName, 'readwrite');
-              tx.objectStore(storeName).put(recObj);
+              const tx = db.transaction('recordings', 'readwrite');
+              tx.objectStore('recordings').put(recObj);
               tx.oncomplete = () => { count++; resPut(); };
               tx.onerror = () => resPut();
             });
@@ -125,6 +131,12 @@ PluginManager.define('data_migration', (() => {
         });
       }
       if (!confirmed) return;
+      const existingReadingKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const ek = localStorage.key(i);
+        if (ek && ek.startsWith('reading_')) existingReadingKeys.push(ek);
+      }
+      existingReadingKeys.forEach(ek => localStorage.removeItem(ek));
       kvKeys.forEach(k => { if (k.startsWith('reading_') && data.localStorage[k] !== null) localStorage.setItem(k, data.localStorage[k]); });
       if (recCount > 0) await restoreRecordingsToIndexedDB(data.recordings);
       if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('stage_clear', true);

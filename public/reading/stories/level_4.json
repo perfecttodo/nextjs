@@ -42,5 +42,71 @@
       "en": "The Little Family Budget Planner"
     },
     "cover": "/reading/assets/covers/story_039.png?v=2"
+  },
+  {
+    "id": "story_040",
+    "level": 4,
+    "titles": {
+      "hk": "神奇的收據小偵探",
+      "tw": "神奇的收據小偵探",
+      "cn": "神奇的收据小侦探",
+      "en": "The Little Receipt Detective"
+    },
+    "cover": "/reading/assets/covers/story_040.png?v=1"
+  },
+  {
+    "id": "story_041",
+    "level": 4,
+    "titles": {
+      "hk": "森林圖書館的借閲卡",
+      "tw": "森林圖書館的借閱卡",
+      "cn": "森林图书馆的借阅卡",
+      "en": "The Forest Library Card"
+    },
+    "cover": "/reading/assets/covers/story_041.png?v=1"
+  },
+  {
+    "id": "story_042",
+    "level": 4,
+    "titles": {
+      "hk": "免費貼紙背後的陷阱",
+      "tw": "免費貼紙背後的陷阱",
+      "cn": "免费贴纸背后的陷阱",
+      "en": "The Trap Behind Free Stickers"
+    },
+    "cover": "/reading/assets/covers/story_042.png?v=1"
+  },
+  {
+    "id": "story_043",
+    "level": 4,
+    "titles": {
+      "hk": "小企鵝的團隊合作社",
+      "tw": "小企鵝的團隊合作社",
+      "cn": "小企鹅的团队合作社",
+      "en": "The Little Penguins' Co-op"
+    },
+    "cover": "/reading/assets/covers/story_043.png?v=1"
+  },
+  {
+    "id": "story_044",
+    "level": 4,
+    "titles": {
+      "hk": "下雨天的雨傘小投資",
+      "tw": "下雨天的雨傘小投資",
+      "cn": "下雨天的雨伞小投资",
+      "en": "The Rainy Day Umbrella Investment"
+    },
+    "cover": "/reading/assets/covers/story_044.png?v=1"
+  },
+  {
+    "id": "story_045",
+    "level": 4,
+    "titles": {
+      "hk": "誠信金幣的分量",
+      "tw": "誠信金幣的分量",
+      "cn": "诚信金币的分量",
+      "en": "The Weight of an Honest Coin"
+    },
+    "cover": "/reading/assets/covers/story_045.png?v=1"
   }
 ]
