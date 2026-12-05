@@ -1490,3 +1490,15 @@ body::-webkit-scrollbar {
   touch-action: manipulation !important;
   -webkit-tap-highlight-color: rgba(245, 158, 11, 0.18);
 }
+
+/* ==================== PC 寬屏 #family-bar 滿寬鋪展 + 內層居中對齊 ==================== */
+@media (min-width: 768px) {
+  #family-bar, .family-bar {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    border-radius: 0 !important;
+    padding-left: max(24px, calc((100vw - 1040px) / 2)) !important;
+    padding-right: max(24px, calc((100vw - 1040px) / 2)) !important;
+  }
+}
