@@ -9,7 +9,7 @@ const PluginManager = (() => {
     const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
     if (!parentRow) return;
 
-    const childIds = ['quiz_fill_blank', 'handwriting_practice'];
+    const childIds = ['quiz_fill_blank', 'handwriting_practice', 'quiz_audio_match'];
     const childRows = [];
     childIds.forEach(cid => {
       const btn = body.querySelector(`button[onclick*="'${cid}'"]`);
@@ -65,7 +65,7 @@ const PluginManager = (() => {
       treeBox.appendChild(row);
 
       // 檢查該子插件是否有對應的 subopt 參數面板（如 quiz-plugin-subopt / hw-plugin-subopt），若有則加上折疊按鈕
-      const subId = id === 'quiz_fill_blank' ? 'quiz-plugin-subopt' : 'hw-plugin-subopt';
+      const subId = id === 'quiz_fill_blank' ? 'quiz-plugin-subopt' : (id === 'handwriting_practice' ? 'hw-plugin-subopt' : 'qam-plugin-subopt');
       const subEl = document.getElementById(subId);
       if (subEl) {
         subEl.style.margin = '2px 0 2px 0';
@@ -96,7 +96,7 @@ const PluginManager = (() => {
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
-  ['quiz_exam', 'story_progression', 'quiz_fill_blank', 'handwriting_practice'].forEach(pid => {
+  ['quiz_exam', 'story_progression', 'quiz_fill_blank', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
     if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
       enabledMap[pid] = true;
     }
