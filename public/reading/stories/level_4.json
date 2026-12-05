@@ -1,0 +1,46 @@
+[
+  {
+    "id": "story_036",
+    "level": 4,
+    "titles": {
+      "hk": "聰明比價小達人",
+      "tw": "聰明比價小達人",
+      "cn": "聪明比价小达人",
+      "en": "The Smart Price Detective"
+    },
+    "cover": "/reading/assets/covers/story_036.png?v=2"
+  },
+  {
+    "id": "story_037",
+    "level": 4,
+    "titles": {
+      "hk": "時間銀行的魔法種子",
+      "tw": "時間銀行的魔法種子",
+      "cn": "时间银行的魔法种子",
+      "en": "Magic Seeds of the Time Bank"
+    },
+    "cover": "/reading/assets/covers/story_037.png?v=2"
+  },
+  {
+    "id": "story_038",
+    "level": 4,
+    "titles": {
+      "hk": "玩具醫院的修復師",
+      "tw": "玩具醫院的修復師",
+      "cn": "玩具医院的修复师",
+      "en": "The Toy Hospital Repairer"
+    },
+    "cover": "/reading/assets/covers/story_038.png?v=2"
+  },
+  {
+    "id": "story_039",
+    "level": 4,
+    "titles": {
+      "hk": "小小家庭預算師",
+      "tw": "小小家庭預算師",
+      "cn": "小小家庭预算师",
+      "en": "The Little Family Budget Planner"
+    },
+    "cover": "/reading/assets/covers/story_039.png?v=2"
+  }
+]

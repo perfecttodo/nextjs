@@ -97,6 +97,17 @@ PluginManager.define('story_progression', (() => {
       : steps.every(s => isStepCompleted(sid, s.id, uid));
   }
 
+  function getDetectedLevels() {
+    const domLvls = Array.from(document.querySelectorAll('#level-tabs .level-tab[data-lvl]'))
+      .map(el => Number(el.dataset.lvl))
+      .filter(n => n > 0);
+    if (domLvls.length > 0) return Array.from(new Set(domLvls)).sort((a, b) => a - b);
+    const storyLvls = Array.isArray(window.allStories)
+      ? window.allStories.map(s => Number(s.level || 1)).filter(n => n > 0)
+      : [];
+    return storyLvls.length > 0 ? Array.from(new Set(storyLvls)).sort((a, b) => a - b) : [1, 2, 3, 4];
+  }
+
   function getLevelUnlockStatus(targetLvl, uid = getCurUid()) {
     const lv = Number(targetLvl || 1);
     if (!isEnabled() || !getCfg().lockLevels || lv <= 1) return { locked: false, prevLvl: lv - 1, doneCount: 0, totalCount: 0 };
@@ -146,7 +157,7 @@ PluginManager.define('story_progression', (() => {
   };
   window.getHighestUnlockedLevel = () => {
     let highest = 1;
-    [1, 2, 3].forEach(lv => { if (!getLevelUnlockStatus(lv).locked) highest = lv; });
+    getDetectedLevels().forEach(lv => { if (!getLevelUnlockStatus(lv).locked) highest = lv; });
     return highest;
   };
 

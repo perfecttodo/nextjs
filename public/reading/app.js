@@ -769,7 +769,7 @@ function renderFamilyBar() {
 
 window.switchFamilyMember = (id) => {
   const m = FamilyManager.setActiveMember(id);
-  selectedLevel = [1, 2, 3].includes(Number(m.level)) ? Number(m.level) : 1;
+  selectedLevel = [1, 2, 3, 4].includes(Number(m.level)) ? Number(m.level) : 1;
   voiceIdx = m.voiceIdx !== undefined ? m.voiceIdx : 0;
   scriptIdx = m.scriptIdx !== undefined ? m.scriptIdx : 0;
   localStorage.setItem('reading_selectedLevel', selectedLevel); FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
@@ -812,7 +812,7 @@ window.handleAddMember = async () => {
 };
 
 async function loadLevelStories(lvl) {
-  const validLvl = [1, 2, 3].includes(Number(lvl)) ? Number(lvl) : 1;
+  const validLvl = [1, 2, 3, 4].includes(Number(lvl)) ? Number(lvl) : 1;
   if (!levelStoriesCache[validLvl]) {
     const res = await fetch(`${LEVEL_LIST_API(validLvl)}?t=${Date.now()}`);
     const rawList = await res.json();
@@ -826,13 +826,13 @@ async function loadLevelStories(lvl) {
 }
 
 async function ensureAllLevelsLoaded() {
-  await Promise.all([1, 2, 3].map(l => loadLevelStories(l).catch(() => [])));
+  await Promise.all([1, 2, 3, 4].map(l => loadLevelStories(l).catch(() => [])));
 }
 
 async function init() {
   try {
     const activeM = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember() : {};
-    selectedLevel = [1, 2, 3].includes(Number(activeM.level)) ? Number(activeM.level) : selectedLevel;
+    selectedLevel = [1, 2, 3, 4].includes(Number(activeM.level)) ? Number(activeM.level) : selectedLevel;
     voiceIdx = activeM.voiceIdx !== undefined ? activeM.voiceIdx : voiceIdx;
     scriptIdx = activeM.scriptIdx !== undefined ? activeM.scriptIdx : scriptIdx;
     if (typeof syncPrefButtons === 'function') syncPrefButtons();
@@ -857,22 +857,22 @@ function getDisplayTitle(storyObj) {
 }
 
 
-let selectedLevel = [1, 2, 3].includes(Number(localStorage.getItem('reading_selectedLevel'))) ? Number(localStorage.getItem('reading_selectedLevel')) : 1;
+let selectedLevel = [1, 2, 3, 4].includes(Number(localStorage.getItem('reading_selectedLevel'))) ? Number(localStorage.getItem('reading_selectedLevel')) : 1;
 
 function getLevelTagText(lvl) {
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
-  if (vId === 'en') return lvl === 1 ? 'Lv.1 Starter' : (lvl === 2 ? 'Lv.2 Growing' : 'Lv.3 Explorer');
-  if (sId === 'cn') return lvl === 1 ? '🌱 启蒙 Lv.1' : (lvl === 2 ? '🌿 进阶 Lv.2' : '🌳 挑战 Lv.3');
-  return lvl === 1 ? '🌱 啟蒙 Lv.1' : (lvl === 2 ? '🌿 進階 Lv.2' : '🌳 挑戰 Lv.3');
+  if (vId === 'en') return lvl === 1 ? 'Lv.1 Starter' : (lvl === 2 ? 'Lv.2 Growing' : (lvl === 3 ? 'Lv.3 Explorer' : '💰 Lv.4 Finance'));
+  if (sId === 'cn') return lvl === 1 ? '🌱 启蒙 Lv.1' : (lvl === 2 ? '🌿 进阶 Lv.2' : (lvl === 3 ? '🌳 挑战 Lv.3' : '💰 财商 Lv.4'));
+  return lvl === 1 ? '🌱 啟蒙 Lv.1' : (lvl === 2 ? '🌿 進階 Lv.2' : (lvl === 3 ? '🌳 挑戰 Lv.3' : '💰 財商 Lv.4'));
 }
 
 function updateLevelTabsUI() {
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
   const labels = vId === 'en'
-    ? ['🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer']
-    : (sId === 'cn' ? ['🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3'] : ['🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3']);
+    ? ['🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer', '💰 Lv.4 Finance']
+    : (sId === 'cn' ? ['🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3', '💰 财商 Lv.4'] : ['🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3', '💰 財商 Lv.4']);
   document.querySelectorAll('#level-tabs .level-tab').forEach((btn, idx) => {
     btn.textContent = labels.at(idx);
     btn.classList.toggle('active', Number(btn.dataset.lvl) === selectedLevel);
@@ -996,6 +996,13 @@ async function applyTrackToReader(autoPlay) {
     ttsAudioEl.src = pData.url;
   } else {
     const rawAudio = (playMode === 'exact' && track.exactAudioUrl) ? track.exactAudioUrl : track.audioUrl;
+  if (!rawAudio) {
+    if (autoPlay && typeof window.playSyntheticStoryRead === 'function') {
+      requestWakeLock(); btnPlayTts.querySelector('.label').textContent = tUI('pause');
+      window.playSyntheticStoryRead(track, 0);
+    }
+    return;
+  }
     ttsAudioEl.src = `${rawAudio}?t=${Date.now()}`;
   }
   applyCurrentPlaybackRate();
@@ -1107,6 +1114,91 @@ function getTokenStartTime(idx) {
 }
 
 let wordPlayer = new Audio();
+
+// ==================== Level 4 / 無 MP3 故事的高清多語音合成朗讀與點讀引擎 ====================
+(function setupSyntheticStoryEngine() {
+  let synthTimer = null;
+  let synthPlaying = false;
+  let synthCurIdx = 0;
+
+  window.isSyntheticStoryPlaying = () => synthPlaying;
+
+  window.stopSyntheticStoryRead = function stopSyntheticStoryRead() {
+    synthPlaying = false;
+    if (synthTimer) { clearTimeout(synthTimer); synthTimer = null; }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  };
+
+  window.speakSingleTokenTTS = function speakSingleTokenTTS(token, el) {
+    if (!token || !('speechSynthesis' in window)) {
+      if (el) el.classList.remove('tapped');
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const vId = VOICE_PREFS[voiceIdx]?.id || 'hk';
+      const sId = SCRIPT_PREFS[scriptIdx]?.id || 'hk';
+      const txt = vId === 'en' ? token.text : (token['text_' + sId] || token.text);
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang = vId === 'en' ? 'en-US' : (vId === 'hk' ? 'zh-HK' : (vId === 'cn' ? 'zh-CN' : 'zh-TW'));
+      u.rate = SPEEDS[speedIdx]?.rate || 1.0;
+      u.onend = () => { if (el) el.classList.remove('tapped'); };
+      u.onerror = () => { if (el) el.classList.remove('tapped'); };
+      window.speechSynthesis.speak(u);
+      setTimeout(() => { if (el) el.classList.remove('tapped'); }, 1800);
+    } catch (e) {
+      if (el) el.classList.remove('tapped');
+    }
+  };
+
+  window.playSyntheticStoryRead = function playSyntheticStoryRead(track, startIdx = 0) {
+    window.stopSyntheticStoryRead();
+    if (!track || !Array.isArray(track.tokens) || track.tokens.length === 0) return;
+    synthPlaying = true;
+    synthCurIdx = Math.max(0, startIdx);
+    const vId = VOICE_PREFS[voiceIdx]?.id || 'hk';
+    const sId = SCRIPT_PREFS[scriptIdx]?.id || 'hk';
+    const rate = SPEEDS[speedIdx]?.rate || 1.0;
+
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const segText = track.tokens
+          .slice(synthCurIdx)
+          .filter(tk => !tk.isBreak)
+          .map(tk => vId === 'en' ? tk.text : (tk['text_' + sId] || tk.text))
+          .join(vId === 'en' ? ' ' : '');
+        const u = new SpeechSynthesisUtterance(segText);
+        u.lang = track.lang || (vId === 'en' ? 'en-US' : (vId === 'hk' ? 'zh-HK' : (vId === 'cn' ? 'zh-CN' : 'zh-TW')));
+        u.rate = rate;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    const stepNext = () => {
+      if (!synthPlaying) return;
+      while (synthCurIdx < track.tokens.length && track.tokens[synthCurIdx].isBreak) {
+        synthCurIdx++;
+      }
+      if (synthCurIdx >= track.tokens.length) {
+        synthPlaying = false;
+        clearHighlight();
+        btnPlayTts.querySelector('.label').textContent = getListenButtonLabel();
+        ttsAudioEl.dispatchEvent(new Event('ended'));
+        return;
+      }
+      const tk = track.tokens[synthCurIdx];
+      highlightToken(synthCurIdx);
+      const durMs = Math.max(190, ((tk.end - tk.start) * 1000) / rate);
+      synthCurIdx++;
+      synthTimer = setTimeout(stepNext, durMs);
+    };
+    stepNext();
+  };
+})();
+
 function playSingleToken(idx, el) {
   if (!currentStory) return;
   // 若「👆 點哪讀哪」開啟且正在聽故事（或父母錄音中未鎖定），直接跳轉到該字詞繼續連播
@@ -1119,6 +1211,12 @@ function playSingleToken(idx, el) {
     btnPlayTts.querySelector('.label').textContent = tUI('pause');
     highlightToken(idx);
 
+    const curTr = getCurrentTrack();
+    const hasAudioFile = curTr && ((playMode === 'exact' && curTr.exactAudioUrl) ? curTr.exactAudioUrl : curTr.audioUrl);
+    if (!hasAudioFile && !(useParentVoice && ParentVoice.getActiveData())) {
+      window.playSyntheticStoryRead(curTr, idx);
+      return;
+    }
     const startFromTarget = () => {
       try { ttsAudioEl.currentTime = targetSec; } catch (e) {}
       ttsAudioEl.play().then(() => syncHighlightLoop()).catch(() => {});
@@ -1147,18 +1245,29 @@ function playSingleToken(idx, el) {
     wordPlayer.playbackRate = rate;
     wordPlayer.onended = () => el.classList.remove('tapped');
     wordPlayer.onerror = () => el.classList.remove('tapped');
-    wordPlayer.play().catch(() => el.classList.remove('tapped'));
+    wordPlayer.play().catch(() => window.speakSingleTokenTTS(token, el));
+  } else if (token && !token.isPunct) {
+    window.speakSingleTokenTTS(token, el);
   }
 }
 
 btnPlayTts.addEventListener('click', async () => {
-  if (!ttsAudioEl.paused) {
+  if (!ttsAudioEl.paused || (typeof window.isSyntheticStoryPlaying === 'function' && window.isSyntheticStoryPlaying())) {
     stopTtsPlayback();
     return;
   }
   stopReadAlong();
   requestWakeLock();
   applyCurrentPlaybackRate();
+  if (typeof currentStory !== 'undefined' && currentStory && typeof getCurrentTrack === 'function') {
+    const tr = getCurrentTrack();
+    const rawUrl = tr && ((playMode === 'exact' && tr.exactAudioUrl) ? tr.exactAudioUrl : tr.audioUrl);
+    if (!rawUrl && !(useParentVoice && ParentVoice.getActiveData())) {
+      btnPlayTts.querySelector('.label').textContent = tUI('pause');
+      window.playSyntheticStoryRead(tr, 0);
+      return;
+    }
+  }
   try {
     await ttsAudioEl.play();
     btnPlayTts.querySelector('.label').textContent = tUI('pause');
@@ -1190,6 +1299,7 @@ btnPlayTts.addEventListener('click', async () => {
 });
 
 function stopTtsPlayback() {
+  if (typeof window.stopSyntheticStoryRead === 'function') window.stopSyntheticStoryRead();
   clearTimeout(window._autoNextStoryTimer); ttsAudioEl.pause(); cancelAnimationFrame(rafId); btnPlayTts.querySelector('.label').textContent = getListenButtonLabel(); }
 
 
@@ -1813,7 +1923,8 @@ window.renderQuickStoryList = () => {
     const tabDefs = [
       { id: '1', label: '🌱 Lv.1' },
       { id: '2', label: '🌿 Lv.2' },
-      { id: '3', label: '🌳 Lv.3' }
+      { id: '3', label: '🌳 Lv.3' },
+      { id: '4', label: '💰 Lv.4' }
     ];
     tabsEl.innerHTML = tabDefs.map(t => {
       const act = String(switcherFilterLv) === t.id;
@@ -1822,9 +1933,9 @@ window.renderQuickStoryList = () => {
     }).join('');
   }
 
-  const targetLv = ['1', '2', '3'].includes(String(switcherFilterLv)) ? String(switcherFilterLv) : '1';
+  const targetLv = ['1', '2', '3', '4'].includes(String(switcherFilterLv)) ? String(switcherFilterLv) : '1';
   switcherFilterLv = targetLv;
-  const lvlColors = { 1: '#10B981', 2: '#F59E0B', 3: '#8B5CF6' };
+  const lvlColors = { 1: '#10B981', 2: '#F59E0B', 3: '#8B5CF6', 4: '#EAB308' };
   const levelOnly = allStories.filter(st => String(st.level || 1) === targetLv);
   const indexedStories = levelOnly.map((st, idx) => ({ st, num: idx + 1 }));
   const filtered = indexedStories.filter(({ st, num }) => {
@@ -1869,7 +1980,7 @@ async function openQuickStorySwitcher() {
   } else {
     switcherFilterLv = String((currentStory && currentStory.level) || selectedLevel || 1);
   }
-  if (!['1', '2', '3'].includes(String(switcherFilterLv))) {
+  if (!['1', '2', '3', '4'].includes(String(switcherFilterLv))) {
     switcherFilterLv = '1';
   }
   await loadLevelStories(Number(switcherFilterLv));
