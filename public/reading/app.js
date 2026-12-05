@@ -466,7 +466,7 @@ function applyUiLanguage() {
   if (typeof PluginManager !== 'undefined') { PluginManager.renderSettingsSection(); PluginManager.notifyHook('onLangChange'); }
   const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
   setTxt('#view-list .top-bar h1', tUI('appTitle'));
-  setTxt('#btn-open-guide', tUI('guideBtn')); setTxt('#modal-guide h3', tUI('guideTitle')); setTxt('#modal-guide .btn-manager-bottom-close', tUI('guideBtnStart')); setTxt('#btn-open-manager', tUI('recLibrary'));
+  setTxt('#btn-open-guide', tUI('guideBtn')); setTxt('#modal-guide h3', tUI('guideTitle')); setTxt('#modal-guide .btn-manager-bottom-close', tUI('guideBtnStart')); if (typeof renderGuideModalContent === 'function') renderGuideModalContent(); setTxt('#btn-open-manager', tUI('recLibrary'));
   if (typeof renderFamilyBar === 'function') renderFamilyBar();
   if (typeof updateHeaderStatusPill === 'function') updateHeaderStatusPill();
   setTxt('#btn-back', tUI('back'));
@@ -1685,7 +1685,17 @@ function enableDesktopDragScroll(el) {
 ['manager-filter-bar', 'family-bar', 'level-tabs'].forEach(id => {
   enableDesktopDragScroll(document.getElementById(id));
 });
-document.getElementById('btn-open-guide')?.addEventListener('click',()=>document.getElementById('modal-guide')?.classList.remove('hidden'));
+
+document.getElementById('btn-open-guide')?.addEventListener('click', () => {
+  if (typeof window.openLazyGuideModal === 'function') {
+    window.openLazyGuideModal();
+    return;
+  }
+  const s = document.createElement('script');
+  s.src = './guide_modal.js?v=' + Date.now();
+  s.onload = () => { if (typeof window.openLazyGuideModal === 'function') window.openLazyGuideModal(); };
+  document.body.appendChild(s);
+});
 
 
 (function autoAdjustStoryPaddingForBanner() {
