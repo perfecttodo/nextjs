@@ -107,10 +107,10 @@ PluginManager.define('quiz_fill_blank', (() => {
       item.el.dataset.quizSlot = String(sPos);
       item.el.style.cssText = 'display:inline-block;min-width:1.4em;padding:0 5px;margin:0 2px;border-bottom:2.5px solid #D97706;color:#D97706;font-weight:900;background:#FFFBEB;border-radius:6px 6px 0 0;cursor:pointer;transition:all 0.15s;';
       item.el.textContent = buildUnderlines(units, item.isEn);
-      return { sPos, el: item.el, origHtml, answer: item.text, units, isEn: item.isEn, userVal: null, bankId: null };
+      return { sPos, tokenIdx: item.tokenIdx, el: item.el, origHtml, answer: item.text, units, isEn: item.isEn, userVal: null, bankId: null };
     });
 
-    bankItems = slots.map((s, i) => ({ id: 'bk_' + i, word: s.answer, usedBySlotPos: null })).sort(() => Math.random() - 0.5);
+    bankItems = slots.map((s, i) => ({ id: 'bk_' + i, word: s.answer, tokenIdx: s.tokenIdx, usedBySlotPos: null })).sort(() => Math.random() - 0.5);
     startTimer(meta.timer);
     highlightActiveSlot();
     renderDockPanel();
@@ -145,6 +145,30 @@ PluginManager.define('quiz_fill_blank', (() => {
     renderDockPanel();
   }
 
+  function isBankSpeakEnabled() {
+    return localStorage.getItem('reading_quiz_bank_speak_v1') !== 'false';
+  }
+
+  function playBankWordAudio(bk) {
+    if (!bk || !isBankSpeakEnabled()) return;
+    try {
+      const tr = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : null;
+      const tk = (tr && Array.isArray(tr.tokens) && bk.tokenIdx !== undefined) ? tr.tokens[bk.tokenIdx] : null;
+      const rate = (typeof SPEEDS !== 'undefined' && typeof speedIdx !== 'undefined' && SPEEDS[speedIdx]) ? SPEEDS[speedIdx].rate : 1.0;
+      if (tk && tk.wordAudio) {
+        const audio = new Audio(tk.wordAudio);
+        audio.playbackRate = rate;
+        audio.play().catch(() => {
+          if (typeof window.speakSingleTokenTTS === 'function') window.speakSingleTokenTTS(tk, null);
+        });
+        return;
+      }
+      if (typeof window.speakSingleTokenTTS === 'function') {
+        window.speakSingleTokenTTS(tk || { text: bk.word, text_hk: bk.word, text_tw: bk.word, text_cn: bk.word }, null);
+      }
+    } catch (e) {}
+  }
+
   function handleBankPick(bankId) {
     if (!active || submitted) return;
     const bk = bankItems.find(b => b.id === bankId);
@@ -152,6 +176,7 @@ PluginManager.define('quiz_fill_blank', (() => {
     let targetPos = slots[activeSlotPos] && !slots[activeSlotPos].userVal ? activeSlotPos : slots.findIndex(s => !s.userVal);
     if (targetPos === -1) return;
 
+    playBankWordAudio(bk);
     const s = slots[targetPos];
     s.userVal = bk.word;
     s.bankId = bk.id;

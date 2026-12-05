@@ -93,6 +93,8 @@ const PluginManager = (() => {
       }
     ];
 
+    const bankSpeakOn = localStorage.getItem('reading_quiz_bank_speak_v1') !== 'false';
+
     groupBox.innerHTML = itemsMeta.map((item, idx) => {
       const isOn = PluginManager.isEnabled && PluginManager.isEnabled(item.id);
       const curV = item.getVal();
@@ -106,7 +108,19 @@ const PluginManager = (() => {
         '</div>'
       ) : '';
 
-      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 2px;border-bottom:' + (isLast ? 'none' : '1px solid rgba(217, 119, 6, 0.14)') + ';gap:8px;">' +
+      const subChildHtml = (item.id === 'quiz_fill_blank' && isOn) ? (
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 2px 8px 16px;border-bottom:' + (isLast ? 'none' : '1px solid rgba(217, 119, 6, 0.14)') + ';gap:8px;">' +
+          '<span style="font-size:12px;font-weight:700;color:#92400E;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><span style="color:#D97706;font-weight:900;">└─</span> ' + t('🔊 點擊詞庫發音', '🔊 点击词库发音', '🔊 Speak Word Bank') + '</span>' +
+          '<button type="button" id="qz-bank-speak-sw" style="width:36px;height:20px;border-radius:99px;border:none;padding:2px;cursor:pointer;background:' + (bankSpeakOn ? '#10B981' : '#CBD5E1') + ';display:inline-flex;align-items:center;justify-content:' + (bankSpeakOn ? 'flex-end' : 'flex-start') + ';transition:all 0.15s;">' +
+            '<span style="width:16px;height:16px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.2);"></span>' +
+          '</button>' +
+        '</div>'
+      ) : '';
+
+      const rowBorderBottom = (subChildHtml || isLast) ? 'none' : '1px solid rgba(217, 119, 6, 0.14)';
+      const rowPadBottom = subChildHtml ? '4px' : '9px';
+
+      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 2px ' + rowPadBottom + ' 2px;border-bottom:' + rowBorderBottom + ';gap:8px;">' +
         '<span style="font-size:13px;font-weight:700;color:' + (isOn ? '#1E293B' : '#94A3B8') + ';white-space:nowrap;">' + item.title + '</span>' +
         '<div style="display:flex;align-items:center;">' +
           segHtml +
@@ -114,7 +128,7 @@ const PluginManager = (() => {
             '<span style="width:20px;height:20px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,0.2);"></span>' +
           '</button>' +
         '</div>' +
-      '</div>';
+      '</div>' + subChildHtml;
     }).join('');
 
     groupBox.querySelectorAll('[data-grp-opt]').forEach(b => {
@@ -125,6 +139,16 @@ const PluginManager = (() => {
         if (meta) { meta.setVal(val); organizeQuizPluginTree(); }
       };
     });
+
+    const bsBtn = groupBox.querySelector('#qz-bank-speak-sw');
+    if (bsBtn) {
+      bsBtn.onclick = (e) => {
+        e.stopPropagation();
+        const nextOn = localStorage.getItem('reading_quiz_bank_speak_v1') === 'false';
+        localStorage.setItem('reading_quiz_bank_speak_v1', nextOn ? 'true' : 'false');
+        organizeQuizPluginTree();
+      };
+    }
 
     groupBox.querySelectorAll('[data-grp-sw]').forEach(b => {
       b.onclick = (e) => {
