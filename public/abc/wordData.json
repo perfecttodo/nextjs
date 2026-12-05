@@ -1,0 +1,214 @@
+{
+  "wordLists": {
+    "A": [
+      "Apple",
+      "Ant",
+      "Airplane"
+    ],
+    "B": [
+      "Ball",
+      "Bear",
+      "Banana"
+    ],
+    "C": [
+      "Cat",
+      "Car",
+      "Cake"
+    ],
+    "D": [
+      "Dog",
+      "Duck",
+      "Door"
+    ],
+    "E": [
+      "Egg",
+      "Elephant",
+      "Eye"
+    ],
+    "F": [
+      "Fish",
+      "Frog",
+      "Flower"
+    ],
+    "G": [
+      "Grape",
+      "Girl",
+      "Goat"
+    ],
+    "H": [
+      "Hat",
+      "House",
+      "Horse"
+    ],
+    "I": [
+      "Ice",
+      "Island",
+      "Igloo"
+    ],
+    "J": [
+      "Juice",
+      "Jump",
+      "Jacket"
+    ],
+    "K": [
+      "Kite",
+      "King",
+      "Key"
+    ],
+    "L": [
+      "Lion",
+      "Leaf",
+      "Lemon"
+    ],
+    "M": [
+      "Monkey",
+      "Moon",
+      "Milk"
+    ],
+    "N": [
+      "Nest",
+      "Nose",
+      "Nut"
+    ],
+    "O": [
+      "Orange",
+      "Owl",
+      "Ocean"
+    ],
+    "P": [
+      "Pig",
+      "Panda",
+      "Pizza"
+    ],
+    "Q": [
+      "Queen",
+      "Quilt",
+      "Question"
+    ],
+    "R": [
+      "Rabbit",
+      "Rain",
+      "Robot"
+    ],
+    "S": [
+      "Sun",
+      "Star",
+      "Sheep"
+    ],
+    "T": [
+      "Tiger",
+      "Tree",
+      "Train"
+    ],
+    "U": [
+      "Umbrella",
+      "Up",
+      "Unicorn"
+    ],
+    "V": [
+      "Violin",
+      "Van",
+      "Vase"
+    ],
+    "W": [
+      "Whale",
+      "Water",
+      "Watch"
+    ],
+    "X": [
+      "X-ray",
+      "Xylophone",
+      "Box"
+    ],
+    "Y": [
+      "Yo-yo",
+      "Yellow",
+      "Yak"
+    ],
+    "Z": [
+      "Zebra",
+      "Zoo",
+      "Zero"
+    ]
+  },
+  "wordImages": {
+    "Apple": "images/apple.svg",
+    "Ant": "images/ant.svg",
+    "Airplane": "images/airplane.svg",
+    "Ball": "images/ball.svg",
+    "Bear": "images/bear.svg",
+    "Banana": "images/banana.svg",
+    "Cat": "images/cat.svg",
+    "Car": "images/car.svg",
+    "Cake": "images/cake.svg",
+    "Dog": "images/dog.svg",
+    "Duck": "images/duck.svg",
+    "Door": "images/door.svg",
+    "Egg": "images/egg.svg",
+    "Elephant": "images/elephant.svg",
+    "Eye": "images/eye.svg",
+    "Fish": "images/fish.svg",
+    "Frog": "images/frog.svg",
+    "Flower": "images/flower.svg",
+    "Grape": "images/grape.svg",
+    "Girl": "images/girl.svg",
+    "Goat": "images/goat.svg",
+    "Hat": "images/hat.svg",
+    "House": "images/house.svg",
+    "Horse": "images/horse.svg",
+    "Ice": "images/ice.svg",
+    "Island": "images/island.svg",
+    "Igloo": "images/igloo.svg",
+    "Juice": "images/juice.svg",
+    "Jump": "images/jump.svg",
+    "Jacket": "images/jacket.svg",
+    "Kite": "images/kite.svg",
+    "King": "images/king.svg",
+    "Key": "images/key.svg",
+    "Lion": "images/lion.svg",
+    "Leaf": "images/leaf.svg",
+    "Lemon": "images/lemon.svg",
+    "Monkey": "images/monkey.svg",
+    "Moon": "images/moon.svg",
+    "Milk": "images/milk.svg",
+    "Nest": "images/nest.svg",
+    "Nose": "images/nose.svg",
+    "Nut": "images/nut.svg",
+    "Orange": "images/orange.svg",
+    "Owl": "images/owl.svg",
+    "Ocean": "images/ocean.svg",
+    "Pig": "images/pig.svg",
+    "Panda": "images/panda.svg",
+    "Pizza": "images/pizza.svg",
+    "Queen": "images/queen.svg",
+    "Quilt": "images/quilt.svg",
+    "Question": "images/question.svg",
+    "Rabbit": "images/rabbit.svg",
+    "Rain": "images/rain.svg",
+    "Robot": "images/robot.svg",
+    "Sun": "images/sun.svg",
+    "Star": "images/star.svg",
+    "Sheep": "images/sheep.svg",
+    "Tiger": "images/tiger.svg",
+    "Tree": "images/tree.svg",
+    "Train": "images/train.svg",
+    "Umbrella": "images/umbrella.svg",
+    "Up": "images/up.svg",
+    "Unicorn": "images/unicorn.svg",
+    "Violin": "images/violin.svg",
+    "Van": "images/van.svg",
+    "Vase": "images/vase.svg",
+    "Whale": "images/whale.svg",
+    "Water": "images/water.svg",
+    "Watch": "images/watch.svg",
+    "X-ray": "images/x-ray.svg",
+    "Xylophone": "images/xylophone.svg",
+    "Box": "images/box.svg",
+    "Yo-yo": "images/yo-yo.svg",
+    "Yellow": "images/yellow.svg",
+    "Yak": "images/yak.svg",
+    "Zebra": "images/zebra.svg",
+    "Zoo": "images/zoo.svg",
+    "Zero": "images/zero.svg"
+  }
+}
