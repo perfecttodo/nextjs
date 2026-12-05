@@ -251,7 +251,8 @@ PluginManager.define('quiz_exam', (() => {
         sub.remove();
         injectPluginSubSetting();
         if (active && !submitted) startCountdownTimer();
-        if (active) renderDockPanel();
+        if (active) if (hintMode && slots.length > 0 && slots.every(s => s.userVal === s.answer)) { submitQuiz(); return; }
+    renderDockPanel();
       });
     });
     sub.querySelectorAll('[data-qz-diff]').forEach(b => {
@@ -565,17 +566,31 @@ PluginManager.define('quiz_exam', (() => {
     });
 
     if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('win');
-    try { window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total } })); if (total > 0 && rightCount === total) { const finalizeQuizPass = () => {
-        window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } }));
-      };
+    try { window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total } })); } catch (e) {}
+
+    if (total > 0 && rightCount === total) {
+      if (!window.__qzTaskState) window.__qzTaskState = { fillDone: false, hwDone: false };
+      window.__qzTaskState.fillDone = true;
       const hwEnabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled && PluginManager.isEnabled('handwriting_practice');
       const vIdNow = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
-      if (hwEnabled && vIdNow !== 'en' && typeof window.openHandwritingStep === 'function') {
-        const testedWords = Array.isArray(slots) ? slots.map(s => s.answer).filter(Boolean) : [];
-        window.openHandwritingStep({ isExamStep2: true, preferredWords: testedWords, onComplete: finalizeQuizPass });
+      const needHw = hwEnabled && vIdNow !== 'en' && typeof window.openHandwritingStep === 'function';
+
+      if (!needHw || window.__qzTaskState.hwDone) {
+        // 兩項任務均已完成，正式派發測驗通關事件解鎖下一個故事！
+        window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } }));
       } else {
-        finalizeQuizPass();
-      } } } catch (e) {}
+        // 填空已過關，自動打開尚未完成的「✍️ 筆順寫字」
+        const testedWords = Array.isArray(slots) ? slots.map(s => s.answer).filter(Boolean) : [];
+        window.openHandwritingStep({
+          preferredWords: testedWords,
+          onComplete: () => {
+            window.__qzTaskState.hwDone = true;
+            renderDockPanel({ score, rightCount, total });
+            window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } }));
+          }
+        });
+      }
+    }
     renderDockPanel({ score, rightCount, total });
   }
 
