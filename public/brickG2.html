@@ -575,8 +575,7 @@ body {
         function celebrateMatch(letter) {
             highlighting = true;
             
-            const letterUtterance = new SpeechSynthesisUtterance(letter.toLowerCase());
-            speechSynthesis.speak(letterUtterance);
+            playPronunciation(letter);
 
             const words = wordLists[letter] || [letter];
             currentWord = words[Math.floor(Math.random() * words.length)] || letter;
@@ -585,8 +584,7 @@ body {
             createParticlesFromMatchedLetters();
 
             setTimeout(() => {
-                const wordUtterance = new SpeechSynthesisUtterance(currentWord.toLowerCase());
-                speechSynthesis.speak(wordUtterance);
+                playPronunciation(currentWord);
 
                 const wordDisplay = document.getElementById('word-display');
                 wordDisplay.textContent = currentWord;
@@ -1109,8 +1107,7 @@ function togglePause() {
         const replayWord = (e) => {
             e.stopPropagation();
             if (currentWord && "speechSynthesis" in window) {
-                speechSynthesis.cancel();
-                speechSynthesis.speak(new SpeechSynthesisUtterance(currentWord.toLowerCase()));
+                playPronunciation(currentWord);
             }
         };
         panel.addEventListener("click", replayWord);
@@ -1224,6 +1221,24 @@ window.addEventListener("DOMContentLoaded", () => {
         drawStartScreen();
     }
 })();
+</script>
+
+<script id="pregen-audio-player">
+const voicePlayer = new Audio();
+function playPronunciation(text) {
+    if (!text || (typeof isMuted !== "undefined" && isMuted)) return;
+    const clean = text.toLowerCase().replace(/[^a-z0-9-_]/g, "");
+    voicePlayer.pause();
+    voicePlayer.currentTime = 0;
+    voicePlayer.src = `audio/${clean}.m4a`;
+    voicePlayer.play().catch(() => {
+        // 僅在找不到預生成音檔時才使用系統語音備援
+        if ("speechSynthesis" in window) {
+            speechSynthesis.cancel();
+            speechSynthesis.speak(new SpeechSynthesisUtterance(text.toLowerCase()));
+        }
+    });
+}
 </script>
 </body>
 </html>
