@@ -1490,3 +1490,32 @@ body::-webkit-scrollbar {
   touch-action: manipulation !important;
   -webkit-tap-highlight-color: rgba(245, 158, 11, 0.18);
 }
+
+/* ==================== PC 寬屏 #family-bar 滿寬鋪展 + 內層居中對齊 ==================== */
+@media (min-width: 768px) {
+  #family-bar, .family-bar {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    border-radius: 0 !important;
+    padding-left: max(24px, calc((100vw - 1040px) / 2)) !important;
+    padding-right: max(24px, calc((100vw - 1040px) / 2)) !important;
+  }
+}
+
+/* ==================== .top-bar 吸頂固定 + 毛玻璃質感 ==================== */
+.top-bar, #top-bar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 900 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  border-bottom: 1px solid rgba(253, 230, 138, 0.75) !important;
+  box-shadow: 0 2px 10px rgba(120, 80, 20, 0.05) !important;
+}
+@media (min-width: 768px) {
+  .top-bar, #top-bar {
+    padding-left: max(24px, calc((100vw - 1040px) / 2)) !important;
+    padding-right: max(24px, calc((100vw - 1040px) / 2)) !important;
+  }
+}
