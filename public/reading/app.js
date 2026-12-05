@@ -1967,7 +1967,8 @@ document.body.addEventListener('click', (e) => {
 });
 
 if (typeof PluginManager !== 'undefined') {
-PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js?v=42', titles: { hk: '☁️ Google Drive 同步', tw: '☁️ Google Drive 同步', cn: '☁️ Google Drive 同步', en: '☁️ Google Drive Sync' }, descs: { hk: '啟用後可在錄音庫備份或還原家庭錄音', tw: '啟用後可在錄音庫備份或還原家庭錄音', cn: '启用后可在录音库备份或还原家庭录音', en: 'Backup & restore recordings via Google Drive' } });
+  PluginManager.registerMeta({ id: 'data_migration', defaultEnabled: true, src: './plugins/data_migration.js?v=1', titles: { hk: '💾 數據備份與遷移', tw: '💾 數據備份與遷移', cn: '💾 数据备份与迁移', en: '💾 Data Backup & Migration' }, descs: { hk: '一鍵導出/導入成員檔案、闖關解鎖進度與錄音，方便跨設備與環境遷移', tw: '一鍵導出/導入成員檔案、闖關解鎖進度與錄音，方便跨設備與環境遷移', cn: '一键导出/导入成员档案、闯关解锁进度与录音，方便跨设备与环境迁移', en: 'Export & import profiles, unlock progress & recordings across environments' } });
+  PluginManager.registerMeta({ id: 'gdrive', src: './plugins/gdrive.js?v=42', titles: { hk: '☁️ Google Drive 同步', tw: '☁️ Google Drive 同步', cn: '☁️ Google Drive 同步', en: '☁️ Google Drive Sync' }, descs: { hk: '啟用後可在錄音庫備份或還原家庭錄音', tw: '啟用後可在錄音庫備份或還原家庭錄音', cn: '启用后可在录音库备份或还原家庭录音', en: 'Backup & restore recordings via Google Drive' } });
   PluginManager.registerMeta({
     id: 'leaderboard', src: './plugins/leaderboard.js?v=4',
     titles: { hk: '🏆 家庭閱讀排行榜', tw: '🏆 家庭閱讀排行榜', cn: '🏆 家庭阅读排行榜', en: '🏆 Reading Leaderboard' },
