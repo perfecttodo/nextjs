@@ -381,10 +381,6 @@ PluginManager.define('story_progression', (() => {
 
       if (listenTrackSid !== sid) resetListenTracker(sid);
       const nowPos = Number(audioEl.currentTime || 0);
-      if (nowPos < 0.8 && lastAudioPos > 3) {
-        // 重新從頭播放時重置累計
-        resetListenTracker(sid);
-      }
 
       const dt = nowPos - lastAudioPos;
       if (dt > 0 && dt <= 1.8) {
@@ -543,9 +539,8 @@ PluginManager.define('story_progression', (() => {
         const totalToks = document.querySelectorAll('#story-content .token:not(.punct)').length;
         const tokRatio = totalToks > 0 ? (seenTokenIndices.size / totalToks) : 1;
         const dur = audioEl && isFinite(audioEl.duration) ? audioEl.duration : 0;
-        const timeIncomplete = (dur > 3 && validListenedSec < dur * 0.80);
         const tokIncomplete = tokRatio < 0.85;
-        if (timeIncomplete || tokIncomplete) {
+        if (tokIncomplete) {
           resetListenTracker(cur.id);
           if (audioEl) { try { audioEl.currentTime = 0; } catch (e) {} }
           if (typeof CustomUI !== 'undefined') {

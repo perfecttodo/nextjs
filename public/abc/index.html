@@ -1514,5 +1514,95 @@ body {
     currentBrick = generateBrick();
 })();
 </script>
+
+<script id="neon-paddle-upgrade">
+(function() {
+    // 1. 讓擋板寬度對齊網格整數倍，方塊停靠更整齊
+    paddleWidth = Math.max(3, Math.round(paddleWidth / gridSize)) * gridSize;
+    paddleX = (canvas.width - paddleWidth) / 2;
+
+    let trail = [];
+
+    // 2. 升級擋板為圓角霓虹能量光棒 + 移動殘影拖尾
+    drawPaddle = function() {
+        trail.push({ x: paddleX, y: paddleY });
+        if (trail.length > 6) trail.shift();
+
+        ctx.save();
+        // 繪製移動殘影拖尾
+        trail.forEach((pos, i) => {
+            const alpha = ((i + 1) / trail.length) * 0.18;
+            ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+            ctx.beginPath();
+            ctx.roundRect(pos.x, pos.y, paddleWidth, paddleHeight + 4, 8);
+            ctx.fill();
+        });
+
+        // 繪製發光能量主體
+        const grad = ctx.createLinearGradient(paddleX, paddleY, paddleX + paddleWidth, paddleY);
+        grad.addColorStop(0, "#0284c7");
+        grad.addColorStop(0.5, "#38bdf8");
+        grad.addColorStop(1, "#0284c7");
+
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(paddleX, paddleY, paddleWidth, paddleHeight + 4, 8);
+        ctx.fill();
+
+        // 頂部高光細線與兩端邊界指示光點
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.beginPath();
+        ctx.roundRect(paddleX + 6, paddleY + 2, paddleWidth - 12, 3, 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(paddleX + 6, paddleY + (paddleHeight + 4) / 2, 3.5, 0, Math.PI * 2);
+        ctx.arc(paddleX + paddleWidth - 6, paddleY + (paddleHeight + 4) / 2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    };
+})();
+</script>
+
+<script id="combo-system">
+(function() {
+    let combo = 0, lastMatchTime = 0;
+
+    // 1. 連擊加倍與音效升調
+    const prevCelebrate = celebrateMatch;
+    celebrateMatch = function(letter) {
+        const now = Date.now();
+        combo = (now - lastMatchTime < 14000) ? combo + 1 : 1;
+        lastMatchTime = now;
+
+        if (combo > 1) {
+            const bonus = (combo - 1) * 2;
+            score += bonus;
+            scoreDisplay.innerHTML = `Score: <span style="color:#fff">${score}</span> <span style="color:#f43f5e;font-weight:900;">🔥x${combo}</span>`;
+        }
+        if (explosionAudio) {
+            explosionAudio.playbackRate = Math.min(1.5, 1 + (combo - 1) * 0.08);
+        }
+        prevCelebrate(letter);
+    };
+
+    // 2. PC 空白鍵或上方向鍵：一鍵瞬降到底
+    document.addEventListener("keydown", e => {
+        if (!gameStarted || gameOver || highlighting || isPaused) return;
+        if (e.code === "Space" || e.key === "ArrowUp") {
+            e.preventDefault();
+            startBackgroundMusic();
+            while (!collision() && !paddleCollision()) {
+                brickY++;
+            }
+            placeBrick();
+        }
+    });
+})();
+</script>
 </body>
 </html>
