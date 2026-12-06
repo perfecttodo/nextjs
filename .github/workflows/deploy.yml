@@ -5,7 +5,7 @@ on:
     branches:
       - dev
       - lock
-      - fine
+      - finetune
 
 permissions:
   contents: write
