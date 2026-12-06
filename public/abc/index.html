@@ -15,7 +15,7 @@
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             overflow: hidden;
         }
-        .game-container {
+        .game-container { order: 0 !important;
             position: relative;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
             border-radius: 10px;
@@ -144,7 +144,7 @@
 body {
     background: radial-gradient(circle at 20% 20%, #1e293b 0%, #0f172a 50%, #020617 100%) !important;
 }
-.game-container {
+.game-container { order: 0 !important;
     border: 1px solid rgba(255, 255, 255, 0.18) !important;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 30px rgba(56, 189, 248, 0.15) !important;
     border-radius: 16px !important;
@@ -878,7 +878,7 @@ window.addEventListener("load", () => {
 
 <style id="portrait-fix">
 @media (max-aspect-ratio: 1/1) {
-    .game-container { margin-bottom: 85px !important; max-height: calc(100dvh - 105px) !important; }
+    .game-container { order: 0 !important; margin-bottom: 85px !important; max-height: calc(100dvh - 105px) !important; }
     #m-ctrl { bottom: 12px !important; }
 }
 </style>
@@ -1122,7 +1122,7 @@ function togglePause() {
 </script>
 
 <style id="hud-layout-fix">
-#top-hud {
+#top-hud { order: -1 !important;
     position: fixed;
     top: 10px;
     left: 50%;
@@ -1159,7 +1159,7 @@ function togglePause() {
     font-size: 18px !important;
 }
 @media (max-aspect-ratio: 1/1) {
-    .game-container {
+    .game-container { order: 0 !important;
         margin-top: 46px !important;
         margin-bottom: 84px !important;
         max-height: calc(100dvh - 145px) !important;
@@ -1182,7 +1182,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
 <style id="big-mobile-ui">
 @media (max-aspect-ratio: 1/1) {
-    .game-container {
+    .game-container { order: 0 !important;
         width: 96vw !important;
         height: calc(100dvh - 150px) !important;
         max-height: none !important;
@@ -1289,5 +1289,86 @@ window.addEventListener("DOMContentLoaded", () => {
     }
 });
 </script>
+
+<style id="zero-overlap-layout">
+body {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    padding: 8px 8px calc(10px + env(safe-area-inset-bottom)) 8px !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+}
+#top-hud { order: -1 !important;
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    width: min(96vw, 800px) !important;
+    flex-shrink: 0 !important;
+    z-index: 1002 !important;
+}
+.game-container { order: 0 !important;
+    position: relative !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    max-height: 100% !important;
+    max-width: 96vw !important;
+}
+#m-ctrl, #touch-controls { order: 1 !important;
+    position: relative !important;
+    bottom: auto !important;
+    left: auto !important;
+    transform: none !important;
+    flex-shrink: 0 !important;
+    padding: 2px 0 !important;
+    z-index: 1002 !important;
+}
+/* 手機直屏讓畫布高度自動填滿上下控制列之間的全部剩餘空間 */
+@media (max-aspect-ratio: 1/1) {
+    .game-container { order: 0 !important;
+        width: 95vw !important;
+        height: 100% !important;
+        aspect-ratio: auto !important;
+    }
+    #m-ctrl button, .ctrl-btn {
+        width: 60px !important;
+        height: 60px !important;
+    }
+}
+/* PC 寬螢幕維持 16:9 比例並置中 */
+@media (min-aspect-ratio: 1/1) {
+    .game-container { order: 0 !important;
+        height: 100% !important;
+        width: auto !important;
+        aspect-ratio: 1152 / 648 !important;
+    }
+}
+</style>
+
+<style id="thumb-zone-fix">
+@media (max-aspect-ratio: 1/1) {
+    body {
+        padding-bottom: calc(28px + env(safe-area-inset-bottom)) !important;
+        gap: 10px !important;
+    }
+    #m-ctrl, #touch-controls {
+        margin-bottom: 12px !important;
+        gap: 34px !important;
+        padding: 4px 0 !important;
+    }
+    #m-ctrl button, .ctrl-btn {
+        width: 66px !important;
+        height: 66px !important;
+        font-size: 28px !important;
+        border-width: 2px !important;
+        background: rgba(255, 255, 255, 0.16) !important;
+    }
+}
+</style>
 </body>
 </html>
