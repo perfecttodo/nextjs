@@ -8,14 +8,14 @@ const FONT_SIZES = [
 let fontSizeIdx = Number(localStorage.getItem('reading_fontSizeIdx')) || 0;
 let tapToJump = localStorage.getItem('reading_tapToJump') === 'true';
 let readAlongMode = localStorage.getItem('reading_readAlongMode') || 'timed';
-let lastKidBlob = null, lastKidTimings = {};
+Object.defineProperties(window, { lastKidBlob: { value: null, writable: true, configurable: true }, lastKidTimings: { value: {}, writable: true, configurable: true } });
 const LEVEL_LIST_API = (lvl) => `./stories/level_${lvl}.json`;
 const levelStoriesCache = {};
 const DETAIL_API = (id) => `./stories/${id}.json`;
 
 let allStories = [], currentStory = null;
 let ttsAudioEl = new Audio(), rafId = null, wakeLock = null;
-let isReadingAlong = false, recognition = null, mediaRecorder = null, audioChunks = [], readCursor = 0;
+let recognition = null, mediaRecorder = null, audioChunks = [], readCursor = 0; Object.defineProperty(window, 'isReadingAlong', { value: false, writable: true, configurable: true });
 
 // 語音偏好：hk(粵語) / tw(國語) / cn(普通話) / en(English)
 const VOICE_PREFS = [
@@ -452,6 +452,7 @@ document.getElementById('btn-sound-fx')?.addEventListener('click', () => {
 });
 
 if (typeof PluginManager !== 'undefined') {
+    PluginManager.registerMeta({ id: 'read_along', defaultEnabled: true, src: './plugins/read_along.js?v=1', titles: { hk: '🎤 自己讀跟讀與錄音', tw: '🎤 自己讀跟讀與錄音', cn: '🎤 自己读跟读与录音', en: '🎤 Read-Along & Voice Recording' }, descs: { hk: '提供「提詞跟讀」與「語音識別跟讀」雙模式，錄音自動保存並參與闖關解鎖', tw: '提供「提詞跟讀」與「語音識別跟讀」雙模式，錄音自動保存並參與闖關解鎖', cn: '提供「提词跟读」与「语音识别跟读」双模式，录音自动保存并参与闯关解锁', en: 'Dual-mode Read Along (Prompted & Speech Match) with recording & progression' } });
   PluginManager.registerMeta({ id: 'story_progression', defaultEnabled: true, src: './plugins/story_progression.js?v=42', titles: { hk: '🔒 故事順序闖關解鎖', tw: '🔒 故事順序闖關解鎖', cn: '🔒 故事顺序闯关解锁', en: '🔒 Sequential Story Unlock' }, descs: { hk: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', tw: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', cn: '完成前一个故事后才解锁下一个（支持按孩子独立记录进度）', en: 'Unlock stories sequentially after completing the previous one' } });
   PluginManager.registerMeta({ id: 'attempt_quota', src: './plugins/attempt_quota.js?v=10', titles: { hk: '🎯 學習次數上限與達標鎖定', tw: '🎯 學習次數上限與達標鎖定', cn: '🎯 学习次数上限与达标锁定', en: '🎯 Practice Attempt Limit' }, descs: { hk: '限制自己讀與測驗次數，達標後自動顯示已完成', tw: '限制自己讀與測驗次數，達標後自動顯示已完成', cn: '限制自己读与测验次数，达标后自动显示已完成', en: 'Limit Read Along & Quiz attempts and mark Done' } });
   PluginManager.registerMeta({ id: 'obs_cam_recorder', src: './plugins/obs_cam_recorder.js?v=3', titles: { hk: '📹 攝像頭浮窗與 OBS 自動錄製', tw: '📹 攝像頭浮窗與 OBS 自動錄製', cn: '📹 摄像头浮窗与 OBS 自动录制', en: '📹 Camera PiP & OBS Auto-Record' }, descs: { hk: '右下角可拖放攝像頭預覽，自己讀或測驗時自動啟動 OBS 錄製並以用戶名+故事名保存', tw: '右下角可拖放攝像頭預覽，自己讀或測驗時自動啟動 OBS 錄製並以用戶名+故事名保存', cn: '右下角可拖放摄像头预览，自己读或测验时自动启动 OBS 录制并以用户名+故事名保存', en: 'Draggable PiP camera + auto OBS recording named User_Story' } });
@@ -1056,23 +1057,7 @@ function renderTokens(tokens, lang) {
 
 
 
-let kidGuidedTimer = null;
-const btnReadMode = document.getElementById('btn-read-mode');
-
-function syncReadModeUI() {
-  btnReadMode.textContent = readAlongMode === 'timed' ? '⏱️ 提詞跟讀' : '🗣️ 識別跟讀';
-}
-syncReadModeUI();
-  applyUiLanguage();
-
-btnReadMode.addEventListener('click', () => {
-  readAlongMode = readAlongMode === 'timed' ? 'speech' : 'timed';
-  localStorage.setItem('reading_readAlongMode', readAlongMode);
-  syncReadModeUI();
-  applyUiLanguage();
-  if (typeof applyFontSize === 'function') applyFontSize();
-  if (typeof syncQuickButtonsState === 'function') syncQuickButtonsState();
-});
+// [Extracted to plugins/read_along.js]
 
 const btnTapJump = document.getElementById('btn-tap-jump');
 
@@ -1444,161 +1429,8 @@ function highlightSentenceRange(startIdx, endIdx, focusIdx) {
   if (focusEl) focusEl.classList.add('active');
 }
 
-btnReadAlong.addEventListener('click', () => { isReadingAlong ? stopReadAlong() : startReadAlong(); });
-
-async function startReadAlong() {
-  ParentVoice.unlockAudioContext();
-  stopTtsPlayback(); clearHighlight(); recordPanel.classList.add('hidden');
-  readCursor = 0; isReadingAlong = true; requestWakeLock();
-  btnReadAlong.classList.add('recording');
-  btnReadAlong.disabled = true;
-  btnReadAlong.querySelector('.label').textContent = '準備中...';
-  setRecordingLock('kid');
-
-  let stream;
-  try {
-    stream = await ParentVoice.getCleanMicStream();
-  } catch (err) {
-    btnReadAlong.disabled = false;
-    CustomUI.showToast('⚠️ 請允許使用麥克風權限');
-    stopReadAlong();
-    return;
-  }
-
-  const banner = document.getElementById('parent-rec-banner');
-  const statusText = document.getElementById('rec-status-text');
-  banner.style.display = 'block';
-  ParentVoice.startWaveformMeter(stream);
-  statusText.textContent = '🎤 倒數結束後才正式開始錄音喔...';
-
-  const hintMsg = VOICE_PREFS.at(voiceIdx).id === 'en'
-    ? '🎤 Get ready! Start reading after countdown...'
-    : '🎤 小朋友請準備，倒數結束後開始自己讀...';
-  const okToStart = await ParentVoice.runVisualCountdown(hintMsg, () => !isReadingAlong);
-  btnReadAlong.disabled = false;
-
-  if (!okToStart) {
-    ParentVoice.stopWaveformMeter();
-    banner.style.display = 'none';
-    stream.getTracks().forEach(track => track.stop());
-    return;
-  }
-
-  btnReadAlong.querySelector('.label').textContent = tUI('finishRead');
-  if (readAlongMode === 'timed') {
-    statusText.textContent = '🔴 正在跟讀錄音... 跟著黃色高亮慢慢讀（讀完自動結束）';
-  } else {
-    statusText.textContent = '🎤 語音識別跟讀中... 讀出高亮字詞會自動跳下一個';
-    advanceToNextReadableToken(0);
-  }
-
-  mediaRecorder = new MediaRecorder(stream);
-  audioChunks = [];
-  mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
-  mediaRecorder.onstop = () => {
-    const peak = ParentVoice.stopWaveformMeter();
-    banner.style.display = 'none';
-    const actualMime = mediaRecorder.mimeType || 'audio/webm';
-    lastKidBlob = new Blob(audioChunks, { type: actualMime });
-    const url = URL.createObjectURL(lastKidBlob);
-    recordedAudioEl.src = url;
-    const dl = document.getElementById('btn-download');
-    dl.href = url; dl.download = `${getDisplayTitle(currentStory)}_我的朗讀.${actualMime.includes('mp4') ? 'm4a' : 'webm'}`;
-    const btnSaveDb = document.getElementById('btn-save-kid-db');
-    btnSaveDb.disabled = false;
-    const actKid = FamilyManager.getActiveMember();
-    const isEnNow = VOICE_PREFS.at(voiceIdx).id === 'en';
-    const targetTag = isEnNow ? `${actKid.avatar} ${FamilyManager.getDisplayName(actKid)}'s Reading` : `${actKid.avatar} ${FamilyManager.getDisplayName(actKid)}的朗讀`;
-    btnSaveDb.textContent = `💾 保存為「${targetTag}」`;
-    recordPanel.classList.remove('hidden');
-    stream.getTracks().forEach(track => track.stop());
-    if (peak < 3) CustomUI.showToast('⚠️ 偵測不到麥克風聲音，請檢查上方麥克風選項');
-  };
-  mediaRecorder.start(250);
-
-  if (readAlongMode === 'timed') {
-    // 定速提詞跟讀（與父母錄音相同的平滑高亮節奏）
-    const tokens = getCurrentTrack().tokens;
-    const readableIndices = [];
-    tokens.forEach((t, i) => { if (!t.isBreak && !t.isPunct) readableIndices.push(i); });
-    const rate = SPEEDS[speedIdx].rate;
-    lastKidTimings = {};
-    const kidStartTime = performance.now();
-    let step = 0;
-
-    function stepKidHighlight() {
-      if (!isReadingAlong) return;
-      if (step >= readableIndices.length) {
-        triggerStarCelebration();
-        setTimeout(() => stopReadAlong(), 450);
-        return;
-      }
-      const tokIdx = readableIndices.at(step);
-      const tokText = tokens.at(tokIdx).text || '';
-      const charCount = Math.max(1, tokText.trim().length);
-      const baseMs = /^[A-Za-z0-9]/.test(tokText) ? 950 : (650 + charCount * 240);
-      const stepMs = Math.round(baseMs / rate);
-
-      const nowSec = (performance.now() - kidStartTime) / 1000;
-      lastKidTimings[tokIdx] = [Math.max(0, Math.round((nowSec - 0.05) * 1000) / 1000), Math.round((nowSec + stepMs / 1000 + 0.05) * 1000) / 1000];
-      highlightToken(tokIdx);
-      step++;
-      kidGuidedTimer = setTimeout(stepKidHighlight, stepMs);
-    }
-    stepKidHighlight();
-  } else {
-    // 語音識別追蹤跟讀
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.lang = getCurrentTrack().lang || 'zh-HK';
-      recognition.continuous = true; recognition.interimResults = true;
-      recognition.onresult = (e) => {
-        let text = '';
-        for (let i = e.resultIndex; i < e.results.length; i++) text += e.results[i].transcript;
-        matchSpokenText(text.toLowerCase());
-      };
-      recognition.onend = () => { if (isReadingAlong) recognition.start(); };
-      recognition.start();
-    }
-  }
-}
-
-function matchSpokenText(spoken) {
-  const tokens = getCurrentTrack().tokens; let checked = 0;
-  const sKey = `text_${SCRIPT_PREFS[scriptIdx].id}`;
-  for (let i = readCursor; i < tokens.length && checked < 3; i++) {
-    if (tokens[i].isPunct || tokens[i].isBreak) continue;
-    checked++;
-    const targetWord = (tokens[i][sKey] || tokens[i].text).toLowerCase().trim();
-    if (spoken.includes(targetWord) || spoken.includes(tokens[i].text.toLowerCase().trim())) {
-      highlightToken(i); advanceToNextReadableToken(i + 1); break;
-    }
-  }
-}
-
-function advanceToNextReadableToken(startIdx) {
-  const tokens = getCurrentTrack().tokens; let next = startIdx;
-  while (next < tokens.length && (tokens[next].isPunct || tokens[next].isBreak)) next++;
-  readCursor = next;
-  if (readCursor < tokens.length) {
-    highlightToken(readCursor);
-  } else {
-    triggerStarCelebration();
-    setTimeout(() => stopReadAlong(), 450);
-  }
-}
-
-function stopReadAlong() {
-  if (!isReadingAlong) return;
-  isReadingAlong = false;
-  clearTimeout(kidGuidedTimer);
-  releaseWakeLock();
-  clearHighlight();
-  btnReadAlong.classList.remove('recording'); btnReadAlong.querySelector('.label').textContent = tUI('readAlong'); setRecordingLock('none');
-  if (recognition) { recognition.onend = null; recognition.stop(); }
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-}
+function stopReadAlong() { if (typeof window.stopReadAlong === 'function') window.stopReadAlong(); }
+function startReadAlong() { if (typeof window.startReadAlong === 'function') window.startReadAlong(); }
 
 
 document.getElementById('btn-save-kid-db').addEventListener('click', async () => {
@@ -1667,7 +1499,7 @@ document.addEventListener('click', (e) => {
   if (!recordPanel || recordPanel.classList.contains('hidden')) return;
   const dlgModal = document.getElementById('modal-dialog');
   if (dlgModal && !dlgModal.classList.contains('hidden')) return;
-  if (!recordPanel.contains(e.target) && !btnReadAlong.contains(e.target)) {
+  const _raEl = document.getElementById('btn-read-along'); if (!recordPanel.contains(e.target) && (!_raEl || !_raEl.contains(e.target))) {
     recordedAudioEl.pause();
     recordPanel.classList.add('hidden');
   }

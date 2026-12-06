@@ -55,7 +55,7 @@ PluginManager.define('story_progression', (() => {
   }
 
   window.StoryStepRegistry.registerStep({ id: 'listen', pluginId: null, order: 10, btnId: 'btn-play-tts', labels: { hk: '聽故事', cn: '听故事', en: 'Listen' }, icons: { active: '🎧', locked: '🔒' } });
-  window.StoryStepRegistry.registerStep({ id: 'read', pluginId: null, order: 20, btnId: 'btn-read-along', labels: { hk: '自己讀', cn: '自己读', en: 'Read Along' }, icons: { active: '🎤', locked: '🔒' } });
+  window.StoryStepRegistry.registerStep({ id: 'read', pluginId: 'read_along', order: 20, btnId: 'btn-read-along', labels: { hk: '自己讀', cn: '自己读', en: 'Read Along' }, icons: { active: '🎤', locked: '🔒' } });
 
   const isEnabled = () => typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('story_progression');
   const getCurVoiceId = () => (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && VOICE_PREFS.at(voiceIdx)) ? VOICE_PREFS.at(voiceIdx).id : 'hk';

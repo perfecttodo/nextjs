@@ -163,7 +163,7 @@ PluginManager.define('quiz_exam', (() => {
   try { window.dispatchEvent(new CustomEvent('reading:quiz-registry-ready')); } catch (e) {}
 
   function ensureQuizButton() {
-    const readBtn = document.getElementById('btn-read-along');
+    const readBtn = document.getElementById('btn-read-along') || document.getElementById('btn-play-tts');
     if (!readBtn || !readBtn.parentElement) return;
     let qBtn = document.getElementById('btn-story-quiz');
     if (!qBtn) {
