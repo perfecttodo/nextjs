@@ -6,6 +6,26 @@ PluginManager.define('read_along', (() => {
   let mediaRecorder = null;
   let audioChunks = [];
   let readCursor = 0;
+  let readSeenTokens = new Set();
+  function finishReadAlongWithAntiCheat(totalReadableCount) {
+    const ratio = totalReadableCount > 0 ? (readSeenTokens.size / totalReadableCount) : 1;
+    if (totalReadableCount >= 6 && ratio < 0.80) {
+      if (typeof CustomUI !== "undefined") {
+        CustomUI.showToast(t("⚠️ 剛才跳過了部分字詞喔！請完整朗讀故事才能過關！", "⚠️ 刚才跳过了部分字词哦！请完整朗读故事才能过关！", "⚠️ Some words were skipped! Read the full story to pass!"));
+      }
+      restartHighlightFromToken(0);
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("reading:step-completed", { detail: { stepId: "read" } }));
+    if (typeof triggerStarCelebration === "function") triggerStarCelebration();
+    setTimeout(() => stopReadAlong(), 450);
+  }
+
+
+  let timedReadableIndices = [];
+  let timedCurrentStep = 0;
+  let timedStartTime = 0;
+  let activeCurMode = 'timed';
 
   window.isReadingAlong = false;
 
@@ -81,12 +101,80 @@ PluginManager.define('read_along', (() => {
     while (next < tokens.length && (tokens[next].isPunct || tokens[next].isBreak)) next++;
     readCursor = next;
     if (readCursor < tokens.length) {
+      readSeenTokens.add(readCursor);
       if (typeof highlightToken === 'function') highlightToken(readCursor);
     } else {
-      if (typeof triggerStarCelebration === 'function') triggerStarCelebration();
-      setTimeout(() => stopReadAlong(), 450);
+      const totalReadable = tokens.filter(tk => !tk.isBreak && !tk.isPunct).length;
+      finishReadAlongWithAntiCheat(totalReadable);
     }
   }
+
+  function runTimedHighlightStep() {
+    if (!window.isReadingAlong) return;
+    if (timedCurrentStep >= timedReadableIndices.length) {
+      finishReadAlongWithAntiCheat(timedReadableIndices.length);
+      return;
+    }
+
+    const tokens = getCurrentTrack().tokens;
+    const rate = typeof SPEEDS !== 'undefined' && typeof speedIdx !== 'undefined' ? SPEEDS[speedIdx].rate : 1;
+    const tokIdx = timedReadableIndices.at(timedCurrentStep);
+    const tokText = tokens.at(tokIdx)?.text || '';
+    const charCount = Math.max(1, tokText.trim().length);
+    const baseMs = /^[A-Za-z0-9]/.test(tokText) ? 950 : (650 + charCount * 240);
+    const stepMs = Math.round(baseMs / rate);
+
+    const nowSec = (performance.now() - timedStartTime) / 1000;
+    window.lastKidTimings[tokIdx] = [
+      Math.max(0, Math.round((nowSec - 0.05) * 1000) / 1000),
+      Math.round((nowSec + stepMs / 1000 + 0.05) * 1000) / 1000
+    ];
+
+    readSeenTokens.add(tokIdx);
+    if (typeof highlightToken === 'function') highlightToken(tokIdx);
+    timedCurrentStep++;
+    kidGuidedTimer = setTimeout(runTimedHighlightStep, stepMs);
+  }
+
+  function restartHighlightFromToken(clickedIdx) {
+    if (!window.isReadingAlong || typeof getCurrentTrack !== 'function') return;
+    const tokens = getCurrentTrack().tokens;
+    if (!tokens || clickedIdx < 0 || clickedIdx >= tokens.length) return;
+
+    let targetIdx = clickedIdx;
+    while (targetIdx < tokens.length && (tokens[targetIdx].isPunct || tokens[targetIdx].isBreak)) {
+      targetIdx++;
+    }
+    if (targetIdx >= tokens.length) return;
+
+    if (activeCurMode === 'timed') {
+      clearTimeout(kidGuidedTimer);
+      const foundStep = timedReadableIndices.indexOf(targetIdx);
+      if (foundStep !== -1) {
+        timedCurrentStep = foundStep;
+        runTimedHighlightStep();
+      }
+    } else {
+      advanceToNextReadableToken(targetIdx);
+    }
+  }
+
+  function handleTokenClickCapture(e) {
+    if (!window.isReadingAlong) return;
+    const tokenEl = e.target.closest('[data-idx], [data-token-idx], .token');
+    if (!tokenEl) return;
+
+    let idxStr = tokenEl.dataset.idx ?? tokenEl.dataset.tokenIdx;
+    if (idxStr === undefined && tokenEl.id && /^tok-\d+$/.test(tokenEl.id)) {
+      idxStr = tokenEl.id.replace('tok-', '');
+    }
+
+    const tokIdx = parseInt(idxStr, 10);
+    if (!Number.isNaN(tokIdx)) {
+      restartHighlightFromToken(tokIdx);
+    }
+  }
+
   async function startReadAlong() {
     const btn = ensureReadAlongButton();
     if (!btn) return;
@@ -97,6 +185,7 @@ PluginManager.define('read_along', (() => {
     if (recPanel) recPanel.classList.add('hidden');
 
     readCursor = 0;
+    readSeenTokens.clear();
     window.isReadingAlong = true;
     if (typeof requestWakeLock === 'function') requestWakeLock();
     btn.classList.add('recording');
@@ -134,13 +223,13 @@ PluginManager.define('read_along', (() => {
     }
 
     btn.querySelector('.label').textContent = typeof tUI === 'function' ? tUI('finishRead') : t('⏹️ 完成朗讀', '⏹️ 完成朗读', '⏹️ Finish');
-    const curMode = typeof readAlongMode !== 'undefined' ? readAlongMode : 'timed';
+    activeCurMode = typeof readAlongMode !== 'undefined' ? readAlongMode : (localStorage.getItem('reading_readAlongMode') || 'timed');
     if (statusText) {
-      statusText.textContent = curMode === 'timed'
-        ? t('🔴 正在跟讀錄音... 跟著黃色高亮慢慢讀（讀完自動結束）', '🔴 正在跟读录音... 跟着黄色高亮慢慢读（读完自动结束）', '🔴 Recording... Follow the yellow highlight')
+      statusText.textContent = activeCurMode === 'timed'
+        ? t('🔴 正在跟讀錄音... 跟著黃色高亮慢慢讀（點擊字詞可重讀）', '🔴 正在跟读录音... 跟着黄色高亮慢慢读（点击字词可重读）', '🔴 Recording... Tap any word to restart from it')
         : t('🎤 語音識別跟讀中... 讀出高亮字詞會自動跳下一個', '🎤 语音识别跟读中... 读出高亮字词会自动跳下一个', '🎤 Speech recognition active...');
     }
-    if (curMode !== 'timed') advanceToNextReadableToken(0);
+    if (activeCurMode !== 'timed') advanceToNextReadableToken(0);
 
     mediaRecorder = new MediaRecorder(stream);
     audioChunks = [];
@@ -173,38 +262,15 @@ PluginManager.define('read_along', (() => {
       }
     };
     mediaRecorder.start(250);
-    if (curMode === 'timed') {
+
+    if (activeCurMode === 'timed') {
       const tokens = getCurrentTrack().tokens;
-      const readableIndices = [];
-      tokens.forEach((tk, i) => { if (!tk.isBreak && !tk.isPunct) readableIndices.push(i); });
-      const rate = SPEEDS[speedIdx].rate;
+      timedReadableIndices = [];
+      tokens.forEach((tk, i) => { if (!tk.isBreak && !tk.isPunct) timedReadableIndices.push(i); });
       window.lastKidTimings = {};
-      const kidStartTime = performance.now();
-      let step = 0;
-
-      function stepKidHighlight() {
-        if (!window.isReadingAlong) return;
-        if (step >= readableIndices.length) {
-          if (typeof triggerStarCelebration === 'function') triggerStarCelebration();
-          setTimeout(() => stopReadAlong(), 450);
-          return;
-        }
-        const tokIdx = readableIndices.at(step);
-        const tokText = tokens.at(tokIdx).text || '';
-        const charCount = Math.max(1, tokText.trim().length);
-        const baseMs = /^[A-Za-z0-9]/.test(tokText) ? 950 : (650 + charCount * 240);
-        const stepMs = Math.round(baseMs / rate);
-
-        const nowSec = (performance.now() - kidStartTime) / 1000;
-        window.lastKidTimings[tokIdx] = [
-          Math.max(0, Math.round((nowSec - 0.05) * 1000) / 1000),
-          Math.round((nowSec + stepMs / 1000 + 0.05) * 1000) / 1000
-        ];
-        if (typeof highlightToken === 'function') highlightToken(tokIdx);
-        step++;
-        kidGuidedTimer = setTimeout(stepKidHighlight, stepMs);
-      }
-      stepKidHighlight();
+      timedStartTime = performance.now();
+      timedCurrentStep = 0;
+      runTimedHighlightStep();
     } else {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
@@ -273,8 +339,21 @@ PluginManager.define('read_along', (() => {
   }
 
   return {
-    mount: () => { ensureReadAlongButton(); bindModeButtonOnce(); syncReadModeUI(); toggleReadModeSettingRow(true); registerStepToProgression(); },
-    unmount: () => { stopReadAlong(); if (window.StoryStepRegistry?.unregisterStep) window.StoryStepRegistry.unregisterStep('read'); document.getElementById('btn-read-along')?.remove(); toggleReadModeSettingRow(false); },
+    mount: () => {
+      ensureReadAlongButton();
+      bindModeButtonOnce();
+      syncReadModeUI();
+      toggleReadModeSettingRow(true);
+      registerStepToProgression();
+      document.addEventListener('click', handleTokenClickCapture, true);
+    },
+    unmount: () => {
+      document.removeEventListener('click', handleTokenClickCapture, true);
+      stopReadAlong();
+      if (window.StoryStepRegistry?.unregisterStep) window.StoryStepRegistry.unregisterStep('read');
+      document.getElementById('btn-read-along')?.remove();
+      toggleReadModeSettingRow(false);
+    },
     onStoryOpen: () => { stopReadAlong(); ensureReadAlongButton(); },
     onSettingsRender: () => { bindModeButtonOnce(); syncReadModeUI(); toggleReadModeSettingRow(true); },
     onLangChange: () => { ensureReadAlongButton(); syncReadModeUI(); }
