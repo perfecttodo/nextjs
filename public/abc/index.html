@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ABC 消消樂 · Letter Blast</title>
+    <title>字母舒壓消 · Pop ABC</title>
     <style>
         body { touch-action: none; user-select: none; -webkit-user-select: none; 
             display: flex; 
@@ -226,7 +226,7 @@ body {
         
         <!-- Start Screen -->
         <div id="start-screen">
-            <h1 style="background:linear-gradient(135deg,#fff 20%,#38bdf8 60%,#fde047 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 12px rgba(56,189,248,0.45));line-height:1.25;">ABC 消消樂<br><span style="font-size:0.55em;letter-spacing:2px;">Letter Blast</span></h1>
+            <h1 style="background:linear-gradient(135deg,#fff 20%,#38bdf8 60%,#fde047 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 12px rgba(56,189,248,0.45));line-height:1.25;">字母舒壓消<br><span style="font-size:0.55em;letter-spacing:2px;">Pop ABC</span></h1>
             <button id="start-button">Start Game</button>
   
         </div>
@@ -915,16 +915,16 @@ window.addEventListener("load", () => {
         ctx.textAlign = "center";
         ctx.fillText("NEXT", bx + boxSize / 2, by - 8);
 
-        if (nextBrick) {
-            ctx.fillStyle = nextBrick.color;
+        const nb = window._syncedNextBrick || nextBrick; if (nb) {
+            ctx.fillStyle = nb.color;
             ctx.fillRect(bx, by, boxSize, boxSize);
             ctx.fillStyle = "rgba(255,255,255,0.25)";
             ctx.fillRect(bx + 2, by + 2, boxSize - 4, boxSize * 0.22);
             ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5;
             ctx.font = "bold 24px Arial"; ctx.textBaseline = "middle";
-            ctx.strokeText(nextBrick.letter, bx + boxSize / 2, by + boxSize / 2);
+            ctx.strokeText(nb.letter, bx + boxSize / 2, by + boxSize / 2);
             ctx.fillStyle = "#fff";
-            ctx.fillText(nextBrick.letter, bx + boxSize / 2, by + boxSize / 2);
+            ctx.fillText(nb.letter, bx + boxSize / 2, by + boxSize / 2);
         }
 
         // 繪製消除得分飄字動畫
@@ -1392,5 +1392,127 @@ body {
     border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
 }
 </style>
+
+<script id="collision-juice">
+(function() {
+    let ripples = [];
+    let paddleBounce = 0;
+
+    // 1. 攔截方塊落地/碰撞：產生衝擊波光環、落地火花與擋板回彈
+    const prevPlace = placeBrick;
+    placeBrick = function() {
+        const cx = brickX * gridSize + gridSize / 2;
+        const cy = (brickY + 1) * gridSize;
+        const col = currentBrick ? currentBrick.color : "#38bdf8";
+
+        // 落地擴散光環
+        ripples.push({ x: cx, y: cy, r: 10, maxR: gridSize * 1.35, color: col, alpha: 0.9, lw: 4 });
+        // 落地微火花
+        for (let i = 0; i < 8; i++) {
+            particles.push({
+                x: cx + (Math.random() - 0.5) * gridSize * 0.6,
+                y: cy - 4,
+                vx: (Math.random() - 0.5) * 6,
+                vy: -Math.random() * 4 - 1,
+                radius: Math.random() * 3 + 1.5,
+                color: "#ffffff",
+                life: 24 + Math.floor(Math.random() * 12)
+            });
+        }
+        // 若撞擊在擋板高度附近，觸發擋板受擊回彈
+        if (Math.abs(cy - paddleY) <= gridSize * 0.6) {
+            paddleBounce = 6;
+        }
+        prevPlace();
+    };
+
+    // 2. 消除配對時加入金色大能量光環
+    const prevCelebrate = celebrateMatch;
+    celebrateMatch = function(letter) {
+        highlightPositions.forEach(pos => {
+            ripples.push({
+                x: pos.x * gridSize + gridSize / 2,
+                y: pos.y * gridSize + gridSize / 2,
+                r: 15,
+                maxR: gridSize * 2.1,
+                color: "#fde047",
+                alpha: 1.0,
+                lw: 6
+            });
+        });
+        prevCelebrate(letter);
+    };
+
+    // 3. 繪製所有衝擊波光環
+    const prevDrawParticles = drawParticles;
+    drawParticles = function() {
+        prevDrawParticles();
+        ctx.save();
+        ripples.forEach(rp => {
+            ctx.beginPath();
+            ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+            ctx.strokeStyle = rp.color;
+            ctx.globalAlpha = Math.max(0, rp.alpha);
+            ctx.lineWidth = rp.lw;
+            ctx.stroke();
+            rp.r += (rp.maxR - rp.r) * 0.18;
+            rp.alpha -= 0.045;
+        });
+        ripples = ripples.filter(rp => rp.alpha > 0);
+        ctx.restore();
+    };
+
+    // 4. 擋板受擊發光與微幅下沉動畫
+    const prevDrawPaddle = drawPaddle;
+    drawPaddle = function() {
+        if (paddleBounce > 0) {
+            ctx.save();
+            ctx.translate(0, paddleBounce * 0.7);
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 18;
+            prevDrawPaddle();
+            ctx.restore();
+            paddleBounce *= 0.75;
+            if (paddleBounce < 0.3) paddleBounce = 0;
+        } else {
+            prevDrawPaddle();
+        }
+    };
+})();
+</script>
+
+<script id="sync-next-brick">
+(function() {
+    // 1. 獨立的智能隨機生成底層函式（包含 42% 場上已有字母加成）
+    function makeSmartBrick() {
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        let letter = letters[Math.floor(Math.random() * letters.length)];
+        if (typeof grid !== "undefined" && Math.random() < 0.42) {
+            const onBoard = [];
+            for (let y = 0; y < rows; y++) {
+                for (let x = 0; x < cols; x++) {
+                    if (grid[y][x]) onBoard.push(grid[y][x].letter);
+                }
+            }
+            if (onBoard.length > 0) {
+                letter = onBoard[Math.floor(Math.random() * onBoard.length)];
+            }
+        }
+        return { letter, color: getRandomColor() };
+    }
+
+    // 2. 讓 pregenNext 永遠先用 makeSmartBrick() 生成，保證 NEXT 顯示與實際掉落 100% 一致
+    let queueNext = makeSmartBrick();
+    generateBrick = function() {
+        const current = queueNext;
+        queueNext = makeSmartBrick();
+        window._syncedNextBrick = queueNext;
+        return current;
+    };
+
+    // 3. 同步更新右上角 NEXT 預覽窗讀取的變數
+    currentBrick = generateBrick();
+})();
+</script>
 </body>
 </html>
