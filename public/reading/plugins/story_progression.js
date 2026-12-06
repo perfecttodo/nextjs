@@ -544,12 +544,17 @@ PluginManager.define('story_progression', (() => {
         const tokRatio = totalToks > 0 ? (seenTokenIndices.size / totalToks) : 1;
         const dur = audioEl && isFinite(audioEl.duration) ? audioEl.duration : 0;
         const timeIncomplete = (dur > 3 && validListenedSec < dur * 0.80);
-        const tokIncomplete = (totalToks >= 6 && tokRatio < 0.85);
+        const tokIncomplete = tokRatio < 0.85;
         if (timeIncomplete || tokIncomplete) {
           resetListenTracker(cur.id);
           if (audioEl) { try { audioEl.currentTime = 0; } catch (e) {} }
           if (typeof CustomUI !== 'undefined') {
-            CustomUI.showToast(t('🎧 剛才跳過了部分段落喔！請完整聽完故事再解鎖「自己讀」吧！', '🎧 刚才跳过了部分段落哦！请完整听完故事再解锁「自己读」吧！', '🎧 Some parts were skipped! Please listen to the full story to unlock!'));
+            const msg = t('🎧 剛才跳過了部分段落喔！請完整聽完故事再解鎖「自己讀」吧！', '🎧 刚才跳过了部分段落哦！请完整听完故事再解锁「自己读」吧！', '🎧 Some parts were skipped! Please listen to the full story to unlock!') + 
+            '\tokRatio:'+tokRatio
+            +'\n:totalToks'+totalToks
+            +'\n:tokIncomplete'+tokIncomplete
+            +'\n:dur'+dur;
+            CustomUI.showToast(msg);
           }
           return;
         }

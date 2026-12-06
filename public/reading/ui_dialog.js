@@ -9,7 +9,7 @@ const CustomUI = (() => {
     if (el) el.classList.remove('show');
   }
 
-  function showToast(msg, duration = 1800) {
+  function showToast(msg, duration = 3000) {
     const el = document.getElementById('custom-toast');
     if (!el) return;
     const ms = (typeof duration === 'number' && duration > 0) ? duration : 1800;
