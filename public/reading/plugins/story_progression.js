@@ -347,21 +347,25 @@ PluginManager.define('story_progression', (() => {
   let seenTokenIndices = new Set();
   function resetTokenTracker() { seenTokenIndices = new Set(); }
 
-  const contentNode = document.getElementById('story-content');
-  if (contentNode && !contentNode.__spTokObs) {
-    contentNode.__spTokObs = true;
-    new MutationObserver((muts) => {
-      for (const m of muts) {
-        const el = m.target;
-        if (el && el.classList && el.classList.contains('token') && el.classList.contains('active')) {
-          seenTokenIndices.add(el.dataset.idx || el);
+  function ensureTokenObserver() {
+    const contentNode = document.getElementById('story-content');
+    if (contentNode && !contentNode.__spTokObs) {
+      contentNode.__spTokObs = true;
+      new MutationObserver((muts) => {
+        for (const m of muts) {
+          const el = m.target;
+          if (el && el.classList && el.classList.contains('token') && !el.classList.contains('punct') &&
+              (el.classList.contains('active') || el.classList.contains('sentence-active'))) {
+            seenTokenIndices.add(el.dataset.idx || el);
+          }
         }
-      }
-    }).observe(contentNode, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      }).observe(contentNode, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    }
   }
+  ensureTokenObserver();
 
   function resetListenTracker(sid = '') {
-    resetTokenTracker();
+    ensureTokenObserver(); resetTokenTracker();
     listenTrackSid = sid;
     validListenedSec = 0;
     lastAudioPos = 0;
@@ -539,7 +543,7 @@ PluginManager.define('story_progression', (() => {
         const totalToks = document.querySelectorAll('#story-content .token:not(.punct)').length;
         const tokRatio = totalToks > 0 ? (seenTokenIndices.size / totalToks) : 1;
         const dur = audioEl && isFinite(audioEl.duration) ? audioEl.duration : 0;
-        const tokIncomplete = tokRatio < 0.85;
+        const tokIncomplete = totalToks > 0 && tokRatio < 0.60;
         if (tokIncomplete) {
           resetListenTracker(cur.id);
           if (audioEl) { try { audioEl.currentTime = 0; } catch (e) {} }
