@@ -1052,8 +1052,18 @@ function highlightSentenceRange(startIdx, endIdx, focusIdx) {
   if (focusEl) focusEl.classList.add('active');
 }
 
-function stopReadAlong() { if (typeof window.stopReadAlong === 'function') window.stopReadAlong(); }
-function startReadAlong() { if (typeof window.startReadAlong === 'function') window.startReadAlong(); }
+function stopReadAlong() {
+  if (typeof window.stopReadAlong === 'function' && window.stopReadAlong !== stopReadAlong) {
+    window.stopReadAlong();
+  } else {
+    window.isReadingAlong = false;
+  }
+}
+function startReadAlong() {
+  if (typeof window.startReadAlong === 'function' && window.startReadAlong !== startReadAlong) {
+    window.startReadAlong();
+  }
+}
 
 
 document.getElementById('btn-save-kid-db').addEventListener('click', async () => {

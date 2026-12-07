@@ -180,7 +180,7 @@ const PluginManager = (() => {
   const registry = new Map(); // id -> { meta, instance, loaded, loadingPromise }
 
   function saveState() {
-    localStorage.setItem(STATE_KEY, JSON.stringify(enabledMap));
+    localStorage.setItem(STATE_KEY, JSON.stringify(enabledMap)); window.dispatchEvent(new CustomEvent('reading:steps-changed'));
   }
 
   function registerMeta(meta) {

@@ -145,7 +145,13 @@ PluginManager.define('story_progression', (() => {
     }
     return true;
   };
-  window.isQuizStepLockedForUI = (sid) => isEnabled() && getCfg().mode === 'sequential' && !!sid && !isStepCompleted(sid, 'read');
+  window.isQuizStepLockedForUI = (sid) => {
+    if (!isEnabled() || getCfg().mode !== 'sequential' || !sid) return false;
+    const steps = window.StoryStepRegistry.getActiveSteps();
+    const qIdx = steps.findIndex(s => s.id === 'quiz');
+    const prevStep = qIdx > 0 ? steps[qIdx - 1] : null;
+    return !!(prevStep && !isStepCompleted(sid, prevStep.id));
+  };
   window.isStoryLockedForUI = (sid) => isEnabled() && !!getStoryLockStatus(sid).locked;
   window.checkStoryCanOpen = (sid) => {
     const st = getStoryLockStatus(sid);
