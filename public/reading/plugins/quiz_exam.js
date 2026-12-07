@@ -297,10 +297,30 @@ PluginManager.define('quiz_exam', (() => {
     try { window.dispatchEvent(new CustomEvent('reading:quiz-btn-ready')); } catch (e) {}
   }
 
+  function bindMemberSwitchSync() {
+    if (typeof FamilyManager === 'undefined' || FamilyManager.__qzMemberHooked) return;
+    FamilyManager.__qzMemberHooked = true;
+    ['setActiveMember', 'addMember', 'deleteMember'].forEach(fnName => {
+      if (typeof FamilyManager[fnName] === 'function') {
+        const orig = FamilyManager[fnName].bind(FamilyManager);
+        FamilyManager[fnName] = (...args) => {
+          const res = orig(...args);
+          setTimeout(() => {
+            closeHubDock();
+            ensureQuizButton();
+            window.dispatchEvent(new CustomEvent('reading:steps-changed'));
+          }, 30);
+          return res;
+        };
+      }
+    });
+  }
+  bindMemberSwitchSync();
+
   return {
-    mount: () => { ensureQuizButton(); setTimeout(ensureQuizButton, 120); if (window.StoryStepRegistry) window.StoryStepRegistry.registerStep({ id: 'quiz', pluginId: 'quiz_exam', order: 30, btnId: 'btn-story-quiz', labels: { hk: '測驗', cn: '测验', en: 'Quiz' }, icons: { active: '📝', locked: '🔒' } }); },
+    mount: () => { bindMemberSwitchSync(); ensureQuizButton(); setTimeout(ensureQuizButton, 120); if (window.StoryStepRegistry) window.StoryStepRegistry.registerStep({ id: 'quiz', pluginId: 'quiz_exam', order: 30, btnId: 'btn-story-quiz', labels: { hk: '測驗', cn: '测验', en: 'Quiz' }, icons: { active: '📝', locked: '🔒' } }); },
     unmount: () => { if (window.StoryStepRegistry) window.StoryStepRegistry.unregisterStep('quiz'); closeHubDock(); document.getElementById('btn-story-quiz')?.remove(); },
-    onStoryOpen: () => { closeHubDock(); ensureQuizButton(); setTimeout(ensureQuizButton, 120); },
+    onStoryOpen: () => { bindMemberSwitchSync(); closeHubDock(); ensureQuizButton(); setTimeout(ensureQuizButton, 120); },
     onLangChange: () => { ensureQuizButton(); if (document.getElementById('quiz-exam-dock')) renderHubDock(); }
   };
 })());

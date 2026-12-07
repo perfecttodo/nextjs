@@ -522,7 +522,11 @@ PluginManager.define('story_progression', (() => {
 
     const gridEl = document.getElementById('story-grid');
     if (gridEl) new MutationObserver(() => refreshAllCardsLockUI()).observe(gridEl, { childList: true });
-    window.addEventListener('reading:steps-changed', () => { injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); });
+    window.addEventListener('reading:steps-changed', () => { injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks();
+    setTimeout(() => {
+      document.querySelectorAll('[data-sp-state]').forEach(el => delete el.dataset.spState);
+      syncReaderActionLocks();
+    }, 80); });
     window.addEventListener('reading:quiz-btn-ready', () => syncReaderActionLocks());
     window.addEventListener('reading:step-completed', (e) => {
       const stepId = e && e.detail && e.detail.stepId, cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
