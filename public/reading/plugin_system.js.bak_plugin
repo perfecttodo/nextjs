@@ -1,0 +1,335 @@
+const PluginManager = (() => {
+
+  // ==================== 測驗母子插件一體化分組卡片（Unified Grouped Card） ====================
+  function organizeQuizPluginTree() {
+    const body = document.getElementById('adv-settings-body');
+    if (!body) return;
+
+    const parentBtn = body.querySelector("button[onclick*=\"'quiz_exam'\"]");
+    const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
+    if (!parentRow) return;
+
+    const childIds = ['quiz_fill_blank', 'handwriting_practice', 'quiz_audio_match'];
+    const childRows = [];
+    childIds.forEach(cid => {
+      const btn = body.querySelector(`button[onclick*="'${cid}'"]`);
+      const r = btn ? btn.closest('.setting-row') : null;
+      if (r) childRows.push({ id: cid, row: r, btn });
+    });
+    if (childRows.length === 0) return;
+
+    const parentOn = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('quiz_exam') : true;
+    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
+    const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    const lang = vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    const t = (hk, cn, en) => lang === 'en' ? en : (lang === 'cn' ? cn : hk);
+
+    // 隱藏原始冗餘子插件行與舊子設定框（全部收斂進統一分組卡片）
+    childRows.forEach(({ row }) => { row.style.display = 'none'; });
+    ['quiz-plugin-subopt', 'hw-plugin-subopt', 'qam-plugin-subopt'].forEach(sid => {
+      const el = document.getElementById(sid);
+      if (el) el.style.display = 'none';
+    });
+
+    // 1. 讓總控主行與下方分組列表融為同一張完整的圓角卡片
+    parentRow.style.marginBottom = '0';
+    parentRow.style.borderBottomLeftRadius = '0';
+    parentRow.style.borderBottomRightRadius = '0';
+    parentRow.style.borderBottom = 'none';
+
+    let groupBox = document.getElementById('quiz-children-tree-box');
+    if (!groupBox) {
+      groupBox = document.createElement('div');
+      groupBox.id = 'quiz-children-tree-box';
+      parentRow.insertAdjacentElement('afterend', groupBox);
+    }
+
+    const pStyle = getComputedStyle(parentRow);
+    const parentBg = (pStyle.backgroundColor && pStyle.backgroundColor !== 'rgba(0, 0, 0, 0)') ? pStyle.backgroundColor : '#FFFDF7';
+    const parentBorder = pStyle.borderColor || '#FDE68A';
+    groupBox.style.cssText = [
+      'margin: 0 0 12px 0',
+      'padding: 2px 14px 6px 14px',
+      'background: ' + parentBg,
+      'border: 1.5px solid ' + parentBorder,
+      'border-top: 1px dashed rgba(217, 119, 6, 0.25)',
+      'border-radius: 0 0 14px 14px',
+      'opacity: ' + (parentOn ? '1' : '0.55'),
+      'pointer-events: ' + (parentOn ? 'auto' : 'none')
+    ].join(';');
+
+    const itemsMeta = [
+      {
+        id: 'quiz_fill_blank',
+        title: t('🔤 詞彙填空', '🔤 词汇填空', '🔤 Fill-in Blank'),
+        getVal: () => localStorage.getItem('reading_quiz_difficulty_v1') || 'normal',
+        setVal: (v) => localStorage.setItem('reading_quiz_difficulty_v1', v),
+        opts: [
+          { v: 'easy', l: t('3空', '3空', '3W') },
+          { v: 'normal', l: t('4空', '4空', '4W') },
+          { v: 'hard', l: t('6空', '6空', '6W') }
+        ]
+      },
+      {
+        id: 'handwriting_practice',
+        title: t('✍️ 筆順寫字', '✍️ 笔顺写字', '✍️ Handwriting'),
+        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_hw_plugin_cfg_v1') || '{}').wordCount || 3); } catch (e) { return '3'; } },
+        setVal: (v) => { try { localStorage.setItem('reading_hw_plugin_cfg_v1', JSON.stringify({ wordCount: Number(v) })); } catch (e) {} },
+        opts: [
+          { v: '2', l: '2' + t('組', '组', 'G') },
+          { v: '3', l: '3' + t('組', '组', 'G') },
+          { v: '4', l: '4' + t('組', '组', 'G') }
+        ]
+      },
+      {
+        id: 'quiz_audio_match',
+        title: t('🎧 聽音辨字詞', '🎧 听音辨字词', '🎧 Audio Match'),
+        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_qam_cfg_v1') || '{}').qCount || 3); } catch (e) { return '3'; } },
+        setVal: (v) => { try { localStorage.setItem('reading_qam_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch (e) {} },
+        opts: [
+          { v: '3', l: '3' + t('題', '题', 'Q') },
+          { v: '5', l: '5' + t('題', '题', 'Q') }
+        ]
+      }
+    ];
+
+    const bankSpeakOn = localStorage.getItem('reading_quiz_bank_speak_v1') !== 'false';
+
+    groupBox.innerHTML = itemsMeta.map((item, idx) => {
+      const isOn = PluginManager.isEnabled && PluginManager.isEnabled(item.id);
+      const curV = item.getVal();
+      const isLast = idx === itemsMeta.length - 1;
+      const segHtml = isOn ? (
+        '<div style="display:inline-flex;background:rgba(245, 158, 11, 0.12);padding:2px;border-radius:8px;margin-right:8px;">' +
+          item.opts.map(o => {
+            const active = curV === o.v;
+            return '<button type="button" data-grp-opt="' + item.id + ':' + o.v + '" style="border:none;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;background:' + (active ? '#FFFFFF' : 'transparent') + ';color:' + (active ? '#D97706' : '#64748B') + ';box-shadow:' + (active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none') + ';">' + o.l + '</button>';
+          }).join('') +
+        '</div>'
+      ) : '';
+
+      const subChildHtml = (item.id === 'quiz_fill_blank' && isOn) ? (
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 2px 8px 16px;border-bottom:' + (isLast ? 'none' : '1px solid rgba(217, 119, 6, 0.14)') + ';gap:8px;">' +
+          '<span style="font-size:12px;font-weight:700;color:#92400E;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><span style="color:#D97706;font-weight:900;">└─</span> ' + t('🔊 點擊詞庫發音', '🔊 点击词库发音', '🔊 Speak Word Bank') + '</span>' +
+          '<button type="button" id="qz-bank-speak-sw" style="width:36px;height:20px;border-radius:99px;border:none;padding:2px;cursor:pointer;background:' + (bankSpeakOn ? '#10B981' : '#CBD5E1') + ';display:inline-flex;align-items:center;justify-content:' + (bankSpeakOn ? 'flex-end' : 'flex-start') + ';transition:all 0.15s;">' +
+            '<span style="width:16px;height:16px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.2);"></span>' +
+          '</button>' +
+        '</div>'
+      ) : '';
+
+      const rowBorderBottom = (subChildHtml || isLast) ? 'none' : '1px solid rgba(217, 119, 6, 0.14)';
+      const rowPadBottom = subChildHtml ? '4px' : '9px';
+
+      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 2px ' + rowPadBottom + ' 2px;border-bottom:' + rowBorderBottom + ';gap:8px;">' +
+        '<span style="font-size:13px;font-weight:700;color:' + (isOn ? '#1E293B' : '#94A3B8') + ';white-space:nowrap;">' + item.title + '</span>' +
+        '<div style="display:flex;align-items:center;">' +
+          segHtml +
+          '<button type="button" data-grp-sw="' + item.id + '" style="width:42px;height:24px;border-radius:99px;border:none;padding:2px;cursor:pointer;background:' + (isOn ? '#F59E0B' : '#CBD5E1') + ';display:inline-flex;align-items:center;justify-content:' + (isOn ? 'flex-end' : 'flex-start') + ';transition:all 0.15s;">' +
+            '<span style="width:20px;height:20px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,0.2);"></span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' + subChildHtml;
+    }).join('');
+
+    groupBox.querySelectorAll('[data-grp-opt]').forEach(b => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const [tid, val] = b.dataset.grpOpt.split(':');
+        const meta = itemsMeta.find(m => m.id === tid);
+        if (meta) { meta.setVal(val); organizeQuizPluginTree(); }
+      };
+    });
+
+    const bsBtn = groupBox.querySelector('#qz-bank-speak-sw');
+    if (bsBtn) {
+      bsBtn.onclick = (e) => {
+        e.stopPropagation();
+        const nextOn = localStorage.getItem('reading_quiz_bank_speak_v1') === 'false';
+        localStorage.setItem('reading_quiz_bank_speak_v1', nextOn ? 'true' : 'false');
+        organizeQuizPluginTree();
+      };
+    }
+
+    groupBox.querySelectorAll('[data-grp-sw]').forEach(b => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const tid = b.dataset.grpSw;
+        const origBtn = childRows.find(c => c.id === tid)?.btn;
+        if (origBtn) origBtn.click();
+      };
+    });
+  }
+  const STATE_KEY = 'reading_plugins_enabled_v1';
+  let enabledMap = {};
+  try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
+  ['quiz_exam', 'story_progression', 'read_along', 'quiz_fill_blank', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
+    if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
+      enabledMap[pid] = true;
+    }
+  });
+
+  // 兼容舊版 localStorage 狀態遷移
+  if (localStorage.getItem('reading_watermark') === 'true' && enabledMap.watermark === undefined) {
+    enabledMap.watermark = true;
+  }
+  try {
+    const oldGd = JSON.parse(localStorage.getItem('reading_gdrive_cfg_v1') || '{}');
+    if (oldGd.enabled && enabledMap.gdrive === undefined) enabledMap.gdrive = true;
+  } catch (e) {}
+
+  const registry = new Map(); // id -> { meta, instance, loaded, loadingPromise }
+
+  function saveState() {
+    localStorage.setItem(STATE_KEY, JSON.stringify(enabledMap));
+  }
+
+  function registerMeta(meta) {
+    if (registry.has(meta.id)) return;
+    registry.set(meta.id, { meta, instance: null, loaded: false, loadingPromise: null });
+    if (enabledMap[meta.id]) {
+      enable(meta.id, true);
+    }
+  }
+
+  function define(id, pluginImpl) {
+    const entry = registry.get(id);
+    if (!entry) return;
+    entry.instance = pluginImpl;
+    entry.loaded = true;
+    if (enabledMap[id] && typeof pluginImpl.mount === 'function') {
+      pluginImpl.mount(getContext());
+    }
+  }
+
+  function getContext() {
+  
+
+  return {
+      getSlot: (name) => document.querySelector(`[data-plugin-slot="${name}"]`),
+      showToast: (msg, ms) => typeof CustomUI !== 'undefined' && CustomUI.showToast(msg, ms),
+      showPrompt: (opts) => typeof CustomUI !== 'undefined' ? CustomUI.showPrompt(opts) : Promise.resolve(null),
+      getLangKey: () => {
+        if (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && VOICE_PREFS.at(voiceIdx)?.id === 'en') return 'en';
+        if (typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined') return SCRIPT_PREFS.at(scriptIdx)?.id || 'hk';
+        return 'hk';
+      }
+    };
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src + (src.includes('?') ? '&_t=' : '?v=') + Date.now();
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  async function enable(id, silent = false) {
+    const entry = registry.get(id);
+    if (!entry) return;
+    enabledMap[id] = true;
+    saveState();
+
+    if (!entry.loaded) {
+      if (!entry.loadingPromise) {
+        entry.loadingPromise = loadScript(entry.meta.src).catch((err) => {
+          entry.loadingPromise = null;
+          enabledMap[id] = false;
+          saveState();
+          renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
+          if (!silent) getContext().showToast(`⚠️ 插件「${getTitle(entry.meta)}」載入失敗`);
+          throw err;
+        });
+      }
+      await entry.loadingPromise;
+    } else if (entry.instance && typeof entry.instance.mount === 'function') {
+      entry.instance.mount(getContext());
+    }
+    renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
+    if (!silent) getContext().showToast(`✅ 已啟用插件：${getTitle(entry.meta)}`);
+  }
+
+  function disable(id) {
+    const entry = registry.get(id);
+    if (!entry) return;
+    enabledMap[id] = false;
+    saveState();
+    if (entry.loaded && entry.instance && typeof entry.instance.unmount === 'function') {
+      entry.instance.unmount(getContext());
+    }
+    renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
+    getContext().showToast(`⏹️ 已停用插件：${getTitle(entry.meta)}`);
+  }
+
+  function toggle(id) {
+    if (enabledMap[id]) disable(id);
+    else enable(id);
+  }
+
+  function getTitle(meta) {
+    const lang = getContext().getLangKey();
+    return (meta.titles && meta.titles[lang]) || meta.titles?.hk || meta.id;
+  }
+
+  function getDesc(meta) {
+    const lang = getContext().getLangKey();
+    return (meta.descs && meta.descs[lang]) || meta.descs?.hk || '';
+  }
+
+    let advSettingsExpanded = localStorage.getItem('reading_adv_settings_open') === 'true';
+
+  function renderSettingsSection() {
+    const host = document.getElementById('plugin-settings-container');
+    if (!host) return;
+    const lang = getContext().getLangKey();
+    const headerTxt = lang === 'en' ? '⚙️ Advanced Settings' : (lang === 'cn' ? '⚙️ 高级设置' : '⚙️ 高級設定');
+    const toggleTxt = advSettingsExpanded
+      ? (lang === 'en' ? 'Hide ▲' : '收起 ▲')
+      : (lang === 'en' ? 'Expand ▼' : (lang === 'cn' ? '展开 ▼' : '展開 ▼'));
+
+    let html = `<div style="margin-top:14px;padding-top:12px;border-top:2px dashed #FDE68A;text-align:left;">
+      <div id="adv-settings-toggle-hdr" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;padding:4px 0;">
+        <span style="font-size:15px;font-weight:900;color:#78350F;">${headerTxt}</span>
+        <span style="font-size:12px;color:#92400E;font-weight:bold;padding:2px 8px;border-radius:99px;background:#FEF3C7;">${toggleTxt}</span>
+      </div>
+      <div id="adv-settings-body" style="display:${advSettingsExpanded ? 'block' : 'none'};margin-top:8px;">`;
+
+    for (const [id, entry] of registry.entries()) {
+      const on = !!enabledMap[id];
+      const btnTxt = on ? (lang === 'en' ? 'Enabled' : (lang === 'cn' ? '已启用' : '已啟用')) : (lang === 'en' ? 'Enable' : (lang === 'cn' ? '启用' : '啟用'));
+      html += `
+        <div class="setting-row" style="align-items:center;gap:10px;padding:8px 0;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:15px;font-weight:800;color:#1E293B;">${getTitle(entry.meta)}</div>
+            <div style="font-size:12px;color:#92400E;line-height:1.4;">${getDesc(entry.meta)}</div>
+          </div>
+          <button type="button" class="btn-speed" style="flex-shrink:0;background:${on ? '#0284C7' : '#FEF3C7'};color:${on ? '#FFF' : '#92400E'};border-color:${on ? '#0284C7' : '#CBD5E1'};" onclick="PluginManager.toggle('${id}')">${btnTxt}</button>
+        </div>`;
+    }
+    html += `</div></div>`;
+    host.innerHTML = html;
+
+    const hdr = document.getElementById('adv-settings-toggle-hdr');
+    if (hdr) {
+      hdr.onclick = () => {
+        advSettingsExpanded = !advSettingsExpanded;
+        localStorage.setItem('reading_adv_settings_open', advSettingsExpanded ? 'true' : 'false');
+        renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
+      };
+    }
+    notifyHook('onSettingsRender'); setTimeout(organizeQuizPluginTree, 10);
+  }
+
+  function notifyHook(hookName, payload) {
+    for (const [id, entry] of registry.entries()) {
+      if (enabledMap[id] && entry.loaded && entry.instance && typeof entry.instance[hookName] === 'function') {
+        entry.instance[hookName](payload, getContext());
+      }
+    }
+  }
+
+  return { registerMeta, define, enable, disable, toggle, isEnabled: (id) => !!enabledMap[id], renderSettingsSection, notifyHook };
+})();
