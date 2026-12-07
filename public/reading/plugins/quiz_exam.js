@@ -78,7 +78,96 @@ PluginManager.define('quiz_exam', (() => {
       getMountContainer: () => document.getElementById('quiz-subtask-body')
     };
   }
+  function renderAllPassedCelebration() {
+    document.getElementById('quiz-celebration-mask')?.remove();
+    closeHubDock();
+    try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('stage_clear', true); } catch (e) {}
+
+    if (!document.getElementById('qz-cel-modal-style')) {
+      const st = document.createElement('style');
+      st.id = 'qz-cel-modal-style';
+      st.textContent = `
+        @keyframes qzCelPopIn {
+          0% { opacity: 0; transform: scale(0.82) translateY(16px); }
+          70% { opacity: 1; transform: scale(1.03) translateY(-2px); }
+          100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes qzTrophyBounce {
+          0%, 100% { transform: translateY(0) scale(1); }
+          50% { transform: translateY(-6px) scale(1.08); }
+        }
+      `;
+      document.head.appendChild(st);
+    }
+
+    const curSt = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+    const stTitle = curSt ? ((typeof getDisplayTitle === 'function') ? getDisplayTitle(curSt) : (curSt.title || '')) : '';
+    const langNow = getLang();
+    const tasks = window.QuizTaskRegistry.getActiveTasks();
+    const badgesHtml = tasks.map(tk => {
+      const lbl = (tk.labels && (tk.labels[langNow] || tk.labels.hk)) || tk.id;
+      return '<span style="display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:99px;background:#DCFCE7;color:#15803D;border:1px solid #86EFAC;font-size:12px;font-weight:800;">✅ ' + lbl + '</span>';
+    }).join('');
+
+    const mask = document.createElement('div');
+    mask.id = 'quiz-celebration-mask';
+    mask.style.cssText = 'position:fixed;inset:0;z-index:12000;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;touch-action:none;';
+
+    // 攔截遮罩區域外的點擊與觸控穿透，確保用戶只能點擊卡片內的操作按鈕
+    mask.addEventListener('click', (e) => {
+      if (e.target === mask) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    });
+
+    mask.innerHTML =
+      '<div style="width:100%;max-width:400px;text-align:center;padding:24px 18px 20px 18px;background:linear-gradient(180deg,#FFFDF7 0%,#FEF3C7 100%);border:3px solid #F59E0B;border-radius:24px;box-shadow:0 20px 48px rgba(15,23,42,0.38);animation:qzCelPopIn 0.38s cubic-bezier(0.22,1,0.36,1) forwards;">' +
+        '<div style="font-size:54px;line-height:1.1;margin-bottom:8px;display:inline-block;animation:qzTrophyBounce 1.4s ease-in-out infinite;">🏆🎉⭐</div>' +
+        '<div style="font-size:21px;font-weight:900;color:#78350F;margin-bottom:6px;">' +
+          t('太棒了！全部測驗過關！', '太棒了！全部测验过关！', 'Awesome! All Quizzes Passed!') +
+        '</div>' +
+        (stTitle ? '<div style="font-size:14px;font-weight:800;color:#B45309;margin-bottom:14px;">《' + stTitle + '》</div>' : '') +
+        '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:20px;">' + badgesHtml + '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:10px;">' +
+          '<button type="button" id="qz-cel-home" style="width:100%;padding:13px 16px;border-radius:14px;border:none;background:#F59E0B;color:#FFFFFF;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(217,119,6,0.35);">🏠 ' +
+            t('返回主頁選書', '返回主页选书', 'Back to Home') +
+          '</button>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<button type="button" id="qz-cel-next" style="flex:1;padding:11px 12px;border-radius:12px;border:2px solid #16A34A;background:#DCFCE7;color:#15803D;font-size:14px;font-weight:900;cursor:pointer;">📖 ' +
+              t('下一篇故事', '下一篇故事', 'Next Story') +
+            '</button>' +
+            '<button type="button" id="qz-cel-retry" style="flex:1;padding:11px 12px;border-radius:12px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#475569;font-size:14px;font-weight:800;cursor:pointer;">🔄 ' +
+              t('再練一次', '再练一次', 'Retry') +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(mask);
+
+    mask.querySelector('#qz-cel-home').onclick = () => {
+      window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } }));
+      mask.remove();
+      document.getElementById('btn-back')?.click();
+    };
+    mask.querySelector('#qz-cel-next').onclick = () => {
+      mask.remove();
+      const nextBtn = document.getElementById('btn-next-story');
+      if (nextBtn) nextBtn.click();
+      else document.getElementById('btn-back')?.click();
+    };
+    mask.querySelector('#qz-cel-retry').onclick = () => {
+      mask.remove();
+      window.QuizTaskRegistry.resetSession();
+      renderHubDock();
+      const first = window.QuizTaskRegistry.getActiveTasks()[0];
+      if (first) activateTask(first.id);
+    };
+  }
+
   function closeHubDock() {
+    document.getElementById('quiz-celebration-mask')?.remove();
     window.QuizTaskRegistry?.getActiveTasks().forEach(tk => { if (typeof tk.stop === 'function') tk.stop(); });
     document.getElementById('quiz-exam-dock')?.remove();
   }
@@ -113,6 +202,8 @@ PluginManager.define('quiz_exam', (() => {
               if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('✅ 已完成本項！自動切換至下一項測驗...', '✅ 已完成本项！自动切换至下一项测验...', '✅ Done! Moving to next quiz task...'));
               setTimeout(() => activateTask(next.id), 350);
             }
+          } else {
+            setTimeout(() => renderAllPassedCelebration(), 260);
           }
         },
         onCancel: () => renderHubDock()
@@ -177,7 +268,7 @@ PluginManager.define('quiz_exam', (() => {
         const curSt = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
         if (typeof window.isQuizStepLockedForUI === 'function' && curSt && curSt.id && window.isQuizStepLockedForUI(curSt.id)) {
           try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('locked_bump', true); } catch (e) {}
-          if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先點擊「🎤 自己讀」完成朗讀，即可解鎖測驗！', '🔒 请先点击「🎤 自己读」完成朗讀，即可解锁测验！', '🔒 Finish "Read Along" first!'));
+          if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🔒 請先完成前置閱讀步驟，即可解鎖測驗！', '🔒 请先完成前置阅读步骤，即可解锁测验！', '🔒 Finish previous reading step first!'));
           return;
         }
         const tasks = window.QuizTaskRegistry.getActiveTasks();

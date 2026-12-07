@@ -308,6 +308,7 @@ PluginManager.define('story_progression', (() => {
     if (!prog.steps[stepId].includes(sid)) prog.steps[stepId].push(sid);
     all[uid] = prog; saveDoneMap(all);
     const nowPassed = isStoryPassed(sid);
+    document.querySelectorAll('[data-sp-card-tag]').forEach(el => delete el.dataset.spCardTag);
     refreshAllCardsLockUI();
     syncReaderActionLocks();
     if (!wasPassed && nowPassed) {
@@ -437,6 +438,7 @@ PluginManager.define('story_progression', (() => {
     }
 
     injectSubSettings();
+    document.querySelectorAll('[data-sp-card-tag]').forEach(el => delete el.dataset.spCardTag);
     refreshAllCardsLockUI();
     syncReaderActionLocks();
   }
@@ -524,7 +526,21 @@ PluginManager.define('story_progression', (() => {
     window.addEventListener('reading:quiz-btn-ready', () => syncReaderActionLocks());
     window.addEventListener('reading:step-completed', (e) => {
       const stepId = e && e.detail && e.detail.stepId, cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
-      if (stepId && cur && cur.id) recordStepDone(cur.id, stepId);
+      if (stepId && cur && cur.id) {
+        recordStepDone(cur.id, stepId);
+        document.querySelectorAll('[data-sp-card-tag]').forEach(el => delete el.dataset.spCardTag);
+        refreshAllCardsLockUI();
+      }
+    });
+    document.getElementById('btn-back')?.addEventListener('click', () => {
+      setTimeout(() => {
+        document.querySelectorAll('[data-sp-card-tag]').forEach(el => delete el.dataset.spCardTag);
+        if (typeof renderStoryList === 'function' && Array.isArray(window.allStories)) {
+          const curLv = typeof selectedLevel !== 'undefined' ? selectedLevel : 1;
+          renderStoryList(window.allStories.filter(s => Number(s.level || 1) === Number(curLv)));
+        }
+        refreshAllCardsLockUI();
+      }, 40);
     });
   }
 
