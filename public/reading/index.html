@@ -7,8 +7,10 @@
   <meta name="theme-color" content="#FFFBEB" />
   <title>快樂小讀者</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./style.css?v=1796520740" />
-  </head>
+  <link rel="stylesheet" href="./style.css?v=1796737270" />
+  <style>#btn-pref-voice, #btn-pref-script { display: none !important; }</style>
+<style>#btn-pref-voice, #btn-pref-script, #btn-reader-voice, #btn-reader-script { display: none !important; }</style>
+</head>
 <body>
   <main id="view-list" class="view active">
     <header class="top-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -16,8 +18,9 @@
       <div class="pref-bar" style="display:flex;gap:8px;flex-wrap:wrap;">
         <button id="btn-open-guide" class="btn-speed" style="border-color:#0EA5E9;background:#F0F9FF;color:#0369A1;">❓ 指南</button>
         <button id="btn-open-manager" class="btn-speed" style="border-color:#F43F5E;background:#FFF1F2;color:#BE123C;">🗂️ 錄音庫</button>
-        <button id="btn-pref-voice" class="btn-speed">🗣️ 粵語</button>
-        <button id="btn-pref-script" class="btn-speed">🔤 港澳繁</button>
+        <button id="btn-pref-combined" type="button" class="btn-speed" style="border-color:#8B5CF6;background:#F5F3FF;color:#5B21B6;font-weight:800;display:inline-flex;align-items:center;gap:4px;">🗣️ 粵語 · 港澳繁 ▾</button>
+        <button id="btn-pref-voice" class="btn-speed" style="display:none !important;">🗣️ 粵語</button>
+        <button id="btn-pref-script" class="btn-speed" style="display:none !important;">🔤 港澳繁</button>
       </div>
     </header>
             <div id="family-bar" class="family-bar"></div>
@@ -99,8 +102,14 @@
       </div>
       <div class="settings-grid">
         <div style="font-size:11px;font-weight:800;color:#B45309;letter-spacing:0.5px;margin:2px 0 3px;">📖 閱讀與視覺</div>
-        <div class="setting-row"><label>🗣️ 朗讀語音</label><button id="btn-reader-voice" class="btn-speed" style="border-color:#8B5CF6;background:#F5F3FF;color:#5B21B6;">🗣️ 粵語</button></div>
-        <div class="setting-row"><label>🔤 顯示字形</label><button id="btn-reader-script" class="btn-speed" style="border-color:#EC4899;background:#FDF2F8;color:#9D174D;">🔤 港澳繁</button></div>
+        <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:7px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label>🗣️ 朗讀語音與字形</label>
+            <button id="btn-reader-voice" class="btn-speed" style="display:none !important;">🗣️ 粵語</button>
+            <button id="btn-reader-script" class="btn-speed" style="display:none !important;">🔤 港澳繁</button>
+          </div>
+          <div id="settings-voice-script-box" style="display:flex;flex-direction:column;gap:6px;width:100%;"></div>
+        </div>
         <div class="setting-row"><label id="lbl-font-size">🔠 字詞大小</label><button id="btn-font-size" class="btn-speed" style="border-color:#6366F1;background:#EEF2FF;color:#4338CA;">🔠 標準</button></div>
         <div style="font-size:11px;font-weight:800;color:#B45309;letter-spacing:0.5px;margin:8px 0 3px;">🎧 朗讀與互動</div>
         <div class="setting-row"><label>🐇 朗讀語速</label><button id="btn-speed" class="btn-speed">🐇 1.0x</button></div>
@@ -172,14 +181,14 @@
     </div>
   </div>
 
-  <script src="./sound_fx.js?v=1796520740"></script>
-  <script src="./ui_dialog.js?v=1796520740"></script>
-  <script src="./family.js?v=1796520740"></script>
-  <script src="./i18n.js?v=1796520740"></script>
-  <script src="./parent_voice.js?v=1796520740"></script>
-  <script src="./plugin_system.js?v=1796520740"></script>
-  <script src="./listen_story.js?v=1"></script>
-  <script src="./app.js?v=1796520740"></script>
+  <script src="./sound_fx.js?v=1796737270"></script>
+  <script src="./ui_dialog.js?v=1796737270"></script>
+  <script src="./family.js?v=1796737270"></script>
+  <script src="./i18n.js?v=1796737270"></script>
+  <script src="./parent_voice.js?v=1796737270"></script>
+  <script src="./plugin_system.js?v=1796737270"></script>
+  <script src="./listen_story.js?v=1796737270"></script>
+  <script src="./app.js?v=1796737270"></script>
 
 </body>
 </html>

@@ -1869,3 +1869,381 @@ if (typeof PluginManager !== 'undefined') {
   readerView.addEventListener('scroll', updateProgress, { passive: true });
   window.addEventListener('scroll', updateProgress, { passive: true });
 })();
+
+
+// ==================== 首頁「語音 + 字體」合併複合選擇器 ====================
+(function initCombinedPrefControl() {
+  if (typeof document === 'undefined' || window.__combinedPrefInit) return;
+  window.__combinedPrefInit = true;
+
+  function syncCombinedLabel() {
+    const comboBtn = document.getElementById('btn-pref-combined');
+    const vBtn = document.getElementById('btn-pref-voice');
+    const sBtn = document.getElementById('btn-pref-script');
+    if (!comboBtn || !vBtn || !sBtn) return;
+    const vText = (vBtn.textContent || '🗣️ 粵語').trim();
+    const sRaw = (sBtn.textContent || '🔤 港澳繁').replace(/^🔤\s*/, '').trim();
+    const isEn = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && VOICE_PREFS.at(voiceIdx)?.id === 'en');
+    comboBtn.textContent = isEn ? `${vText} ▾` : `${vText} · ${sRaw} ▾`;
+  }
+
+  function closePopover() {
+    document.getElementById('pref-combined-popover')?.remove();
+  }
+
+  function openPopover(anchorBtn) {
+    if (document.getElementById('pref-combined-popover')) {
+      closePopover();
+      return;
+    }
+    const pop = document.createElement('div');
+    pop.id = 'pref-combined-popover';
+    pop.style.cssText = 'position:fixed;z-index:10500;background:#FFFDF7;border:2px solid #DDD6FE;border-radius:18px;box-shadow:0 12px 32px rgba(91,33,182,0.18);padding:12px;width:270px;max-width:92vw;';
+
+    const rect = anchorBtn.getBoundingClientRect();
+    const topPos = Math.min(window.innerHeight - 230, rect.bottom + 8);
+    const rightPos = Math.max(12, window.innerWidth - rect.right);
+    pop.style.top = topPos + 'px';
+    pop.style.right = rightPos + 'px';
+
+    const curVIdx = typeof voiceIdx !== 'undefined' ? voiceIdx : 0;
+    const curSIdx = typeof scriptIdx !== 'undefined' ? scriptIdx : 0;
+    const voices = typeof VOICE_PREFS !== 'undefined' ? VOICE_PREFS : [
+      { id: 'hk', label: '🗣️ 粵語' }, { id: 'tw', label: '🗣️ 國語' }, { id: 'cn', label: '🗣️ 普通話' }, { id: 'en', label: '🗣️ English' }
+    ];
+    const scripts = typeof SCRIPT_PREFS !== 'undefined' ? SCRIPT_PREFS : [
+      { id: 'hk', label: '🔤 港澳繁' }, { id: 'tw', label: '🔤 台灣繁' }, { id: 'cn', label: '🔤 簡體' }
+    ];
+    const isEn = voices[curVIdx]?.id === 'en';
+
+    const vBtnsHtml = voices.map((v, idx) => {
+      const active = idx === curVIdx;
+      return `<button type="button" data-comb-v="${idx}" style="padding:7px 8px;border-radius:11px;border:1.5px solid ${active ? '#7C3AED' : '#E2E8F0'};background:${active ? '#7C3AED' : '#FFFFFF'};color:${active ? '#FFFFFF' : '#334155'};font-size:13px;font-weight:800;cursor:pointer;">${v.label}</button>`;
+    }).join('');
+
+    const sBtnsHtml = scripts.map((s, idx) => {
+      const active = idx === curSIdx;
+      const lbl = s.label.replace(/^🔤\s*/, '');
+      return `<button type="button" data-comb-s="${idx}" style="flex:1;padding:7px 6px;border-radius:11px;border:1.5px solid ${active ? '#0EA5E9' : '#E2E8F0'};background:${active ? '#0284C7' : '#FFFFFF'};color:${active ? '#FFFFFF' : '#334155'};font-size:13px;font-weight:800;cursor:pointer;">${lbl}</button>`;
+    }).join('');
+
+    pop.innerHTML = `
+      <div style="font-size:11px;font-weight:800;color:#6D28D9;margin-bottom:6px;">🗣️ 選擇朗讀語音</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:${isEn ? '0' : '10px'};">${vBtnsHtml}</div>
+      ${isEn ? '' : `
+        <div style="font-size:11px;font-weight:800;color:#0369A1;margin-bottom:6px;border-top:1px dashed #E2E8F0;padding-top:8px;">🔤 選擇顯示字體</div>
+        <div style="display:flex;gap:6px;">${sBtnsHtml}</div>
+      `}
+    `;
+
+    document.body.appendChild(pop);
+
+    pop.querySelectorAll('[data-comb-v]').forEach(btn => {
+      btn.onclick = () => {
+        const targetIdx = Number(btn.dataset.combV);
+        const vBtn = document.getElementById('btn-pref-voice');
+        if (typeof voiceIdx !== 'undefined' && vBtn) {
+          const total = voices.length;
+          const steps = (targetIdx - voiceIdx + total) % total;
+          for (let i = 0; i < steps; i++) vBtn.click();
+        }
+        syncCombinedLabel();
+        closePopover();
+        setTimeout(() => { const cb = document.getElementById('btn-pref-combined'); if (cb) openPopover(cb); }, 30);
+      };
+    });
+
+    pop.querySelectorAll('[data-comb-s]').forEach(btn => {
+      btn.onclick = () => {
+        const targetIdx = Number(btn.dataset.combS);
+        const sBtn = document.getElementById('btn-pref-script');
+        if (typeof scriptIdx !== 'undefined' && sBtn) {
+          const total = scripts.length;
+          const steps = (targetIdx - scriptIdx + total) % total;
+          for (let i = 0; i < steps; i++) sBtn.click();
+        }
+        syncCombinedLabel();
+        closePopover();
+      };
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const comboBtn = e.target.closest('#btn-pref-combined');
+    if (comboBtn) {
+      e.stopPropagation();
+      openPopover(comboBtn);
+      return;
+    }
+    if (!e.target.closest('#pref-combined-popover')) {
+      closePopover();
+    }
+  });
+
+  const bindObservers = () => {
+    syncCombinedLabel();
+    ['btn-pref-voice', 'btn-pref-script'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) new MutationObserver(syncCombinedLabel).observe(el, { childList: true, characterData: true, subtree: true });
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindObservers);
+  else bindObservers();
+})();
+
+
+// ==================== 閱讀器「語音 + 語速」分段膠囊與頂部三合一快選面板 ====================
+(function initReaderSpeedAndVoiceUpgrade() {
+  if (typeof document === 'undefined' || window.__readerSpeedVoiceUpgraded) return;
+  window.__readerSpeedVoiceUpgraded = true;
+
+  // 1. 將設定彈窗內的 #btn-speed 升級為直觀的分段膠囊切換組（自動適配現有語速檔位）
+  function upgradeSettingsSpeedControl() {
+    const speedBtn = document.getElementById('btn-speed');
+    if (!speedBtn || speedBtn.dataset.segUpgraded === '1') return;
+    speedBtn.dataset.segUpgraded = '1';
+    speedBtn.style.display = 'none';
+
+    const segWrap = document.createElement('div');
+    segWrap.id = 'btn-speed-segmented';
+    segWrap.style.cssText = 'display:inline-flex;background:#F1F5F9;padding:3px;border-radius:12px;border:1.5px solid #E2E8F0;gap:3px;';
+
+    const speeds = (typeof SPEED_PREFS !== 'undefined' && Array.isArray(SPEED_PREFS))
+      ? SPEED_PREFS
+      : [{ rate: 0.8, label: '🐢 0.8x' }, { rate: 1.0, label: '🐇 1.0x' }];
+
+    speeds.forEach((sp, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.segSpeedIdx = String(idx);
+      b.textContent = sp.label || `${sp.rate}x`;
+      b.style.cssText = 'padding:5px 11px;border-radius:9px;border:none;font-size:13px;font-weight:800;cursor:pointer;transition:all 0.15s;';
+      b.onclick = () => {
+        if (typeof speedIdx !== 'undefined') {
+          const total = speeds.length;
+          const steps = (idx - speedIdx + total) % total;
+          for (let i = 0; i < steps; i++) speedBtn.click();
+        } else {
+          speedBtn.click();
+        }
+        syncSegmentedState();
+      };
+      segWrap.appendChild(b);
+    });
+
+    speedBtn.insertAdjacentElement('afterend', segWrap);
+
+    function syncSegmentedState() {
+      const curText = (speedBtn.textContent || '').trim();
+      segWrap.querySelectorAll('button').forEach((btn, idx) => {
+        const active = (typeof speedIdx !== 'undefined') ? (speedIdx === idx) : curText.includes(btn.textContent.replace(/^[^0-9.]*/, ''));
+        btn.style.background = active ? '#FFFFFF' : 'transparent';
+        btn.style.color = active ? '#0F172A' : '#64748B';
+        btn.style.boxShadow = active ? '0 2px 6px rgba(15,23,42,0.1)' : 'none';
+      });
+    }
+
+    syncSegmentedState();
+    new MutationObserver(syncSegmentedState).observe(speedBtn, { childList: true, characterData: true, subtree: true });
+  }
+
+  // 2. 將閱讀器頂部 #header-status-pill 升級為可點擊的三合一快選按鈕，並隱藏重複的 #q-voice / #q-speed
+  function upgradeReaderHeaderPill() {
+    const pill = document.getElementById('header-status-pill');
+    if (!pill || pill.dataset.pillUpgraded === '1') return;
+    pill.dataset.pillUpgraded = '1';
+    pill.style.cursor = 'pointer';
+    pill.style.userSelect = 'none';
+    pill.style.display = 'inline-flex';
+    pill.style.alignItems = 'center';
+    pill.style.gap = '4px';
+    pill.title = '點擊快速切換語音、字體與語速';
+
+    ['q-voice', 'q-speed'].forEach(qid => {
+      const qEl = document.getElementById(qid);
+      if (qEl) qEl.style.setProperty('display', 'none', 'important');
+    });
+
+    const ensureArrow = () => {
+      if (!pill.textContent.includes('▾')) {
+        pill.textContent = pill.textContent.trim() + ' ▾';
+      }
+    };
+    ensureArrow();
+    new MutationObserver(ensureArrow).observe(pill, { childList: true, characterData: true, subtree: true });
+
+    pill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const existing = document.getElementById('reader-quick-popover');
+      if (existing) { existing.remove(); return; }
+
+      const pop = document.createElement('div');
+      pop.id = 'reader-quick-popover';
+      pop.style.cssText = 'position:fixed;z-index:10600;background:#FFFDF7;border:2px solid #FDE68A;border-radius:18px;box-shadow:0 12px 32px rgba(120,53,15,0.18);padding:12px;width:276px;max-width:92vw;';
+      const rect = pill.getBoundingClientRect();
+      pop.style.top = (rect.bottom + 8) + 'px';
+      pop.style.left = Math.max(12, Math.min(window.innerWidth - 288, rect.left + rect.width / 2 - 138)) + 'px';
+
+      const voices = typeof VOICE_PREFS !== 'undefined' ? VOICE_PREFS : [{ id: 'hk', label: '🗣️ 粵語' }, { id: 'tw', label: '🗣️ 國語' }, { id: 'cn', label: '🗣️ 普通話' }, { id: 'en', label: '🗣️ English' }];
+      const scripts = typeof SCRIPT_PREFS !== 'undefined' ? SCRIPT_PREFS : [{ id: 'hk', label: '🔤 港澳繁' }, { id: 'tw', label: '🔤 台灣繁' }, { id: 'cn', label: '🔤 簡體' }];
+      const speeds = (typeof SPEED_PREFS !== 'undefined' && Array.isArray(SPEED_PREFS)) ? SPEED_PREFS : [{ rate: 0.8, label: '🐢 0.8x' }, { rate: 1.0, label: '🐇 1.0x' }];
+
+      const curV = typeof voiceIdx !== 'undefined' ? voiceIdx : 0;
+      const curS = typeof scriptIdx !== 'undefined' ? scriptIdx : 0;
+      const curSp = typeof speedIdx !== 'undefined' ? speedIdx : 0;
+      const isEn = voices[curV]?.id === 'en';
+
+      pop.innerHTML = `
+        <div style="font-size:11px;font-weight:800;color:#6D28D9;margin-bottom:5px;">🗣️ 朗讀語音</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:9px;">
+          ${voices.map((v, i) => `<button type="button" data-rq-v="${i}" style="padding:6px;border-radius:10px;border:1.5px solid ${i === curV ? '#7C3AED' : '#E2E8F0'};background:${i === curV ? '#7C3AED' : '#FFF'};color:${i === curV ? '#FFF' : '#334155'};font-size:12px;font-weight:800;cursor:pointer;">${v.label}</button>`).join('')}
+        </div>
+        ${isEn ? '' : `
+          <div style="font-size:11px;font-weight:800;color:#0369A1;margin-bottom:5px;border-top:1px dashed #E2E8F0;padding-top:7px;">🔤 顯示字形</div>
+          <div style="display:flex;gap:5px;margin-bottom:9px;">
+            ${scripts.map((s, i) => `<button type="button" data-rq-s="${i}" style="flex:1;padding:6px 4px;border-radius:10px;border:1.5px solid ${i === curS ? '#0284C7' : '#E2E8F0'};background:${i === curS ? '#0284C7' : '#FFF'};color:${i === curS ? '#FFF' : '#334155'};font-size:12px;font-weight:800;cursor:pointer;">${s.label.replace(/^🔤\s*/, '')}</button>`).join('')}
+          </div>
+        `}
+        <div style="font-size:11px;font-weight:800;color:#B45309;margin-bottom:5px;border-top:1px dashed #E2E8F0;padding-top:7px;">🐇 朗讀語速</div>
+        <div style="display:flex;gap:5px;">
+          ${speeds.map((sp, i) => `<button type="button" data-rq-sp="${i}" style="flex:1;padding:6px;border-radius:10px;border:1.5px solid ${i === curSp ? '#D97706' : '#E2E8F0'};background:${i === curSp ? '#F59E0B' : '#FFF'};color:${i === curSp ? '#FFF' : '#334155'};font-size:12px;font-weight:800;cursor:pointer;">${sp.label || sp.rate + 'x'}</button>`).join('')}
+        </div>
+      `;
+
+      document.body.appendChild(pop);
+
+      pop.querySelectorAll('[data-rq-v]').forEach(b => b.onclick = () => {
+        const target = Number(b.dataset.rqV);
+        const btn = document.getElementById('btn-reader-voice') || document.getElementById('btn-pref-voice');
+        if (btn && typeof voiceIdx !== 'undefined') {
+          const steps = (target - voiceIdx + voices.length) % voices.length;
+          for (let k = 0; k < steps; k++) btn.click();
+        }
+        pop.remove();
+      });
+
+      pop.querySelectorAll('[data-rq-s]').forEach(b => b.onclick = () => {
+        const target = Number(b.dataset.rqS);
+        const btn = document.getElementById('btn-reader-script') || document.getElementById('btn-pref-script');
+        if (btn && typeof scriptIdx !== 'undefined') {
+          const steps = (target - scriptIdx + scripts.length) % scripts.length;
+          for (let k = 0; k < steps; k++) btn.click();
+        }
+        pop.remove();
+      });
+
+      pop.querySelectorAll('[data-rq-sp]').forEach(b => b.onclick = () => {
+        const target = Number(b.dataset.rqSp);
+        const btn = document.getElementById('btn-speed');
+        if (btn && typeof speedIdx !== 'undefined') {
+          const steps = (target - speedIdx + speeds.length) % speeds.length;
+          for (let k = 0; k < steps; k++) btn.click();
+        }
+        pop.remove();
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#reader-quick-popover') && !e.target.closest('#header-status-pill')) {
+        document.getElementById('reader-quick-popover')?.remove();
+      }
+    });
+  }
+
+  const init = () => {
+    upgradeSettingsSpeedControl();
+    upgradeReaderHeaderPill();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+// ==================== 設定面板「朗讀語音 + 顯示字形」雙排分段膠囊合併 ====================
+(function renderSettingsVoiceScriptBox() {
+  if (typeof document === 'undefined' || window.__settingsVoiceScriptBoxRendered) return;
+  window.__settingsVoiceScriptBoxRendered = true;
+
+  function build() {
+    const vBtn = document.getElementById('btn-reader-voice');
+    const sBtn = document.getElementById('btn-reader-script');
+    const box = document.getElementById('settings-voice-script-box');
+    if (!vBtn || !sBtn || !box || box.dataset.ready === '1') return;
+    box.dataset.ready = '1';
+
+    const voices = typeof VOICE_PREFS !== 'undefined' ? VOICE_PREFS : [
+      { id: 'hk', label: '🗣️ 粵語' }, { id: 'tw', label: '🗣️ 國語' }, { id: 'cn', label: '🗣️ 普通話' }, { id: 'en', label: '🗣️ English' }
+    ];
+    const scripts = typeof SCRIPT_PREFS !== 'undefined' ? SCRIPT_PREFS : [
+      { id: 'hk', label: '🔤 港澳繁' }, { id: 'tw', label: '🔤 台灣繁' }, { id: 'cn', label: '🔤 簡體' }
+    ];
+
+    const vSeg = document.createElement('div');
+    vSeg.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);background:#F5F3FF;padding:3px;border-radius:11px;border:1.5px solid #DDD6FE;gap:3px;';
+    voices.forEach((v, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = v.label.replace(/^🗣️\s*/, '');
+      b.style.cssText = 'padding:6px 4px;border-radius:8px;border:none;font-size:12px;font-weight:800;cursor:pointer;transition:all 0.15s;white-space:nowrap;';
+      b.onclick = () => {
+        if (typeof voiceIdx !== 'undefined') {
+          const steps = (idx - voiceIdx + voices.length) % voices.length;
+          for (let i = 0; i < steps; i++) vBtn.click();
+        } else {
+          vBtn.click();
+        }
+        sync();
+      };
+      vSeg.appendChild(b);
+    });
+
+    const sSeg = document.createElement('div');
+    sSeg.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);background:#F0F9FF;padding:3px;border-radius:11px;border:1.5px solid #BAE6FD;gap:3px;';
+    scripts.forEach((s, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = s.label.replace(/^🔤\s*/, '');
+      b.style.cssText = 'padding:6px 4px;border-radius:8px;border:none;font-size:12px;font-weight:800;cursor:pointer;transition:all 0.15s;white-space:nowrap;';
+      b.onclick = () => {
+        if (typeof scriptIdx !== 'undefined') {
+          const steps = (idx - scriptIdx + scripts.length) % scripts.length;
+          for (let i = 0; i < steps; i++) sBtn.click();
+        } else {
+          sBtn.click();
+        }
+        sync();
+      };
+      sSeg.appendChild(b);
+    });
+
+    box.appendChild(vSeg);
+    box.appendChild(sSeg);
+
+    function sync() {
+      const curV = typeof voiceIdx !== 'undefined' ? voiceIdx : 0;
+      const curS = typeof scriptIdx !== 'undefined' ? scriptIdx : 0;
+      const isEn = voices[curV]?.id === 'en';
+
+      vSeg.querySelectorAll('button').forEach((btn, idx) => {
+        const active = idx === curV;
+        btn.style.background = active ? '#7C3AED' : 'transparent';
+        btn.style.color = active ? '#FFFFFF' : '#5B21B6';
+        btn.style.boxShadow = active ? '0 2px 5px rgba(124,58,237,0.25)' : 'none';
+      });
+
+      sSeg.style.display = isEn ? 'none' : 'grid';
+      sSeg.querySelectorAll('button').forEach((btn, idx) => {
+        const active = idx === curS;
+        btn.style.background = active ? '#0284C7' : 'transparent';
+        btn.style.color = active ? '#FFFFFF' : '#0369A1';
+        btn.style.boxShadow = active ? '0 2px 5px rgba(2,132,199,0.25)' : 'none';
+      });
+    }
+
+    sync();
+    new MutationObserver(sync).observe(vBtn, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(sync).observe(sBtn, { childList: true, characterData: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+})();
