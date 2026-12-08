@@ -646,9 +646,26 @@ function applyUiLanguage() {
 
   setTxt('#modal-settings h3', tUI('settingsTitle'));
   setTxt('#btn-close-settings', tUI('done'));
-  const rows = document.querySelectorAll('#modal-settings .setting-row label');
-  const lblKeys = ['lblVoice', 'lblScript', 'lblFontSize', 'lblSpeed', 'lblMode', 'lblRepeat', 'lblReadMode', 'lblSoundFx', 'lblParentPlay', 'lblParentRec'];
-  rows.forEach((lbl, idx) => { if (lblKeys.at(idx)) lbl.textContent = tUI(lblKeys.at(idx)); });
+  const lblByBtn = {
+    lblFontSize: 'btn-font-size',
+    lblSpeed: 'btn-speed',
+    lblMode: 'btn-mode',
+    lblRepeat: 'btn-repeat',
+    lblReadMode: 'btn-read-mode',
+    lblSoundFx: 'btn-sound-fx',
+    lblParentPlay: 'btn-parent-play',
+    lblParentRec: 'btn-parent-rec'
+  };
+  Object.entries(lblByBtn).forEach(([k, btnId]) => {
+    const lbl = document.getElementById(btnId)?.closest('.setting-row')?.querySelector('label');
+    if (lbl) lbl.textContent = tUI(k);
+  });
+  const voiceLbl = document.getElementById('btn-reader-voice')?.closest('.setting-row')?.querySelector('label');
+  if (voiceLbl) {
+    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
+    const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    voiceLbl.textContent = vId === 'en' ? '🗣️ Voice & Script' : (sId === 'cn' ? '🗣️ 朗读语音与字形' : '🗣️ 朗讀語音與字形');
+  }
 
   setTxt('#btn-mode', playMode === 'exact' ? tUI('modeExact') : tUI('modeFluent'));
   const repMap = ['repNone', 'repSingle', 'repList', 'repRandom'];
@@ -1992,171 +2009,87 @@ if (typeof PluginManager !== 'undefined') {
 })();
 
 
-// ==================== 閱讀器「語音 + 語速」分段膠囊與頂部三合一快選面板 ====================
+// ==================== 閱讀器「語音 + 語速 + 對齊模式」分段膠囊與頂部三合一快選面板 ====================
 (function initReaderSpeedAndVoiceUpgrade() {
   if (typeof document === 'undefined' || window.__readerSpeedVoiceUpgraded) return;
   window.__readerSpeedVoiceUpgraded = true;
 
-  // 1. 將設定彈窗內的 #btn-speed 升級為直觀的分段膠囊切換組（自動適配現有語速檔位）
-  function upgradeSettingsSpeedControl() {
+  function upgradeSettingsToggles() {
     const speedBtn = document.getElementById('btn-speed');
-    if (!speedBtn || speedBtn.dataset.segUpgraded === '1') return;
-    speedBtn.dataset.segUpgraded = '1';
-    speedBtn.style.display = 'none';
-
-    const segWrap = document.createElement('div');
-    segWrap.id = 'btn-speed-segmented';
-    segWrap.style.cssText = 'display:inline-flex;background:#F1F5F9;padding:3px;border-radius:12px;border:1.5px solid #E2E8F0;gap:3px;';
-
-    const speeds = (typeof SPEED_PREFS !== 'undefined' && Array.isArray(SPEED_PREFS))
-      ? SPEED_PREFS
-      : [{ rate: 0.8, label: '🐢 0.8x' }, { rate: 1.0, label: '🐇 1.0x' }];
-
-    speeds.forEach((sp, idx) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.segSpeedIdx = String(idx);
-      b.textContent = sp.label || `${sp.rate}x`;
-      b.style.cssText = 'padding:5px 11px;border-radius:9px;border:none;font-size:13px;font-weight:800;cursor:pointer;transition:all 0.15s;';
-      b.onclick = () => {
-        if (typeof speedIdx !== 'undefined') {
-          const total = speeds.length;
-          const steps = (idx - speedIdx + total) % total;
-          for (let i = 0; i < steps; i++) speedBtn.click();
-        } else {
-          speedBtn.click();
-        }
-        syncSegmentedState();
-      };
-      segWrap.appendChild(b);
-    });
-
-    speedBtn.insertAdjacentElement('afterend', segWrap);
-
-    function syncSegmentedState() {
-      const curText = (speedBtn.textContent || '').trim();
-      segWrap.querySelectorAll('button').forEach((btn, idx) => {
-        const active = (typeof speedIdx !== 'undefined') ? (speedIdx === idx) : curText.includes(btn.textContent.replace(/^[^0-9.]*/, ''));
-        btn.style.background = active ? '#FFFFFF' : 'transparent';
-        btn.style.color = active ? '#0F172A' : '#64748B';
-        btn.style.boxShadow = active ? '0 2px 6px rgba(15,23,42,0.1)' : 'none';
+    if (speedBtn && speedBtn.dataset.segUpgraded !== '1') {
+      speedBtn.dataset.segUpgraded = '1';
+      speedBtn.style.setProperty('display', 'none', 'important');
+      const speeds = (typeof SPEEDS !== 'undefined' && Array.isArray(SPEEDS)) ? SPEEDS : [{ rate: 1.0, label: '🐇 1.0x' }, { rate: 0.8, label: '🐢 0.8x' }];
+      const seg = document.createElement('div');
+      seg.id = 'btn-speed-segmented';
+      seg.style.cssText = 'display:inline-flex;background:#F1F5F9;padding:3px;border-radius:12px;border:1.5px solid #E2E8F0;gap:3px;';
+      speeds.forEach((sp, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = sp.label;
+        b.style.cssText = 'padding:5px 10px;border-radius:9px;border:none;font-size:12px;font-weight:800;cursor:pointer;';
+        b.onclick = () => {
+          if (speedBtn.disabled || typeof speedIdx === 'undefined') return;
+          speedIdx = idx;
+          localStorage.setItem('reading_speedIdx', speedIdx);
+          if (typeof syncPrefButtons === 'function') syncPrefButtons();
+          if (typeof applyCurrentPlaybackRate === 'function') applyCurrentPlaybackRate();
+          syncSpeed();
+        };
+        seg.appendChild(b);
       });
+      speedBtn.insertAdjacentElement('afterend', seg);
+      function syncSpeed() {
+        const cur = typeof speedIdx !== 'undefined' ? speedIdx : 0;
+        seg.querySelectorAll('button').forEach((btn, idx) => {
+          btn.style.background = cur === idx ? '#FFFFFF' : 'transparent';
+          btn.style.color = cur === idx ? '#D97706' : '#64748B';
+          btn.style.boxShadow = cur === idx ? '0 2px 6px rgba(15,23,42,0.1)' : 'none';
+        });
+      }
+      syncSpeed();
+      new MutationObserver(syncSpeed).observe(speedBtn, { childList: true, characterData: true, subtree: true });
     }
-
-    syncSegmentedState();
-    new MutationObserver(syncSegmentedState).observe(speedBtn, { childList: true, characterData: true, subtree: true });
-  }
-
-  // 2. 將閱讀器頂部 #header-status-pill 升級為可點擊的三合一快選按鈕，並隱藏重複的 #q-voice / #q-speed
-  function upgradeReaderHeaderPill() {
-    const pill = document.getElementById('header-status-pill');
-    if (!pill || pill.dataset.pillUpgraded === '1') return;
-    pill.dataset.pillUpgraded = '1';
-    pill.style.cursor = 'pointer';
-    pill.style.userSelect = 'none';
-    pill.style.display = 'inline-flex';
-    pill.style.alignItems = 'center';
-    pill.style.gap = '4px';
-    pill.title = '點擊快速切換語音、字體與語速';
-
-    ['q-voice', 'q-speed'].forEach(qid => {
-      const qEl = document.getElementById(qid);
-      if (qEl) qEl.style.setProperty('display', 'none', 'important');
-    });
-
-    const ensureArrow = () => {
-      if (!pill.textContent.includes('▾')) {
-        pill.textContent = pill.textContent.trim() + ' ▾';
+    const modeBtn = document.getElementById('btn-mode');
+    if (modeBtn && modeBtn.dataset.segUpgraded !== '1') {
+      modeBtn.dataset.segUpgraded = '1';
+      modeBtn.style.setProperty('display', 'none', 'important');
+      const modes = [{ id: 'exact', label: '🎯 精讀', color: '#0284C7' }, { id: 'fluent', label: '📖 故事', color: '#7C3AED' }];
+      const seg = document.createElement('div');
+      seg.id = 'btn-mode-segmented';
+      seg.style.cssText = 'display:inline-flex;background:#F1F5F9;padding:3px;border-radius:12px;border:1.5px solid #E2E8F0;gap:3px;';
+      modes.forEach((m) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = m.label;
+        b.style.cssText = 'padding:5px 10px;border-radius:9px;border:none;font-size:12px;font-weight:800;cursor:pointer;';
+        b.onclick = () => {
+          if (modeBtn.disabled || typeof playMode === 'undefined' || playMode === m.id) return;
+          playMode = m.id;
+          localStorage.setItem('reading_playMode', playMode);
+          if (typeof syncPrefButtons === 'function') syncPrefButtons();
+          if (typeof currentStory !== 'undefined' && currentStory && typeof applyTrackToReader === 'function') applyTrackToReader(false);
+          syncMode();
+        };
+        seg.appendChild(b);
+      });
+      modeBtn.insertAdjacentElement('afterend', seg);
+      function syncMode() {
+        const cur = typeof playMode !== 'undefined' ? playMode : 'exact';
+        seg.querySelectorAll('button').forEach((btn, idx) => {
+          btn.style.background = cur === modes[idx].id ? '#FFFFFF' : 'transparent';
+          btn.style.color = cur === modes[idx].id ? modes[idx].color : '#64748B';
+          btn.style.boxShadow = cur === modes[idx].id ? '0 2px 6px rgba(15,23,42,0.1)' : 'none';
+        });
       }
-    };
-    ensureArrow();
-    new MutationObserver(ensureArrow).observe(pill, { childList: true, characterData: true, subtree: true });
-
-    pill.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const existing = document.getElementById('reader-quick-popover');
-      if (existing) { existing.remove(); return; }
-
-      const pop = document.createElement('div');
-      pop.id = 'reader-quick-popover';
-      pop.style.cssText = 'position:fixed;z-index:10600;background:#FFFDF7;border:2px solid #FDE68A;border-radius:18px;box-shadow:0 12px 32px rgba(120,53,15,0.18);padding:12px;width:276px;max-width:92vw;';
-      const rect = pill.getBoundingClientRect();
-      pop.style.top = (rect.bottom + 8) + 'px';
-      pop.style.left = Math.max(12, Math.min(window.innerWidth - 288, rect.left + rect.width / 2 - 138)) + 'px';
-
-      const voices = typeof VOICE_PREFS !== 'undefined' ? VOICE_PREFS : [{ id: 'hk', label: '🗣️ 粵語' }, { id: 'tw', label: '🗣️ 國語' }, { id: 'cn', label: '🗣️ 普通話' }, { id: 'en', label: '🗣️ English' }];
-      const scripts = typeof SCRIPT_PREFS !== 'undefined' ? SCRIPT_PREFS : [{ id: 'hk', label: '🔤 港澳繁' }, { id: 'tw', label: '🔤 台灣繁' }, { id: 'cn', label: '🔤 簡體' }];
-      const speeds = (typeof SPEED_PREFS !== 'undefined' && Array.isArray(SPEED_PREFS)) ? SPEED_PREFS : [{ rate: 0.8, label: '🐢 0.8x' }, { rate: 1.0, label: '🐇 1.0x' }];
-
-      const curV = typeof voiceIdx !== 'undefined' ? voiceIdx : 0;
-      const curS = typeof scriptIdx !== 'undefined' ? scriptIdx : 0;
-      const curSp = typeof speedIdx !== 'undefined' ? speedIdx : 0;
-      const isEn = voices[curV]?.id === 'en';
-
-      pop.innerHTML = `
-        <div style="font-size:11px;font-weight:800;color:#6D28D9;margin-bottom:5px;">🗣️ 朗讀語音</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:9px;">
-          ${voices.map((v, i) => `<button type="button" data-rq-v="${i}" style="padding:6px;border-radius:10px;border:1.5px solid ${i === curV ? '#7C3AED' : '#E2E8F0'};background:${i === curV ? '#7C3AED' : '#FFF'};color:${i === curV ? '#FFF' : '#334155'};font-size:12px;font-weight:800;cursor:pointer;">${v.label}</button>`).join('')}
-        </div>
-        ${isEn ? '' : `
-          <div style="font-size:11px;font-weight:800;color:#0369A1;margin-bottom:5px;border-top:1px dashed #E2E8F0;padding-top:7px;">🔤 顯示字形</div>
-          <div style="display:flex;gap:5px;margin-bottom:9px;">
-            ${scripts.map((s, i) => `<button type="button" data-rq-s="${i}" style="flex:1;padding:6px 4px;border-radius:10px;border:1.5px solid ${i === curS ? '#0284C7' : '#E2E8F0'};background:${i === curS ? '#0284C7' : '#FFF'};color:${i === curS ? '#FFF' : '#334155'};font-size:12px;font-weight:800;cursor:pointer;">${s.label.replace(/^🔤\s*/, '')}</button>`).join('')}
-          </div>
-        `}
-        <div style="font-size:11px;font-weight:800;color:#B45309;margin-bottom:5px;border-top:1px dashed #E2E8F0;padding-top:7px;">🐇 朗讀語速</div>
-        <div style="display:flex;gap:5px;">
-          ${speeds.map((sp, i) => `<button type="button" data-rq-sp="${i}" style="flex:1;padding:6px;border-radius:10px;border:1.5px solid ${i === curSp ? '#D97706' : '#E2E8F0'};background:${i === curSp ? '#F59E0B' : '#FFF'};color:${i === curSp ? '#FFF' : '#334155'};font-size:12px;font-weight:800;cursor:pointer;">${sp.label || sp.rate + 'x'}</button>`).join('')}
-        </div>
-      `;
-
-      document.body.appendChild(pop);
-
-      pop.querySelectorAll('[data-rq-v]').forEach(b => b.onclick = () => {
-        const target = Number(b.dataset.rqV);
-        const btn = document.getElementById('btn-reader-voice') || document.getElementById('btn-pref-voice');
-        if (btn && typeof voiceIdx !== 'undefined') {
-          const steps = (target - voiceIdx + voices.length) % voices.length;
-          for (let k = 0; k < steps; k++) btn.click();
-        }
-        pop.remove();
-      });
-
-      pop.querySelectorAll('[data-rq-s]').forEach(b => b.onclick = () => {
-        const target = Number(b.dataset.rqS);
-        const btn = document.getElementById('btn-reader-script') || document.getElementById('btn-pref-script');
-        if (btn && typeof scriptIdx !== 'undefined') {
-          const steps = (target - scriptIdx + scripts.length) % scripts.length;
-          for (let k = 0; k < steps; k++) btn.click();
-        }
-        pop.remove();
-      });
-
-      pop.querySelectorAll('[data-rq-sp]').forEach(b => b.onclick = () => {
-        const target = Number(b.dataset.rqSp);
-        const btn = document.getElementById('btn-speed');
-        if (btn && typeof speedIdx !== 'undefined') {
-          const steps = (target - speedIdx + speeds.length) % speeds.length;
-          for (let k = 0; k < steps; k++) btn.click();
-        }
-        pop.remove();
-      });
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('#reader-quick-popover') && !e.target.closest('#header-status-pill')) {
-        document.getElementById('reader-quick-popover')?.remove();
-      }
-    });
+      syncMode();
+      new MutationObserver(syncMode).observe(modeBtn, { childList: true, characterData: true, subtree: true });
+    }
   }
-
-  const init = () => {
-    upgradeSettingsSpeedControl();
-    upgradeReaderHeaderPill();
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', upgradeSettingsToggles);
+  else upgradeSettingsToggles();
 })();
+
 
 // ==================== 設定面板「朗讀語音 + 顯示字形」雙排分段膠囊合併 ====================
 (function renderSettingsVoiceScriptBox() {
