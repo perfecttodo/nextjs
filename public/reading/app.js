@@ -1,6 +1,43 @@
 
-// ==================== 按需懶加載獨立語言軌道 JSON ====================
+// ==================== 高速並行懶加載 + 背景閒時預載引擎 ====================
 const _storyTrackCache = new Map();
+const _storyMetaCache = new Map();
+
+function getStoryBaseFolder(storyId) {
+  const meta = Array.isArray(allStories) ? allStories.find(s => s.id === storyId) : null;
+  if (meta && meta.url && meta.url.includes('/')) {
+    return meta.url.replace(/\/[^\/]+$/, '');
+  }
+  return './assets/stories';
+}
+
+function hydrateCompactTrack(trData) {
+  if (!trData || trData._v !== 2 || !Array.isArray(trData.tokens)) return trData;
+  trData.tokens = trData.tokens.map(row => {
+    if (!Array.isArray(row)) return row;
+    if (row.length === 1 && row[0] === 0) return { isBreak: true };
+    const [txt, st, ed, est, eed, wa, isPunct, diffs] = row;
+    const d = diffs || {};
+    const obj = {
+      text: txt,
+      text_hk: d.hk !== undefined ? d.hk : txt,
+      text_tw: d.tw !== undefined ? d.tw : txt,
+      text_cn: d.cn !== undefined ? d.cn : txt,
+      isPunct: !!isPunct,
+      start: st,
+      end: ed,
+      exactStart: est,
+      exactEnd: eed
+    };
+    if (wa) {
+      obj.wordAudio = /^[a-f0-9]{8,32}$/i.test(wa) ? `./assets/words/${wa}.mp3` : wa;
+    }
+    return obj;
+  });
+  delete trData._v;
+  return trData;
+}
+
 async function ensureStoryTrackLoaded(storyObj, langId) {
   if (!storyObj) return null;
   if (!storyObj.tracks) storyObj.tracks = {};
@@ -10,20 +47,23 @@ async function ensureStoryTrackLoaded(storyObj, langId) {
   }
   const cacheKey = `${storyObj.id}__${targetLang}`;
   if (_storyTrackCache.has(cacheKey)) {
-    storyObj.tracks[targetLang] = await _storyTrackCache.get(cacheKey);
-    return storyObj.tracks[targetLang];
+    const cached = await _storyTrackCache.get(cacheKey);
+    if (cached) storyObj.tracks[targetLang] = cached;
+    return cached;
   }
   const subFile = storyObj.trackFiles && storyObj.trackFiles[targetLang];
   const baseFolder = (storyObj._baseUrl && storyObj._baseUrl.includes('/'))
     ? storyObj._baseUrl.replace(/\/[^\/]+$/, '')
-    : './stories';
+    : getStoryBaseFolder(storyObj.id);
   const trackUrl = subFile ? `${baseFolder}/${subFile}` : `${baseFolder}/${storyObj.id}_${targetLang}.json`;
-  const p = fetch(`${trackUrl}${trackUrl.includes('?') ? '&' : '?'}v=${Date.now()}`)
+
+  const p = fetch(trackUrl)
     .then(r => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     })
     .then(trData => {
+      hydrateCompactTrack(trData);
       storyObj.tracks[targetLang] = trData;
       return trData;
     })
@@ -35,7 +75,37 @@ async function ensureStoryTrackLoaded(storyObj, langId) {
   _storyTrackCache.set(cacheKey, p);
   return await p;
 }
+
+function scheduleIdlePrefetch(storyObj, curLang) {
+  if (!storyObj || typeof VOICE_PREFS === 'undefined') return;
+  const runPrefetch = () => {
+    // 1. 預載當前故事的「下一個切換語音」，讓切換語言實現 0ms 瞬切
+    const nextVoice = VOICE_PREFS[(voiceIdx + 1) % VOICE_PREFS.length];
+    if (nextVoice && nextVoice.id !== curLang) {
+      ensureStoryTrackLoaded(storyObj, nextVoice.id);
+    }
+    // 2. 預載同等級的「下一篇故事」主檔與當前語言軌道，讓連播零等待
+    if (Array.isArray(allStories) && allStories.length > 1) {
+      const idx = allStories.findIndex(s => s.id === storyObj.id);
+      const nextSt = idx >= 0 ? allStories[(idx + 1) % allStories.length] : null;
+      if (nextSt && nextSt.id !== storyObj.id && !(typeof window.isStoryLockedForUI === 'function' && window.isStoryLockedForUI(nextSt.id))) {
+        const nextUrl = nextSt.url || `${getStoryBaseFolder(nextSt.id)}/${nextSt.id}.json`;
+        if (!_storyMetaCache.has(nextSt.id)) {
+          _storyMetaCache.set(nextSt.id, fetch(nextUrl).then(r => r.ok ? r.json() : null).catch(() => null));
+        }
+        ensureStoryTrackLoaded({ id: nextSt.id, _baseUrl: nextUrl }, curLang);
+      }
+    }
+  };
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(runPrefetch, { timeout: 2500 });
+  } else {
+    setTimeout(runPrefetch, 1200);
+  }
+}
+
 window.ensureStoryTrackLoaded = ensureStoryTrackLoaded;
+window.scheduleIdlePrefetch = scheduleIdlePrefetch;
 
 const btnFontSize = document.getElementById('btn-font-size');
 const FONT_SIZES = [
@@ -558,7 +628,9 @@ syncPrefButtons();
 async function cycleVoice() {
   voiceIdx = (voiceIdx + 1) % VOICE_PREFS.length;
   localStorage.setItem('reading_voiceIdx', voiceIdx);
-      if (typeof currentStory !== 'undefined' && currentStory) { await ensureStoryTrackLoaded(currentStory, VOICE_PREFS.at(voiceIdx).id); } FamilyManager.updateActiveMemberPrefs({ voiceIdx }); renderFamilyBar();
+      if (typeof currentStory !== 'undefined' && currentStory) { const _curVId = VOICE_PREFS.at(voiceIdx).id;
+    await ensureStoryTrackLoaded(currentStory, _curVId);
+    scheduleIdlePrefetch(currentStory, _curVId); } FamilyManager.updateActiveMemberPrefs({ voiceIdx }); renderFamilyBar();
   syncPrefButtons();
   if (allStories.length) renderStoryList(allStories);
   if (currentStory && viewReader.classList.contains('active')) applyTrackToReader(false);
@@ -944,7 +1016,9 @@ async function openStory(id, autoPlay = false) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     currentStory = await res.json();
     currentStory._baseUrl = (Array.isArray(allStories) && allStories.find(s => s.id === currentStory.id)?.url) || `./stories/${currentStory.id}.json`;
-    await ensureStoryTrackLoaded(currentStory, VOICE_PREFS.at(voiceIdx).id);
+    const _curVId = VOICE_PREFS.at(voiceIdx).id;
+    await ensureStoryTrackLoaded(currentStory, _curVId);
+    scheduleIdlePrefetch(currentStory, _curVId);
     window.currentStory = currentStory;
     await applyTrackToReader(autoPlay);
     if (typeof PluginManager !== 'undefined') {
