@@ -238,21 +238,17 @@ PluginManager.define('quiz_fill_blank', (() => {
       renderDockPanel({ score, rightCount, total });
       if (!allPassed) {
         const nextTask = window.QuizTaskRegistry.getNextPendingTask();
-        if (nextTask && typeof nextTask.start === 'function') {
-          window.QuizTaskRegistry.setActiveTaskId(nextTask.id);
-          const testedWords = slots.map(s => s.answer).filter(Boolean);
-          nextTask.start({
-            preferredWords: testedWords,
-            onComplete: () => {
-              window.QuizTaskRegistry.markDone(nextTask.id);
-              window.QuizTaskRegistry.setActiveTaskId('fill_blank');
-              renderDockPanel({ score, rightCount, total });
-            },
-            onCancel: () => {
-              window.QuizTaskRegistry.setActiveTaskId('fill_blank');
-              renderDockPanel({ score, rightCount, total });
-            }
-          });
+        if (nextTask) {
+          if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('✅ 已完成本項！自動切換至下一項測驗...', '✅ 已完成本项！自动切换至下一项测验...', '✅ Done! Moving to next quiz task...'));
+          setTimeout(() => {
+            const tabBtn = document.querySelector(`[data-qz-hub-tab="${nextTask.id}"]`);
+            if (tabBtn) tabBtn.click();
+          }, 350);
+        }
+      } else {
+        window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } }));
+        if (typeof window.renderAllPassedCelebration === 'function') {
+          setTimeout(() => window.renderAllPassedCelebration(), 260);
         }
       }
       return;

@@ -78,6 +78,7 @@ PluginManager.define('quiz_exam', (() => {
       getMountContainer: () => document.getElementById('quiz-subtask-body')
     };
   }
+  window.renderAllPassedCelebration = renderAllPassedCelebration;
   function renderAllPassedCelebration() {
     document.getElementById('quiz-celebration-mask')?.remove();
     closeHubDock();
