@@ -6,6 +6,7 @@ on:
       - dev
       - lock
       - finetune
+      - a
 
 permissions:
   contents: write

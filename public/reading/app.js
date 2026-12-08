@@ -1,3 +1,23 @@
+// [Zero-404 Meta Proxy] 攔截單篇 story_xxx.json 請求並直接從 allStories 返回 200
+if (typeof window !== 'undefined' && window.fetch && !window.__storyMetaProxyInstalled) {
+  window.__storyMetaProxyInstalled = true;
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const m = urlStr.match(/\/stories\/(story_\d+)\.json(?:\?.*)?$/);
+    if (m && typeof allStories !== 'undefined' && Array.isArray(allStories)) {
+      const hit = allStories.find(s => s && s.id === m[1]);
+      if (hit) {
+        return new Response(JSON.stringify(hit), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json; charset=utf-8' }
+        });
+      }
+    }
+    return _origFetch(input, init);
+  };
+}
+
 // ==================== 全域靜態資源路徑配置（支援一鍵切換本地或 CDN） ====================
 window.READING_ASSET_CONFIG = Object.assign({
   storiesDir: './stories',
@@ -29,18 +49,25 @@ function getStoryBaseFolder(storyId) {
 }
 
 function hydrateCompactTrack(trData) {
-  if (!trData || trData._v !== 2 || !Array.isArray(trData.tokens)) return trData;
+  if (!trData || (trData._v !== 2 && trData._v !== 3) || !Array.isArray(trData.tokens)) return trData;
+  const isV3 = trData._v === 3;
   trData.tokens = trData.tokens.map(row => {
     if (!Array.isArray(row)) return row;
     if (row.length === 1 && row[0] === 0) return { isBreak: true };
-    const [txt, st, ed, est, eed, wa, isPunct, diffs] = row;
-    const d = diffs || {};
+    const txt = row[0];
+    const st = isV3 ? (row[1] / 1000) : row[1];
+    const ed = isV3 ? (row[2] / 1000) : row[2];
+    const est = isV3 ? (row[3] / 1000) : row[3];
+    const eed = isV3 ? (row[4] / 1000) : row[4];
+    const wa = row[5];
+    const isPunct = isV3 ? (wa === '' || wa === null || wa === undefined) : !!row[6];
+    const d = (isV3 ? row[6] : row[7]) || {};
     const obj = {
       text: txt,
       text_hk: d.hk !== undefined ? d.hk : txt,
-      text_tw: d.tw !== undefined ? d.tw : txt,
+      text_tw: d.tw !== undefined ? d.tw : (d.hk !== undefined ? d.hk : txt),
       text_cn: d.cn !== undefined ? d.cn : txt,
-      isPunct: !!isPunct,
+      isPunct: isPunct,
       start: st,
       end: ed,
       exactStart: est,
@@ -61,6 +88,15 @@ function hydrateCompactTrack(trData) {
 function hydrateStoryMeta(st) {
   if (!st || typeof st !== 'object') return st;
   if (st.cover) st.cover = resolveReadingAsset('coversDir', st.cover);
+  if (st.titles && typeof st.titles === 'object') {
+    for (const [k, v] of Object.entries(st.titles)) {
+      if (v && !st['title_' + k]) st['title_' + k] = v;
+    }
+    if (!st.title_tw && st.title_hk) st.title_tw = st.title_hk;
+    if (!st.title && (st.title_hk || st.title_cn || st.title_en)) {
+      st.title = st.title_hk || st.title_cn || st.title_en;
+    }
+  }
   if (st.title && !st.title_hk) st.title_hk = st.title;
   if (!st.tracks) st.tracks = {};
   return st;
@@ -121,7 +157,7 @@ function scheduleIdlePrefetch(storyObj, curLang) {
         if (!_storyMetaCache.has(nextSt.id)) {
           _storyMetaCache.set(nextSt.id, fetch(nextUrl).then(r => r.ok ? r.json() : null).catch(() => null));
         }
-        ensureStoryTrackLoaded({ id: nextSt.id, _baseUrl: nextUrl }, curLang);
+        ensureStoryTrackLoaded({ ...nextSt, _baseUrl: nextUrl }, curLang);
       }
     }
   };
@@ -148,7 +184,13 @@ let readAlongMode = localStorage.getItem('reading_readAlongMode') || 'timed';
 Object.defineProperties(window, { lastKidBlob: { value: null, writable: true, configurable: true }, lastKidTimings: { value: {}, writable: true, configurable: true } });
 const LEVEL_LIST_API = (lvl) => `./stories/level_${lvl}.json`;
 const levelStoriesCache = {};
-const DETAIL_API = (id) => `./stories/${id}.json`;
+const DETAIL_API = (id) => {
+  const cached = Array.isArray(allStories) ? allStories.find(s => s && s.id === id) : null;
+  if (cached) return 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(cached));
+  const num = parseInt(String(id).replace(/\D/g, ''), 10) || 1;
+  const estLv = Math.max(1, Math.ceil(num / 20));
+  return `./stories/level_${typeof currentLevel !== 'undefined' ? currentLevel : estLv}.json`;
+};
 
 let allStories = [], currentStory = null;
 let wakeLock = null;
@@ -1040,9 +1082,17 @@ async function openStory(id, autoPlay = false) {
   viewList.classList.remove('active'); viewReader.classList.add('active'); recordPanel.classList.add('hidden');
   storyContent.innerHTML = '載入故事中...';
   try {
-    const res = await fetch(`${DETAIL_API(id)}?t=${Date.now()}`);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    currentStory = await res.json();
+    let _metaItem = Array.isArray(allStories) ? allStories.find(s => s && s.id === id) : null;
+    if (!_metaItem || !_metaItem.titles) {
+      const _lv = typeof currentLevel !== 'undefined' ? currentLevel : 1;
+      const res = await fetch(`./stories/level_${_lv}.json?t=${Date.now()}`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const _lvData = await res.json();
+      const _list = Array.isArray(_lvData) ? _lvData : (_lvData.stories || []);
+      _metaItem = _list.find(s => s && s.id === id);
+    }
+    if (!_metaItem) throw new Error('找不到該故事元數據');
+    currentStory = { ..._metaItem, tracks: {} };
     hydrateStoryMeta(currentStory);
     currentStory._baseUrl = (Array.isArray(allStories) && allStories.find(s => s.id === currentStory.id)?.url) || `./stories/${currentStory.id}.json`;
     const _curVId = VOICE_PREFS.at(voiceIdx).id;
