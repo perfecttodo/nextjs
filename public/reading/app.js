@@ -703,7 +703,7 @@ function syncPrefButtons() {
   document.getElementById('btn-reader-voice').textContent = VOICE_PREFS[voiceIdx].label;
   document.getElementById('btn-reader-script').textContent = SCRIPT_PREFS[scriptIdx].label;
   btnSpeed.textContent = SPEEDS[speedIdx].label;
-  btnMode.textContent = playMode === 'exact' ? '🎯 精讀' : '📖 故事';
+  btnMode.textContent = playMode === 'exact' ? '🔤 逐字慢讀' : '🌊 自然連讀';
   btnRepeat.textContent = REPEAT_MODES[repeatIdx].label;
   updateHeaderStatusPill();
   applyUiLanguage();
@@ -2054,7 +2054,7 @@ if (typeof PluginManager !== 'undefined') {
     if (modeBtn && modeBtn.dataset.segUpgraded !== '1') {
       modeBtn.dataset.segUpgraded = '1';
       modeBtn.style.setProperty('display', 'none', 'important');
-      const modes = [{ id: 'exact', label: '🎯 精讀', color: '#0284C7' }, { id: 'fluent', label: '📖 故事', color: '#7C3AED' }];
+      const modes = [{ id: 'exact', label: typeof tUI === 'function' ? tUI('modeExact') : '🔤 逐字慢讀', color: '#0284C7' }, { id: 'fluent', label: typeof tUI === 'function' ? tUI('modeFluent') : '🌊 自然連讀', color: '#7C3AED' }];
       const seg = document.createElement('div');
       seg.id = 'btn-mode-segmented';
       seg.style.cssText = 'display:inline-flex;background:#F1F5F9;padding:3px;border-radius:12px;border:1.5px solid #E2E8F0;gap:3px;';
@@ -2076,7 +2076,9 @@ if (typeof PluginManager !== 'undefined') {
       modeBtn.insertAdjacentElement('afterend', seg);
       function syncMode() {
         const cur = typeof playMode !== 'undefined' ? playMode : 'exact';
+        const labelsNow = [typeof tUI === 'function' ? tUI('modeExact') : '🔤 逐字慢讀', typeof tUI === 'function' ? tUI('modeFluent') : '🌊 自然連讀'];
         seg.querySelectorAll('button').forEach((btn, idx) => {
+          if (labelsNow[idx]) btn.textContent = labelsNow[idx];
           btn.style.background = cur === modes[idx].id ? '#FFFFFF' : 'transparent';
           btn.style.color = cur === modes[idx].id ? modes[idx].color : '#64748B';
           btn.style.boxShadow = cur === modes[idx].id ? '0 2px 6px rgba(15,23,42,0.1)' : 'none';
