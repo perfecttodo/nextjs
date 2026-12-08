@@ -1,85 +1,129 @@
-// Datasource
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-// Generator
 generator client {
   provider = "prisma-client-js"
 }
 
-model TestingItem {
-  id          String   @id @default(uuid())
-  name        String
-  description String?
-  status      Status   @default(todo)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  ownerId     String?
-}
-
-enum Status {
-  todo
-  in_progress
-  done
-}
-
+// ==================== 1. 身份認證與角色權限模組 (auth_*) ====================
 model User {
-  id        String        @id
-  email     String        @unique
-  emailVerified Boolean?
-  name      String?
-  password  String?       // For email/password auth
-  githubId  String?       @unique // For GitHub OAuth
-  createdAt DateTime?      @default(now())
-  updatedAt DateTime?      @default(now())
-  albums    Album[]       // User's albums
-  
-  @@index([githubId])
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          String    @default("USER") // "ADMIN" | "USER"
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+
+  @@map("auth_users")
 }
 
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-model Album {
-  id          String     @id @default(uuid())
-  name        String
-  description String?
-  color       String?    // Hex color for UI display
-  ownerId     String
-  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  episodes  Episode[]
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-
-  @@unique([name, ownerId]) // Allow same name for different owners
-  @@index([ownerId])
+  @@map("auth_sessions")
 }
 
-model Episode {
-  id            String      @id @default(uuid())
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("auth_accounts")
+}
+
+model Verification {
+  id         String    @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime? @default(now())
+  updatedAt  DateTime? @updatedAt
+
+  @@map("auth_verifications")
+}
+
+// ==================== 2. 故事書內容管理與多語言模組 (reading_cms_*) ====================
+model ReadingLanguage {
+  code       String               @id
+  label      String
+  bcp47      String
+  enabled    Boolean              @default(true)
+  sortOrder  Int                  @default(0)
+  locales    ReadingStoryLocale[]
+  wordAudios ReadingWordAudio[]
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  @@map("reading_cms_languages")
+}
+
+model ReadingStory {
+  id          String               @id
+  level       Int                  @default(1)
+  cover       String
+  status      String               @default("PUBLISHED") // "PUBLISHED" | "DRAFT"
+  sortOrder   Int                  @default(0)
+  locales     ReadingStoryLocale[]
+  publishedAt DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([level, status, sortOrder])
+  @@map("reading_cms_stories")
+}
+
+model ReadingStoryLocale {
+  id            String          @id @default(uuid())
+  storyId       String
+  story         ReadingStory    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  langCode      String
+  language      ReadingLanguage @relation(fields: [langCode], references: [code], onDelete: Restrict)
   title         String
-  originalName  String
-  blobUrl       String     
-  format        String
-  duration      Int?        // in seconds
-  fileSize      Int         // in bytes
-  status        AudioStatus @default(draft)
-  language      String?     // Language of the audio content
-  description  String?     // Description of the audio content
-  originalWebsite String?   // Original website where audio was found (optional)
-  ownerId       String
-  albumId       String?     // Add album relationship
-  album         Album?      @relation(fields: [albumId], references: [id], onDelete: SetNull)
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  content       String          @db.Text
+  status        String          @default("DRAFT") // "PUBLISHED" | "DRAFT"
+  contentHash   String?
+  audioUrl      String?
+  exactAudioUrl String?
+  updatedAt     DateTime        @updatedAt
 
-  @@index([ownerId])
-  @@index([albumId])
+  @@unique([storyId, langCode])
+  @@index([langCode, status])
+  @@map("reading_cms_story_locales")
 }
 
-enum AudioStatus {
-  draft
-  published
+model ReadingWordAudio {
+  id        String          @id @default(uuid())
+  langCode  String
+  language  ReadingLanguage @relation(fields: [langCode], references: [code], onDelete: Cascade)
+  word      String
+  audioHash String
+  createdAt DateTime        @default(now())
+
+  @@unique([langCode, word])
+  @@map("reading_cms_word_audios")
 }
-
-
