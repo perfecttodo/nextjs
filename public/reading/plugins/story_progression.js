@@ -149,8 +149,8 @@ PluginManager.define('story_progression', (() => {
     if (!isEnabled() || getCfg().mode !== 'sequential' || !sid) return false;
     const steps = window.StoryStepRegistry.getActiveSteps();
     const qIdx = steps.findIndex(s => s.id === 'quiz');
-    const prevStep = qIdx > 0 ? steps[qIdx - 1] : null;
-    return !!(prevStep && !isStepCompleted(sid, prevStep.id));
+    if (qIdx <= 0) return false;
+    return steps.slice(0, qIdx).some(s => !isStepCompleted(sid, s.id));
   };
   window.isStoryLockedForUI = (sid) => isEnabled() && !!getStoryLockStatus(sid).locked;
   window.checkStoryCanOpen = (sid) => {
@@ -180,9 +180,10 @@ PluginManager.define('story_progression', (() => {
       if (step.id === 'read' && typeof isReadingAlong !== 'undefined' && isReadingAlong) return;
       if (step.id === 'quiz' && document.getElementById('quiz-exam-dock')) return;
 
-      const prevStep = idx > 0 ? steps[idx - 1] : null;
-      const locked = !!(isSeq && prevStep && !isStepCompleted(sid, prevStep.id));
-      const stateKey = locked ? ('locked_' + prevStep.id + '_' + getLang()) : ('unlocked_' + getLang());
+      const uncompletedPrev = (isSeq && idx > 0) ? steps.slice(0, idx).find(s => !isStepCompleted(sid, s.id)) : null;
+      const prevStep = uncompletedPrev || (idx > 0 ? steps[idx - 1] : null);
+      const locked = !!uncompletedPrev;
+      const stateKey = sid + '_' + (locked ? ('locked_' + prevStep.id + '_' + getLang()) : ('unlocked_' + getLang()));
       if (btn.dataset.spState === stateKey) return;
       btn.dataset.spState = stateKey;
 

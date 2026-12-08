@@ -318,7 +318,7 @@ PluginManager.define('quiz_exam', (() => {
   bindMemberSwitchSync();
 
   return {
-    mount: () => { bindMemberSwitchSync(); ensureQuizButton(); setTimeout(ensureQuizButton, 120); if (window.StoryStepRegistry) window.StoryStepRegistry.registerStep({ id: 'quiz', pluginId: 'quiz_exam', order: 30, btnId: 'btn-story-quiz', labels: { hk: '測驗', cn: '测验', en: 'Quiz' }, icons: { active: '📝', locked: '🔒' } }); },
+    mount: () => { bindMemberSwitchSync(); if (!window.__quizStepListenerBound) { window.__quizStepListenerBound = true; window.addEventListener('reading:steps-changed', () => setTimeout(ensureQuizButton, 20)); } ensureQuizButton(); setTimeout(ensureQuizButton, 120); if (window.StoryStepRegistry) window.StoryStepRegistry.registerStep({ id: 'quiz', pluginId: 'quiz_exam', order: 30, btnId: 'btn-story-quiz', labels: { hk: '測驗', cn: '测验', en: 'Quiz' }, icons: { active: '📝', locked: '🔒' } }); },
     unmount: () => { if (window.StoryStepRegistry) window.StoryStepRegistry.unregisterStep('quiz'); closeHubDock(); document.getElementById('btn-story-quiz')?.remove(); },
     onStoryOpen: () => { bindMemberSwitchSync(); closeHubDock(); ensureQuizButton(); setTimeout(ensureQuizButton, 120); },
     onLangChange: () => { ensureQuizButton(); if (document.getElementById('quiz-exam-dock')) renderHubDock(); }
