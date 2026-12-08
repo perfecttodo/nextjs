@@ -1,3 +1,42 @@
+
+// ==================== 按需懶加載獨立語言軌道 JSON ====================
+const _storyTrackCache = new Map();
+async function ensureStoryTrackLoaded(storyObj, langId) {
+  if (!storyObj) return null;
+  if (!storyObj.tracks) storyObj.tracks = {};
+  const targetLang = langId || (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk') || 'hk';
+  if (storyObj.tracks[targetLang] && Array.isArray(storyObj.tracks[targetLang].tokens)) {
+    return storyObj.tracks[targetLang];
+  }
+  const cacheKey = `${storyObj.id}__${targetLang}`;
+  if (_storyTrackCache.has(cacheKey)) {
+    storyObj.tracks[targetLang] = await _storyTrackCache.get(cacheKey);
+    return storyObj.tracks[targetLang];
+  }
+  const subFile = storyObj.trackFiles && storyObj.trackFiles[targetLang];
+  const baseFolder = (storyObj._baseUrl && storyObj._baseUrl.includes('/'))
+    ? storyObj._baseUrl.replace(/\/[^\/]+$/, '')
+    : './stories';
+  const trackUrl = subFile ? `${baseFolder}/${subFile}` : `${baseFolder}/${storyObj.id}_${targetLang}.json`;
+  const p = fetch(`${trackUrl}${trackUrl.includes('?') ? '&' : '?'}v=${Date.now()}`)
+    .then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then(trData => {
+      storyObj.tracks[targetLang] = trData;
+      return trData;
+    })
+    .catch(err => {
+      _storyTrackCache.delete(cacheKey);
+      console.warn('獨立語言軌道載入失敗:', trackUrl, err);
+      return null;
+    });
+  _storyTrackCache.set(cacheKey, p);
+  return await p;
+}
+window.ensureStoryTrackLoaded = ensureStoryTrackLoaded;
+
 const btnFontSize = document.getElementById('btn-font-size');
 const FONT_SIZES = [
   { scale: 1.0, zh_hant: '🔠 標準', zh_hans: '🔠 标准', en: '🔠 Normal' },
@@ -432,7 +471,7 @@ function syncSoundFxUI() {
   btn.style.background = on ? '#0284C7' : '#F1F5F9';
   btn.style.color = on ? '#FFF' : '#64748B';
 }
-document.getElementById('btn-sound-fx')?.addEventListener('click', () => {
+document.getElementById('btn-sound-fx')?.addEventListener('click', async () => {
   if (typeof SoundFX !== 'undefined') SoundFX.toggle();
   syncSoundFxUI();
 });
@@ -516,9 +555,10 @@ function syncPrefButtons() {
 }
 syncPrefButtons();
 
-function cycleVoice() {
+async function cycleVoice() {
   voiceIdx = (voiceIdx + 1) % VOICE_PREFS.length;
-  localStorage.setItem('reading_voiceIdx', voiceIdx); FamilyManager.updateActiveMemberPrefs({ voiceIdx }); renderFamilyBar();
+  localStorage.setItem('reading_voiceIdx', voiceIdx);
+      if (typeof currentStory !== 'undefined' && currentStory) { await ensureStoryTrackLoaded(currentStory, VOICE_PREFS.at(voiceIdx).id); } FamilyManager.updateActiveMemberPrefs({ voiceIdx }); renderFamilyBar();
   syncPrefButtons();
   if (allStories.length) renderStoryList(allStories);
   if (currentStory && viewReader.classList.contains('active')) applyTrackToReader(false);
@@ -903,6 +943,8 @@ async function openStory(id, autoPlay = false) {
     const res = await fetch(`${DETAIL_API(id)}?t=${Date.now()}`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     currentStory = await res.json();
+    currentStory._baseUrl = (Array.isArray(allStories) && allStories.find(s => s.id === currentStory.id)?.url) || `./stories/${currentStory.id}.json`;
+    await ensureStoryTrackLoaded(currentStory, VOICE_PREFS.at(voiceIdx).id);
     window.currentStory = currentStory;
     await applyTrackToReader(autoPlay);
     if (typeof PluginManager !== 'undefined') {
