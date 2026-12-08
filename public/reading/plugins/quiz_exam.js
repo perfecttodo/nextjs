@@ -196,13 +196,12 @@ PluginManager.define('quiz_exam', (() => {
         mountEl: bodyEl,
         onComplete: () => {
           const allPassed = window.QuizTaskRegistry.markDone(targetId);
-          if (!allPassed) {
-            const next = window.QuizTaskRegistry.getNextPendingTask();
-            if (next) {
-              if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('✅ 已完成本項！自動切換至下一項測驗...', '✅ 已完成本项！自动切换至下一项测验...', '✅ Done! Moving to next quiz task...'));
-              setTimeout(() => activateTask(next.id), 350);
-            }
+          const next = !allPassed ? window.QuizTaskRegistry.getNextPendingTask() : null;
+          if (next) {
+            if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('✅ 已完成本項！自動切換至下一項測驗...', '✅ 已完成本项！自动切换至下一项测验...', '✅ Done! Moving to next quiz task...'));
+            setTimeout(() => activateTask(next.id), 350);
           } else {
+            window.dispatchEvent(new CustomEvent('reading:step-completed', { detail: { stepId: 'quiz' } }));
             setTimeout(() => renderAllPassedCelebration(), 260);
           }
         },
@@ -318,7 +317,14 @@ PluginManager.define('quiz_exam', (() => {
   bindMemberSwitchSync();
 
   return {
-    mount: () => { bindMemberSwitchSync(); if (!window.__quizStepListenerBound) { window.__quizStepListenerBound = true; window.addEventListener('reading:steps-changed', () => setTimeout(ensureQuizButton, 20)); } ensureQuizButton(); setTimeout(ensureQuizButton, 120); if (window.StoryStepRegistry) window.StoryStepRegistry.registerStep({ id: 'quiz', pluginId: 'quiz_exam', order: 30, btnId: 'btn-story-quiz', labels: { hk: '測驗', cn: '测验', en: 'Quiz' }, icons: { active: '📝', locked: '🔒' } }); },
+    mount: () => { bindMemberSwitchSync(); ensureQuizButton(); setTimeout(ensureQuizButton, 120); const _regQuizStep = () => {
+      if (window.StoryStepRegistry) {
+        window.StoryStepRegistry.registerStep({ id: 'quiz', pluginId: 'quiz_exam', order: 30, btnId: 'btn-story-quiz', labels: { hk: '測驗', cn: '测验', en: 'Quiz' }, icons: { active: '📝', locked: '🔒' } });
+        return true;
+      }
+      return false;
+    };
+    if (!_regQuizStep()) setTimeout(_regQuizStep, 80); },
     unmount: () => { if (window.StoryStepRegistry) window.StoryStepRegistry.unregisterStep('quiz'); closeHubDock(); document.getElementById('btn-story-quiz')?.remove(); },
     onStoryOpen: () => { bindMemberSwitchSync(); closeHubDock(); ensureQuizButton(); setTimeout(ensureQuizButton, 120); },
     onLangChange: () => { ensureQuizButton(); if (document.getElementById('quiz-exam-dock')) renderHubDock(); }
