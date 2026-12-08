@@ -214,7 +214,9 @@ const SPEEDS = [
   { rate: 0.8, label: '🐢 0.8x' },
   { rate: 0.7, label: '🐌 0.7x' },
   { rate: 0.5, label: '🦥 0.5x' },
-  { rate: 1.2, label: '🚀 1.2x' }
+  { rate: 1.2, label: '🚀 1.2x' },
+  { rate: 1.5, label: '⚡ 1.5x' },
+  { rate: 2.0, label: '🔥 2.0x' }
 ];
 const REPEAT_MODES = [
   { id: 'none', label: '⏹️ 單篇' },
@@ -2019,37 +2021,63 @@ if (typeof PluginManager !== 'undefined') {
     if (speedBtn && speedBtn.dataset.segUpgraded !== '1') {
       speedBtn.dataset.segUpgraded = '1';
       speedBtn.style.setProperty('display', 'none', 'important');
-      const speeds = (typeof SPEEDS !== 'undefined' && Array.isArray(SPEEDS)) ? SPEEDS : [{ rate: 1.0, label: '🐇 1.0x' }, { rate: 0.8, label: '🐢 0.8x' }];
-      const seg = document.createElement('div');
-      seg.id = 'btn-speed-segmented';
-      seg.style.cssText = 'display:inline-flex;background:#F1F5F9;padding:3px;border-radius:12px;border:1.5px solid #E2E8F0;gap:3px;';
-      speeds.forEach((sp, idx) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = sp.label;
-        b.style.cssText = 'padding:5px 10px;border-radius:9px;border:none;font-size:12px;font-weight:800;cursor:pointer;';
-        b.onclick = () => {
-          if (speedBtn.disabled || typeof speedIdx === 'undefined') return;
-          speedIdx = idx;
+
+      // 按語速從慢到快排列：0.5x -> 0.7x -> 0.8x -> 1.0x -> 1.2x，映射回 SPEEDS 原始索引
+      const ordered = (typeof SPEEDS !== 'undefined' && Array.isArray(SPEEDS))
+        ? SPEEDS.map((sp, origIdx) => ({ ...sp, origIdx })).sort((a, b) => a.rate - b.rate)
+        : [
+            { rate: 0.5, label: '🦥 0.5x', origIdx: 3 },
+            { rate: 0.7, label: '🐌 0.7x', origIdx: 2 },
+            { rate: 0.8, label: '🐢 0.8x', origIdx: 1 },
+            { rate: 1.0, label: '🐇 1.0x', origIdx: 0 },
+            { rate: 1.2, label: '🚀 1.2x', origIdx: 4 }
+          ];
+
+      const wrap = document.createElement('div');
+      wrap.id = 'btn-speed-slider-box';
+      wrap.style.cssText = 'display:flex;align-items:center;gap:8px;flex:1;max-width:230px;justify-content:flex-end;';
+
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '0';
+      slider.max = String(ordered.length - 1);
+      slider.step = '1';
+      slider.style.cssText = 'flex:1;min-width:110px;accent-color:#D97706;cursor:pointer;height:6px;';
+
+      const badge = document.createElement('span');
+      badge.style.cssText = 'min-width:68px;text-align:center;padding:4px 8px;border-radius:10px;background:#FEF3C7;border:1.5px solid #F59E0B;color:#92400E;font-size:12px;font-weight:900;white-space:nowrap;';
+
+      slider.oninput = () => {
+        if (speedBtn.disabled) return;
+        const pos = Number(slider.value);
+        const item = ordered[pos];
+        if (item && typeof speedIdx !== 'undefined') {
+          speedIdx = item.origIdx;
           localStorage.setItem('reading_speedIdx', speedIdx);
           if (typeof syncPrefButtons === 'function') syncPrefButtons();
           if (typeof applyCurrentPlaybackRate === 'function') applyCurrentPlaybackRate();
-          syncSpeed();
-        };
-        seg.appendChild(b);
-      });
-      speedBtn.insertAdjacentElement('afterend', seg);
-      function syncSpeed() {
-        const cur = typeof speedIdx !== 'undefined' ? speedIdx : 0;
-        seg.querySelectorAll('button').forEach((btn, idx) => {
-          btn.style.background = cur === idx ? '#FFFFFF' : 'transparent';
-          btn.style.color = cur === idx ? '#D97706' : '#64748B';
-          btn.style.boxShadow = cur === idx ? '0 2px 6px rgba(15,23,42,0.1)' : 'none';
-        });
+        }
+        syncSlider();
+      };
+
+      wrap.appendChild(slider);
+      wrap.appendChild(badge);
+      speedBtn.insertAdjacentElement('afterend', wrap);
+
+      function syncSlider() {
+        const curOrig = typeof speedIdx !== 'undefined' ? speedIdx : 0;
+        let pos = ordered.findIndex(x => x.origIdx === curOrig);
+        if (pos === -1) pos = ordered.findIndex(x => x.rate === 1.0);
+        if (pos === -1) pos = 0;
+        slider.value = String(pos);
+        slider.disabled = !!speedBtn.disabled;
+        badge.textContent = ordered[pos].label;
       }
-      syncSpeed();
-      new MutationObserver(syncSpeed).observe(speedBtn, { childList: true, characterData: true, subtree: true });
+
+      syncSlider();
+      new MutationObserver(syncSlider).observe(speedBtn, { childList: true, characterData: true, subtree: true, attributes: true });
     }
+
     const modeBtn = document.getElementById('btn-mode');
     if (modeBtn && modeBtn.dataset.segUpgraded !== '1') {
       modeBtn.dataset.segUpgraded = '1';
