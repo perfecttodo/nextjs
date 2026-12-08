@@ -1,3 +1,20 @@
+// ==================== 全域靜態資源路徑配置（支援一鍵切換本地或 CDN） ====================
+window.READING_ASSET_CONFIG = Object.assign({
+  storiesDir: './stories',
+  audioDir: './assets/audio',
+  wordsDir: './assets/words',
+  coversDir: './assets/covers',
+  defaultLangs: ['hk', 'tw', 'cn', 'en']
+}, window.READING_ASSET_CONFIG || {});
+
+function resolveReadingAsset(dirKey, relOrName) {
+  if (!relOrName || typeof relOrName !== 'string') return relOrName;
+  if (/^(https?:|data:|blob:|\/|\.\/assets\/)/i.test(relOrName)) return relOrName;
+  const base = (window.READING_ASSET_CONFIG && window.READING_ASSET_CONFIG[dirKey]) || '';
+  return base ? `${base.replace(/\/$/, '')}/${relOrName.replace(/^\.\//, '')}` : relOrName;
+}
+window.resolveReadingAsset = resolveReadingAsset;
+
 
 // ==================== 高速並行懶加載 + 背景閒時預載引擎 ====================
 const _storyTrackCache = new Map();
@@ -8,7 +25,7 @@ function getStoryBaseFolder(storyId) {
   if (meta && meta.url && meta.url.includes('/')) {
     return meta.url.replace(/\/[^\/]+$/, '');
   }
-  return './assets/stories';
+  return (window.READING_ASSET_CONFIG && window.READING_ASSET_CONFIG.storiesDir) || './assets/stories';
 }
 
 function hydrateCompactTrack(trData) {
@@ -30,12 +47,23 @@ function hydrateCompactTrack(trData) {
       exactEnd: eed
     };
     if (wa) {
-      obj.wordAudio = /^[a-f0-9]{8,32}$/i.test(wa) ? `./assets/words/${wa}.mp3` : wa;
+      const wFile = /^[a-f0-9]{8,32}$/i.test(wa) ? `${wa}.mp3` : wa;
+      obj.wordAudio = resolveReadingAsset('wordsDir', wFile);
     }
     return obj;
   });
+  if (trData.audioUrl) trData.audioUrl = resolveReadingAsset('audioDir', trData.audioUrl);
+  if (trData.exactAudioUrl) trData.exactAudioUrl = resolveReadingAsset('audioDir', trData.exactAudioUrl);
   delete trData._v;
   return trData;
+}
+
+function hydrateStoryMeta(st) {
+  if (!st || typeof st !== 'object') return st;
+  if (st.cover) st.cover = resolveReadingAsset('coversDir', st.cover);
+  if (st.title && !st.title_hk) st.title_hk = st.title;
+  if (!st.tracks) st.tracks = {};
+  return st;
 }
 
 async function ensureStoryTrackLoaded(storyObj, langId) {
@@ -1015,6 +1043,7 @@ async function openStory(id, autoPlay = false) {
     const res = await fetch(`${DETAIL_API(id)}?t=${Date.now()}`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     currentStory = await res.json();
+    hydrateStoryMeta(currentStory);
     currentStory._baseUrl = (Array.isArray(allStories) && allStories.find(s => s.id === currentStory.id)?.url) || `./stories/${currentStory.id}.json`;
     const _curVId = VOICE_PREFS.at(voiceIdx).id;
     await ensureStoryTrackLoaded(currentStory, _curVId);
