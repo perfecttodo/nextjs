@@ -82,9 +82,25 @@ model ReadingLanguage {
   @@map("reading_cms_languages")
 }
 
+model ReadingLevel {
+  level      Int            @id
+  icon       String         @default("📚")
+  titles     Json
+  badgeBg    String         @default("#FEF3C7")
+  badgeColor String         @default("#B45309")
+  enabled    Boolean        @default(true)
+  sortOrder  Int            @default(0)
+  stories    ReadingStory[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@map("reading_cms_levels")
+}
+
 model ReadingStory {
   id          String               @id
   level       Int                  @default(1)
+  levelMeta   ReadingLevel?        @relation(fields: [level], references: [level], onDelete: Restrict)
   cover       String
   status      String               @default("PUBLISHED") // "PUBLISHED" | "DRAFT"
   sortOrder   Int                  @default(0)

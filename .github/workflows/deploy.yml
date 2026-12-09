@@ -3,10 +3,7 @@ name: Sync Next.js & Obfuscate Public to Main
 on:
   push:
     branches:
-      - dev
-      - lock
-      - finetune
-      - a
+      - w
 
 permissions:
   contents: write
