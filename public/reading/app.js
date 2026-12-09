@@ -1908,6 +1908,7 @@ if (typeof PluginManager !== 'undefined') {
 
   function closePopover() {
     document.getElementById('pref-combined-popover')?.remove();
+    document.getElementById('pref-combined-backdrop')?.remove();
   }
 
   function openPopover(anchorBtn) {
@@ -1955,6 +1956,11 @@ if (typeof PluginManager !== 'undefined') {
       `}
     `;
 
+    const backdrop = document.createElement('div');
+    backdrop.id = 'pref-combined-backdrop';
+    backdrop.style.cssText = 'position:fixed;inset:0;z-index:10490;background:rgba(15,23,42,0.22);backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px);';
+    backdrop.onclick = (ev) => { ev.stopPropagation(); closePopover(); };
+    document.body.appendChild(backdrop);
     document.body.appendChild(pop);
 
     pop.querySelectorAll('[data-comb-v]').forEach(btn => {
