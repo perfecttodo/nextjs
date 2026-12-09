@@ -1,6 +1,8 @@
 "use client";
 import WordSegmenter from "@/components/WordSegmenter";
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import StoryLevelSidebar from "@/components/StoryLevelSidebar";
+import LevelManagerModal, { LevelItem } from "@/components/LevelManagerModal";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 const LV: Record<number, { t: string; bg: string; c: string }> = {
@@ -21,6 +23,13 @@ export default function ReadingAdminPage() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [genBusy, setGenBusy] = useState(false);
+  const [dbLevels, setDbLevels] = useState<LevelItem[]>([]);
+  const [showLvModal, setShowLvModal] = useState(false);
+  const [collapsedLvs, setCollapsedLvs] = useState<Record<number, boolean>>({ 2: true, 3: true, 4: true });
+  const detailCache = useRef<Record<string, any>>({});
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [fAudio, setFAudio] = useState("");
+  const [coverRev, setCoverRev] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [toast, setToast] = useState("");
   const [showLang, setShowLang] = useState(false);
@@ -31,24 +40,53 @@ export default function ReadingAdminPage() {
   const tip = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(""), 3200); }, []);
 
   const loadAll = useCallback(async () => {
-    const [lr, sr] = await Promise.all([
+    const [lr, sr, lvr] = await Promise.all([
       fetch("/api/reading/cms/languages").then((r) => r.json()),
       fetch("/api/reading/cms/stories").then((r) => r.json()),
+      fetch("/api/reading/cms/levels").then((r) => r.json()).catch(() => ({ ok: false })),
     ]);
     if (lr.ok) setLangs(lr.languages || []);
     if (sr.ok) setStories(sr.stories || []);
+    if (lvr.ok) setDbLevels(lvr.levels || []);
   }, []);
 
   useEffect(() => { loadAll(); }, [loadAll]);
-  const pick = (st: any) => {
-    if (dirty && !window.confirm("有未儲存的修改，確定切換？")) return;
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!dirty) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+  const pick = async (st: any) => {
+    if (dirty && selId && selId !== st.id && !confirm("當前故事修改尚未儲存，確定放棄並切換嗎？")) return;
     setSelId(st.id);
     setForm({ id: st.id, level: st.level, cover: st.cover, status: st.status, sortOrder: st.sortOrder || 0 });
-    const m: Record<string, any> = {};
-    (st.locales || []).forEach((x: any) => { m[x.langCode] = { ...x }; });
-    setLMap(m);
     setDirty(false);
+    const applyLocales = (locs: any[]) => {
+      const m: Record<string, any> = {};
+      (locs || []).forEach((l: any) => { m[l.langCode] = { ...l }; });
+      setLMap(m);
+    };
+    if (detailCache.current[st.id]) {
+      applyLocales(detailCache.current[st.id]);
+      return;
+    }
+    applyLocales(st.locales || []);
+    setLoadingDetail(true);
+    try {
+      const r = await fetch(`/api/reading/cms/stories/${st.id}`).then((x) => x.json());
+      if (r.ok && r.story) {
+        detailCache.current[st.id] = r.story.locales || [];
+        applyLocales(r.story.locales || []);
+      }
+    } finally {
+      setLoadingDetail(false);
+    }
   };
+
 
   const cur = lMap[actLang] || { langCode: actLang, title: "", content: "", status: "DRAFT", audioUrl: form.id ? `${form.id}_${actLang}.mp3` : "", exactAudioUrl: form.id ? `${form.id}_${actLang}_exact.mp3` : "" };
   const patchCur = (p: any) => { setDirty(true); setLMap((prev) => ({ ...prev, [actLang]: { ...cur, ...p } })); };
@@ -73,14 +111,14 @@ export default function ReadingAdminPage() {
     return () => window.removeEventListener("keydown", fn);
   }, [selId, busy, save]);
 
-  const availableLevels = useMemo(() => Array.from(new Set([1, 2, 3, 4, 5, ...stories.map((s) => Number(s.level) || 1)])).sort((a, b) => a - b), [stories]);
-  const list = useMemo(() => stories.filter((s) => (!fLv || String(s.level) === fLv) && (!fSt || s.status === fSt) && (!q.trim() || s.id.toLowerCase().includes(q.toLowerCase()) || (s.locales || []).some((l: any) => l.title.toLowerCase().includes(q.toLowerCase())))), [stories, fLv, fSt, q]);
+  const availableLevels = useMemo(() => Array.from(new Set([...dbLevels.map((l) => l.level), ...stories.map((s) => Number(s.level) || 1), 1, 2, 3, 4, 5])).sort((a, b) => a - b), [dbLevels, stories]);
+  const list = useMemo(() => stories.filter((s) => (!fLv || String(s.level) === fLv) && (!fSt || s.status === fSt) && (!fAudio || (fAudio === "MISSING" ? !s.allAudioReady : s.allAudioReady)) && (!q.trim() || s.id.toLowerCase().includes(q.toLowerCase()) || (s.locales || []).some((l: any) => l.title.toLowerCase().includes(q.toLowerCase())))), [stories, fLv, fSt, fAudio, q]);
   const stats = useMemo(() => { const ls = (cur.content || "").split(/\r?\n/).map((x: string) => x.trim()).filter(Boolean); const ch = ls.join("").length; return { p: ls.length, ch, sec: Math.max(3, Math.round(ch * (actLang === "en" ? 0.08 : 0.35))) }; }, [cur.content, actLang]);
   return (
     <div style={{ minHeight: "100vh", background: "#F8FAFC", color: "#0F172A", fontFamily: "system-ui,sans-serif" }}>
       <header style={{ background: "#FFF", borderBottom: "1px solid #E2E8F0", padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, position: "sticky", top: 0, zIndex: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <strong style={{ fontSize: 17 }}>📚 故事書工作台</strong>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}><strong style={{ fontSize: 17 }}>📚 故事書工作台</strong><button type="button" onClick={() => setShowLvModal(true)} style={{ padding: "4px 10px", borderRadius: 8, border: "1px solid #F59E0B", background: "#FFFBEB", color: "#B45309", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🏷️ 管理等級</button></div>
           <span style={{ fontSize: 12, padding: "2px 8px", borderRadius: 99, background: "#FEF3C7", color: "#B45309", fontWeight: 700 }}>上架 {stories.filter((s) => s.status === "PUBLISHED").length}/{stories.length}</span>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -104,32 +142,27 @@ export default function ReadingAdminPage() {
             <select value={fSt} onChange={(e) => setFSt(e.target.value)} style={{ flex: 1, padding: 6, borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}>
               <option value="">全部狀態</option><option value="PUBLISHED">已上架</option><option value="DRAFT">草稿箱</option>
             </select>
+            <select value={fAudio} onChange={(e) => setFAudio(e.target.value)} style={{ flex: 1, padding: 6, borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}>
+              <option value="">全部音頻</option><option value="MISSING">⚠️ 缺音頻</option><option value="READY">🔊 已就緒</option>
+            </select>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: "72vh", overflowY: "auto" }}>
-            {list.map((st) => {
-              const b = LV[st.level] || { bg: "#F1F5F9", c: "#334155", t: `Lv.${st.level}` };
-              const title = st.locales?.find((l: any) => l.langCode === "hk")?.title || st.locales?.[0]?.title || st.id;
-              return (
-                <div key={st.id} onClick={() => pick(st)} style={{ display: "flex", gap: 10, padding: 9, borderRadius: 10, border: selId === st.id ? "2px solid #F59E0B" : "1px solid #E2E8F0", background: selId === st.id ? "#FFFBEB" : "#FFF", cursor: "pointer" }}>
-                  <img src={`/reading/assets/covers/${st.cover}`} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} style={{ width: 48, height: 48, borderRadius: 8, objectFit: "cover", background: "#F1F5F9" }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 2 }}>
-                      <span style={{ padding: "1px 6px", borderRadius: 6, background: b.bg, color: b.c, fontWeight: 700 }}>{b.t}</span>
-                      <span style={{ color: st.status === "PUBLISHED" ? "#16A34A" : "#94A3B8", fontWeight: 700 }}>{st.status === "PUBLISHED" ? "● 上架" : "○ 草稿"}</span>
-                    </div>
-                    <div style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginBottom: 4 }}>{title}</div>
-                    <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                      {langs.map((lg) => {
-                        const loc = st.locales?.find((x: any) => x.langCode === lg.code);
-                        const pub = loc?.status === "PUBLISHED";
-                        return <span key={lg.code} style={{ fontSize: 10, padding: "1px 5px", borderRadius: 4, fontWeight: 700, background: pub ? "#DCFCE7" : loc ? "#FEF3C7" : "#F1F5F9", color: pub ? "#15803D" : loc ? "#B45309" : "#94A3B8" }}>{lg.code.toUpperCase()}</span>;
-                      })}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <StoryLevelSidebar
+            list={list}
+            allStories={stories}
+            dbLevels={dbLevels}
+            langs={langs}
+            selId={selId}
+            isFiltering={Boolean(q.trim() || fLv || fSt || fAudio)}
+            onPick={pick}
+            onCreateInLevel={(lvNum) => {
+              const nextNum = stories.reduce((m, s) => Math.max(m, parseInt(String(s.id).replace(/\D/g, ""), 10) || 0), 0) + 1;
+              const id = `story_${String(nextNum).padStart(3, "0")}`;
+              setSelId("__NEW__");
+              setForm({ id, level: lvNum, cover: `${id}.svg`, status: "PUBLISHED", sortOrder: nextNum });
+              setLMap({});
+              setDirty(false);
+            }}
+          />
         </aside>
         <main style={{ background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 18 }}>
           {!selId ? <div style={{ textAlign: "center", padding: 80, color: "#94A3B8" }}>👈 請從左側選擇或新建故事</div> : (
@@ -148,7 +181,18 @@ export default function ReadingAdminPage() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.5fr 80px", gap: 10 }}>
                 <input value={form.id} disabled={selId !== "__NEW__"} onChange={(e) => { setDirty(true); setForm({ ...form, id: e.target.value }); }} placeholder="story_015" style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
                 <select value={form.level} onChange={(e) => { setDirty(true); setForm({ ...form, level: Number(e.target.value) }); }} style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }}>{availableLevels.map((v) => <option key={v} value={v}>Lv.{v}</option>)}</select>
-                <input value={form.cover} onChange={(e) => { setDirty(true); setForm({ ...form, cover: e.target.value }); }} placeholder="封面檔名" style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {form.cover && <img src={`/reading/assets/covers/${form.cover.replace(/^\/reading\/assets\/covers\//, "")}?r=${coverRev}`} alt="" onError={(e) => { e.currentTarget.style.opacity = "0.25"; }} onLoad={(e) => { e.currentTarget.style.opacity = "1"; }} style={{ width: 34, height: 34, borderRadius: 6, objectFit: "cover", border: "1px solid #CBD5E1", flexShrink: 0 }} />}
+                  <input value={form.cover} onChange={(e) => { setDirty(true); setForm({ ...form, cover: e.target.value }); }} placeholder="封面檔名" style={{ flex: 1, minWidth: 0, padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
+                  <button type="button" title="根據標題一鍵生成精美 SVG 封面" onClick={async () => {
+                    const title = cur.title || form.id;
+                    const emoji = prompt("請輸入封面圖示 Emoji（例如 🚪、🤝、🚌）：", "📖");
+                    if (emoji === null) return;
+                    const r = await fetch("/api/reading/cms/cover-svg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: form.id, title, emoji }) }).then((x) => x.json());
+                    if (r.ok && r.cover) { setDirty(true); setForm({ ...form, cover: r.cover }); setCoverRev((v) => v + 1); tip("🎨 已生成專屬 SVG 封面！"); }
+                    else tip("❌ " + (r.error || "生成失敗"));
+                  }} style={{ padding: "7px 8px", borderRadius: 8, border: "1px solid #F59E0B", background: "#FFFBEB", color: "#B45309", fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}>🎨</button>
+                </div>
                 <input type="number" value={form.sortOrder} onChange={(e) => { setDirty(true); setForm({ ...form, sortOrder: Number(e.target.value) }); }} placeholder="排序" style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
               </div>
 
@@ -180,7 +224,7 @@ export default function ReadingAdminPage() {
                 </div>
 
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#64748B", marginBottom: 4 }}>
-                  <span>正文（每行一段，共 {stats.p} 段 · {stats.ch} 字 · 約 {stats.sec} 秒）</span>
+                  <span>正文（每行一段，共 {stats.p} 段 · {stats.ch} 字 · 約 {stats.sec} 秒）{loadingDetail ? " · ⏳ 載入正文..." : ""}</span>
                   <button onClick={() => { patchCur({ content: (cur.content || "").split(/\r?\n/).map((x: string) => x.trim()).filter(Boolean).join("\n") }); tip("✨ 已清理空行"); }} style={{ background: "none", border: "none", color: "#D97706", fontWeight: 700, cursor: "pointer" }}>✨ 整理空行</button>
                 </div>
                 <textarea rows={10} value={cur.content} onChange={(e) => patchCur({ content: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 15, lineHeight: 1.7, boxSizing: "border-box" }} />
@@ -190,14 +234,22 @@ export default function ReadingAdminPage() {
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <button disabled={busy} onClick={() => save(false)} style={{ padding: "9px 16px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFF", fontWeight: 700, cursor: "pointer" }}>💾 存為草稿</button>
                 <button disabled={busy} onClick={() => save(true)} style={{ padding: "9px 20px", borderRadius: 8, border: "none", background: "#16A34A", color: "#FFF", fontWeight: 700, cursor: "pointer" }}>✅ 儲存並發布 (⌘S)</button>
+                <button disabled={genBusy || busy || selId === "__NEW__"} onClick={async () => {
+                  setGenBusy(true); tip(`⏳ 正在為本篇 (${form.id}) 生成缺失音頻與靜態檔...`);
+                  try {
+                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storyId: form.id, mode: "missing" }) });
+                    const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "生成失敗");
+                    if (form?.id) delete detailCache.current[form.id]; await loadAll(); tip(`✅ 本篇生成完成！新增 ${d.generatedAudioCount} 個故事音頻、${d.generatedWordCount} 個單詞發音`);
+                  } catch (e: any) { tip("❌ " + (e?.message || "生成失敗")); } finally { setGenBusy(false); }
+                }} style={{ padding: "9px 14px", borderRadius: 8, border: "none", background: "#D97706", color: "#FFF", fontWeight: 700, cursor: "pointer" }}>{genBusy ? "⏳ 生成中..." : "⚡ 生成本篇缺失音頻"}</button>
                 <button disabled={genBusy || busy} onClick={async () => {
-                  setGenBusy(true); tip("⏳ 正在生成缺失音頻與靜態檔...");
+                  setGenBusy(true); tip(`⏳ 正在掃描 Lv.${form.level} 所有缺失音頻與靜態檔...`);
                   try {
                     const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: form.level, mode: "missing" }) });
                     const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "生成失敗");
-                    await loadAll(); tip(`✅ 生成完成！新增 ${d.generatedAudioCount} 個故事音頻、${d.generatedWordCount} 個單詞發音`);
+                    await loadAll(); tip(`✅ 整級補齊完成！共檢查 ${d.storiesCount} 篇，新增 ${d.generatedAudioCount} 個故事音頻、${d.generatedWordCount} 個單詞發音`);
                   } catch (e: any) { tip("❌ " + (e?.message || "生成失敗")); } finally { setGenBusy(false); }
-                }} style={{ padding: "9px 14px", borderRadius: 8, border: "none", background: "#D97706", color: "#FFF", fontWeight: 700, cursor: "pointer" }}>{genBusy ? "⏳ 生成中..." : "⚡ 生成缺失音頻/靜態檔"}</button>
+                }} style={{ padding: "9px 12px", borderRadius: 8, border: "1px solid #D97706", background: "#FFFBEB", color: "#B45309", fontWeight: 700, cursor: "pointer" }}>📦 補齊整級缺失</button>
                 <button disabled={genBusy || busy} onClick={async () => {
                   if (!confirm(`確定重建 Lv.${form.level} 整級音頻與靜態檔？`)) return;
                   setGenBusy(true); tip("⏳ 正在重建整級音頻...");
@@ -213,6 +265,7 @@ export default function ReadingAdminPage() {
         </main>
       </div>
 
+      <LevelManagerModal open={showLvModal} levels={dbLevels} onClose={() => setShowLvModal(false)} onSaved={loadAll} onTip={tip} />
       {showLang && (
         <div onClick={() => setShowLang(false)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
           <form onClick={(e) => e.stopPropagation()} onSubmit={async (e) => { e.preventDefault(); await fetch("/api/reading/cms/languages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...nl, sortOrder: (langs.length + 1) * 10 }) }); setActLang(nl.code); setNl({ code: "", label: "", bcp47: "" }); setShowLang(false); loadAll(); tip("✅ 已新增語種"); }} style={{ background: "#FFF", borderRadius: 14, padding: 20, width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 10 }}>

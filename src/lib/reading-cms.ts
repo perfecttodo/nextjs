@@ -162,6 +162,24 @@ export async function compilePlainTextToCompactTokens(
 
 /** 增量發布：將資料庫中所有 PUBLISHED 的故事與語言版本輸出為靜態 v2.0 JSON */
 export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolean }) {
+  const dbLevels = await prisma.readingLevel.findMany({
+    where: { enabled: true },
+    orderBy: [{ sortOrder: "asc" }, { level: "asc" }],
+  }).catch(() => []);
+  if (dbLevels.length > 0) {
+    await atomicWriteJson(
+      path.join(STORIES_DIR, "levels.json"),
+      dbLevels.map((l) => ({
+        level: l.level,
+        icon: l.icon,
+        titles: l.titles,
+        badgeBg: l.badgeBg,
+        badgeColor: l.badgeColor,
+        sortOrder: l.sortOrder,
+      }))
+    );
+  }
+
   await fs.mkdir(STORIES_DIR, { recursive: true });
 
   const enabledLangs = await prisma.readingLanguage.findMany({
