@@ -29,12 +29,26 @@ interface Props {
   engine: string;
   voices: Record<string, string>;
   sampleText: string;
+  voiceDirty?: boolean;
+  genBusy?: boolean;
   onChangeEngine: (eng: string) => void;
   onChangeVoice: (lang: string, voiceId: string) => void;
+  onRebuildStory?: () => void;
   onTip: (msg: string) => void;
 }
 
-export default function VoicePickerBar({ lang, engine, voices, sampleText, onChangeEngine, onChangeVoice, onTip }: Props) {
+export default function VoicePickerBar({
+  lang,
+  engine,
+  voices,
+  sampleText,
+  voiceDirty,
+  genBusy,
+  onChangeEngine,
+  onChangeVoice,
+  onRebuildStory,
+  onTip,
+}: Props) {
   const [testing, setTesting] = useState(false);
   const [actualEngine, setActualEngine] = useState<string>("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -43,7 +57,12 @@ export default function VoicePickerBar({ lang, engine, voices, sampleText, onCha
   const curVoice = voices[lang] || opts[0]?.id || "";
 
   const handlePreview = async () => {
-    const firstLine = String(sampleText || "").replace(/\|/g, lang === "en" ? " " : "").split(/\r?\n/).find((l) => l.trim()) || (lang === "en" ? "Hello, let us read a story together!" : "你好，我們一起來讀故事吧！");
+    const firstLine =
+      String(sampleText || "")
+        .replace(/\|/g, lang === "en" ? " " : "")
+        .split(/\r?\n/)
+        .find((l) => l.trim()) ||
+      (lang === "en" ? "Hello, let us read a story together!" : "你好，我們一起來讀故事吧！");
     setTesting(true);
     try {
       const r = await fetch("/api/reading/generate-assets", {
@@ -80,7 +99,21 @@ export default function VoicePickerBar({ lang, engine, voices, sampleText, onCha
       <button type="button" disabled={testing} onClick={handlePreview} style={{ padding: "5px 12px", borderRadius: 7, border: "none", background: "#0284C7", color: "#FFF", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
         {testing ? "⏳ 合成中..." : "🎧 試聽音色"}
       </button>
-      {actualEngine && <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 99, background: actualEngine.startsWith("Next.js") ? "#DCFCE7" : "#FEF3C7", color: actualEngine.startsWith("Next.js") ? "#15803D" : "#B45309", fontWeight: 800 }}>✅ {actualEngine}</span>}
+      {actualEngine && (
+        <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 99, background: actualEngine.startsWith("Next.js") ? "#DCFCE7" : "#FEF3C7", color: actualEngine.startsWith("Next.js") ? "#15803D" : "#B45309", fontWeight: 800 }}>
+          ✅ {actualEngine}
+        </span>
+      )}
+      {voiceDirty && (
+        <div style={{ width: "100%", marginTop: 4, padding: "6px 10px", borderRadius: 7, background: "#FEF3C7", border: "1px solid #F59E0B", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: "#92400E" }}>⚠️ 音色設定已變更！現有 MP3 仍為舊音色，請重新生成以套用新聲音。</span>
+          {onRebuildStory && (
+            <button type="button" disabled={genBusy} onClick={onRebuildStory} style={{ padding: "4px 10px", borderRadius: 6, border: "none", background: "#D97706", color: "#FFF", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
+              {genBusy ? "⏳ 生成中..." : "🔄 立即用新音色重建本篇"}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

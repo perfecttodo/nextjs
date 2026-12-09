@@ -25,6 +25,8 @@ export default function ReadingAdminPage() {
   const [busy, setBusy] = useState(false);
   const [genBusy, setGenBusy] = useState(false);
   const [ttsEngine, setTtsEngine] = useState<string>("edge");
+  const [voiceDirty, setVoiceDirty] = useState(false);
+  const [audioRev, setAudioRev] = useState(0);
   const [voiceMap, setVoiceMap] = useState<Record<string, string>>({
     hk: "zh-HK-HiuGaaiNeural",
     tw: "zh-TW-HsiaoChenNeural",
@@ -220,15 +222,24 @@ export default function ReadingAdminPage() {
                   </button>
                 </div>
 
-                <VoicePickerBar lang={actLang} engine={ttsEngine} voices={voiceMap} sampleText={cur.content || cur.title} onChangeEngine={setTtsEngine} onChangeVoice={(lg, vid) => setVoiceMap((prev) => ({ ...prev, [lg]: vid }))} onTip={tip} />
+                <VoicePickerBar lang={actLang} engine={ttsEngine} voices={voiceMap} sampleText={cur.content || cur.title} voiceDirty={voiceDirty} genBusy={genBusy} onChangeEngine={(eng) => { setTtsEngine(eng); setVoiceDirty(true); }} onChangeVoice={(lg, vid) => { setVoiceMap((prev) => ({ ...prev, [lg]: vid })); setVoiceDirty(true); }} onRebuildStory={async () => {
+      if (!form.id || selId === "__NEW__") return;
+      setGenBusy(true); tip(`⏳ 正在用新音色重新生成 ${form.id} 的音頻...`);
+      try {
+        const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storyId: form.id, mode: "all", voices: voiceMap, engine: ttsEngine }) });
+        const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "生成失敗");
+        setVoiceDirty(false); setAudioRev((v) => v + 1); await loadAll();
+        tip(`✅ 已用新音色重新生成完成（更新 ${d.generatedAudioCount} 個故事音頻、${d.generatedWordCount} 個單詞）`);
+      } catch (e: any) { tip("❌ " + (e?.message || "生成失敗")); } finally { setGenBusy(false); }
+    }} onTip={tip} />
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
                   <div style={{ background: "#FFF", padding: 8, borderRadius: 8, border: "1px solid #E2E8F0" }}>
                     <input value={cur.audioUrl || ""} onChange={(e) => patchCur({ audioUrl: e.target.value })} placeholder="故事音頻檔名" style={{ width: "100%", padding: 6, borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12, marginBottom: 4, boxSizing: "border-box" }} />
-                    {cur.audioUrl && <audio controls preload="none" src={`/reading/assets/audio/${cur.audioUrl}`} style={{ width: "100%", height: 26 }} />}
+                    {cur.audioUrl && <audio controls preload="none" src={`/reading/assets/audio/${cur.audioUrl}?v=${audioRev}`} style={{ width: "100%", height: 26 }} />}
                   </div>
                   <div style={{ background: "#FFF", padding: 8, borderRadius: 8, border: "1px solid #E2E8F0" }}>
                     <input value={cur.exactAudioUrl || ""} onChange={(e) => patchCur({ exactAudioUrl: e.target.value })} placeholder="精讀音頻檔名" style={{ width: "100%", padding: 6, borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12, marginBottom: 4, boxSizing: "border-box" }} />
-                    {cur.exactAudioUrl && <audio controls preload="none" src={`/reading/assets/audio/${cur.exactAudioUrl}`} style={{ width: "100%", height: 26 }} />}
+                    {cur.exactAudioUrl && <audio controls preload="none" src={`/reading/assets/audio/${cur.exactAudioUrl}?v=${audioRev}`} style={{ width: "100%", height: 26 }} />}
                   </div>
                 </div>
 

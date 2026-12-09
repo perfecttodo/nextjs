@@ -135,7 +135,19 @@ export async function POST(req: Request) {
       }
     }
 
-    const wordRecords = await prisma.readingWordAudio.findMany();
+    const wordRecords = storyId ? [] : await prisma.readingWordAudio.findMany();
+    if (storyId) {
+      const targetWords = new Set<string>();
+      for (const st of stories) {
+        for (const loc of st.locales) {
+          String(loc.content || "").split(/[\r\n|，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…\s]+/).filter(Boolean).forEach((w) => targetWords.add(w));
+        }
+      }
+      const allW = await prisma.readingWordAudio.findMany();
+      for (const wr of allW) {
+        if (targetWords.has(wr.word)) wordRecords.push(wr);
+      }
+    }
     for (const wr of wordRecords) {
       const wordMp3 = path.join(wordsDir, `${wr.audioHash}.mp3`);
       if (mode === 'all' || !fs.existsSync(wordMp3)) {
