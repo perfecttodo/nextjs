@@ -5,33 +5,64 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { prisma } from '@/lib/prisma';
 import { publishDbToStaticJson } from '@/lib/reading-cms';
+import { synthesizeWithNodeEdgeTts } from '@/lib/edge-tts-node';
 
 const execFileAsync = promisify(execFile);
 
-const VOICE_MAP: Record<string, { edge: string; mac: string }> = {
-  hk: { edge: 'zh-HK-HiuGaaiNeural', mac: 'Sinji' },
-  tw: { edge: 'zh-TW-HsiaoChenNeural', mac: 'Meijia' },
-  cn: { edge: 'zh-CN-XiaoxiaoNeural', mac: 'Tingting' },
-  en: { edge: 'en-US-JennyNeural', mac: 'Samantha' }
+const DEFAULT_VOICES: Record<string, string> = {
+  hk: 'zh-HK-HiuGaaiNeural',
+  tw: 'zh-TW-HsiaoChenNeural',
+  cn: 'zh-CN-XiaoxiaoNeural',
+  en: 'en-US-JennyNeural'
 };
 
-async function synthesizeMp3(text: string, langKey: string, outMp3: string, rateScale = 1.0) {
+const MAC_PROFILES: Record<string, { voice: string; rateMul?: number; pitchFilter?: string }> = {
+  'zh-HK-HiuGaaiNeural': { voice: 'Sinji', rateMul: 1.0 },
+  'zh-HK-HiuMaanNeural': { voice: 'Sinji', rateMul: 1.06, pitchFilter: 'asetrate=22050*1.08,aresample=22050' },
+  'zh-HK-WanLungNeural': { voice: 'Aasing', rateMul: 0.96, pitchFilter: 'asetrate=22050*0.84,aresample=22050' },
+  'zh-TW-HsiaoChenNeural': { voice: 'Meijia', rateMul: 1.0 },
+  'zh-TW-HsiaoYuNeural': { voice: 'Meijia', rateMul: 1.08, pitchFilter: 'asetrate=22050*1.12,aresample=22050' },
+  'zh-TW-YunJheNeural': { voice: 'Meijia', rateMul: 0.95, pitchFilter: 'asetrate=22050*0.80,aresample=22050' },
+  'zh-CN-XiaoxiaoNeural': { voice: 'Tingting', rateMul: 1.0 },
+  'zh-CN-XiaoyiNeural': { voice: 'Tingting', rateMul: 1.08, pitchFilter: 'asetrate=22050*1.15,aresample=22050' },
+  'zh-CN-YunxiNeural': { voice: 'Tingting', rateMul: 0.96, pitchFilter: 'asetrate=22050*0.80,aresample=22050' },
+  'en-US-JennyNeural': { voice: 'Samantha', rateMul: 1.0 },
+  'en-US-AnaNeural': { voice: 'Junior', rateMul: 1.05, pitchFilter: 'asetrate=22050*1.12,aresample=22050' },
+  'en-US-GuyNeural': { voice: 'Daniel', rateMul: 0.96 }
+};
+
+async function synthesizeMp3(text: string, langKey: string, outMp3: string, rateScale = 1.0, customVoice?: string, engine = 'auto'): Promise<string> {
   const cleanText = text.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!cleanText) return;
-  const v = VOICE_MAP[langKey] || VOICE_MAP.hk;
+  if (!cleanText) return 'empty';
+  const edgeVoice = customVoice || DEFAULT_VOICES[langKey] || DEFAULT_VOICES.hk;
 
-  try {
-    const ratePct = Math.round((rateScale - 1) * 100);
-    const rateStr = ratePct >= 0 ? `+${ratePct}%` : `${ratePct}%`;
-    await execFileAsync('edge-tts', ['--voice', v.edge, `--rate=${rateStr}`, '--text', cleanText, '--write-media', outMp3]);
-    if (fs.existsSync(outMp3) && fs.statSync(outMp3).size > 200) return;
-  } catch {}
+  if (engine === 'auto' || engine === 'edge') {
+    try {
+      await synthesizeWithNodeEdgeTts(cleanText, edgeVoice, outMp3, rateScale);
+      if (fs.existsSync(outMp3) && fs.statSync(outMp3).size > 200) {
+        return `Next.js Edge-TTS (${edgeVoice})`;
+      }
+    } catch (e: any) {
+      if (engine === 'edge') throw new Error(`Next.js Edge-TTS 失敗：${e?.message || e}`);
+    }
+  }
 
+  const prof = MAC_PROFILES[edgeVoice] || { voice: langKey === 'en' ? 'Samantha' : (langKey === 'cn' ? 'Tingting' : (langKey === 'tw' ? 'Meijia' : 'Sinji')) };
   const tmpAiff = `${outMp3}.tmp.aiff`;
-  const wpm = String(Math.round((langKey === 'en' ? 165 : 190) * rateScale));
+  const wpm = String(Math.round((langKey === 'en' ? 165 : 190) * rateScale * (prof.rateMul || 1.0)));
+
   try {
-    await execFileAsync('say', ['-v', v.mac, '-r', wpm, '-o', tmpAiff, cleanText]);
-    await execFileAsync('ffmpeg', ['-y', '-i', tmpAiff, '-codec:a', 'libmp3lame', '-qscale:a', '5', outMp3]);
+    try {
+      await execFileAsync('say', ['-v', prof.voice, '-r', wpm, '-o', tmpAiff, cleanText]);
+    } catch {
+      const fb = langKey === 'en' ? 'Samantha' : (langKey === 'cn' ? 'Tingting' : (langKey === 'tw' ? 'Meijia' : 'Sinji'));
+      await execFileAsync('say', ['-v', fb, '-r', wpm, '-o', tmpAiff, cleanText]);
+    }
+    const ffArgs = ['-y', '-i', tmpAiff];
+    if (prof.pitchFilter) ffArgs.push('-af', prof.pitchFilter);
+    ffArgs.push('-codec:a', 'libmp3lame', '-qscale:a', '5', outMp3);
+    await execFileAsync('ffmpeg', ffArgs);
+    return `macOS Say (${prof.voice}${prof.pitchFilter ? ' + 調音' : ''})`;
   } finally {
     if (fs.existsSync(tmpAiff)) fs.unlinkSync(tmpAiff);
   }
@@ -40,10 +71,26 @@ async function synthesizeMp3(text: string, langKey: string, outMp3: string, rate
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
+    const voicesMap: Record<string, string> = Object.assign({}, DEFAULT_VOICES, body.voices || {});
+    const engine = String(body.engine || 'auto');
+
+    if (body.previewText) {
+      const langKey = String(body.lang || 'hk');
+      const sampleText = String(body.previewText).replace(/\|/g, langKey === 'en' ? ' ' : '').trim().slice(0, 120);
+      if (!sampleText) return NextResponse.json({ ok: false, error: '試聽文本為空' }, { status: 400 });
+      const tmpMp3 = path.join('/tmp', `tts_preview_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.mp3`);
+      try {
+        const used = await synthesizeMp3(sampleText, langKey, tmpMp3, 1.0, body.voice || voicesMap[langKey], engine);
+        const buf = fs.readFileSync(tmpMp3);
+        return NextResponse.json({ ok: true, engine: used, audioBase64: `data:audio/mpeg;base64,${buf.toString('base64')}` });
+      } finally {
+        if (fs.existsSync(tmpMp3)) fs.unlinkSync(tmpMp3);
+      }
+    }
+
     const level = body.level ? Number(body.level) : undefined;
     const storyId = body.storyId ? String(body.storyId) : undefined;
     const mode = body.mode === 'all' ? 'all' : 'missing';
-
     const audioDir = path.join(process.cwd(), 'public/reading/assets/audio');
     const wordsDir = path.join(process.cwd(), 'public/reading/assets/words');
     fs.mkdirSync(audioDir, { recursive: true });
@@ -52,15 +99,13 @@ export async function POST(req: Request) {
     await publishDbToStaticJson({ forceRebuildAll: mode === 'all' });
 
     const stories = await prisma.readingStory.findMany({
-      where: {
-        ...(level ? { level } : {}),
-        ...(storyId ? { id: storyId } : {})
-      },
+      where: { ...(level ? { level } : {}), ...(storyId ? { id: storyId } : {}) },
       include: { locales: true }
     });
 
     let generatedAudioCount = 0;
     let generatedWordCount = 0;
+    let lastEngine = engine === 'mac' ? 'macOS Say' : 'Next.js Edge-TTS';
 
     for (const st of stories) {
       for (const loc of st.locales) {
@@ -74,14 +119,13 @@ export async function POST(req: Request) {
         const exactMp3 = path.join(audioDir, exactFileName);
 
         if (mode === 'all' || !fs.existsSync(normalMp3)) {
-          await synthesizeMp3(cleanFullText, langKey, normalMp3, 1.0);
+          lastEngine = await synthesizeMp3(cleanFullText, langKey, normalMp3, 1.0, voicesMap[langKey], engine);
           generatedAudioCount++;
         }
         if (mode === 'all' || !fs.existsSync(exactMp3)) {
-          await synthesizeMp3(cleanFullText, langKey, exactMp3, 0.78);
+          lastEngine = await synthesizeMp3(cleanFullText, langKey, exactMp3, 0.78, voicesMap[langKey], engine);
           generatedAudioCount++;
         }
-
         if (!loc.audioUrl || !loc.exactAudioUrl) {
           await prisma.readingStoryLocale.update({
             where: { id: loc.id },
@@ -95,19 +139,13 @@ export async function POST(req: Request) {
     for (const wr of wordRecords) {
       const wordMp3 = path.join(wordsDir, `${wr.audioHash}.mp3`);
       if (mode === 'all' || !fs.existsSync(wordMp3)) {
-        await synthesizeMp3(wr.word, wr.langCode, wordMp3, 0.92);
+        lastEngine = await synthesizeMp3(wr.word, wr.langCode, wordMp3, 0.92, voicesMap[wr.langCode], engine);
         generatedWordCount++;
       }
     }
 
     await publishDbToStaticJson({ forceRebuildAll: true });
-
-    return NextResponse.json({
-      ok: true,
-      storiesCount: stories.length,
-      generatedAudioCount,
-      generatedWordCount
-    });
+    return NextResponse.json({ ok: true, engine: lastEngine, storiesCount: stories.length, generatedAudioCount, generatedWordCount });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });

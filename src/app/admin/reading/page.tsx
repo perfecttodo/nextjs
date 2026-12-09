@@ -1,5 +1,6 @@
 "use client";
 import WordSegmenter from "@/components/WordSegmenter";
+import VoicePickerBar from "@/components/VoicePickerBar";
 import StoryLevelSidebar from "@/components/StoryLevelSidebar";
 import LevelManagerModal, { LevelItem } from "@/components/LevelManagerModal";
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
@@ -23,6 +24,13 @@ export default function ReadingAdminPage() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [genBusy, setGenBusy] = useState(false);
+  const [ttsEngine, setTtsEngine] = useState<string>("edge");
+  const [voiceMap, setVoiceMap] = useState<Record<string, string>>({
+    hk: "zh-HK-HiuGaaiNeural",
+    tw: "zh-TW-HsiaoChenNeural",
+    cn: "zh-CN-XiaoxiaoNeural",
+    en: "en-US-JennyNeural",
+  });
   const [dbLevels, setDbLevels] = useState<LevelItem[]>([]);
   const [showLvModal, setShowLvModal] = useState(false);
   const [collapsedLvs, setCollapsedLvs] = useState<Record<number, boolean>>({ 2: true, 3: true, 4: true });
@@ -212,6 +220,7 @@ export default function ReadingAdminPage() {
                   </button>
                 </div>
 
+                <VoicePickerBar lang={actLang} engine={ttsEngine} voices={voiceMap} sampleText={cur.content || cur.title} onChangeEngine={setTtsEngine} onChangeVoice={(lg, vid) => setVoiceMap((prev) => ({ ...prev, [lg]: vid }))} onTip={tip} />
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
                   <div style={{ background: "#FFF", padding: 8, borderRadius: 8, border: "1px solid #E2E8F0" }}>
                     <input value={cur.audioUrl || ""} onChange={(e) => patchCur({ audioUrl: e.target.value })} placeholder="故事音頻檔名" style={{ width: "100%", padding: 6, borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12, marginBottom: 4, boxSizing: "border-box" }} />
@@ -237,7 +246,7 @@ export default function ReadingAdminPage() {
                 <button disabled={genBusy || busy || selId === "__NEW__"} onClick={async () => {
                   setGenBusy(true); tip(`⏳ 正在為本篇 (${form.id}) 生成缺失音頻與靜態檔...`);
                   try {
-                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storyId: form.id, mode: "missing" }) });
+                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storyId: form.id, mode: "missing", voices: voiceMap, engine: ttsEngine }) });
                     const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "生成失敗");
                     if (form?.id) delete detailCache.current[form.id]; await loadAll(); tip(`✅ 本篇生成完成！新增 ${d.generatedAudioCount} 個故事音頻、${d.generatedWordCount} 個單詞發音`);
                   } catch (e: any) { tip("❌ " + (e?.message || "生成失敗")); } finally { setGenBusy(false); }
@@ -245,7 +254,7 @@ export default function ReadingAdminPage() {
                 <button disabled={genBusy || busy} onClick={async () => {
                   setGenBusy(true); tip(`⏳ 正在掃描 Lv.${form.level} 所有缺失音頻與靜態檔...`);
                   try {
-                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: form.level, mode: "missing" }) });
+                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: form.level, mode: "missing", voices: voiceMap, engine: ttsEngine }) });
                     const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "生成失敗");
                     await loadAll(); tip(`✅ 整級補齊完成！共檢查 ${d.storiesCount} 篇，新增 ${d.generatedAudioCount} 個故事音頻、${d.generatedWordCount} 個單詞發音`);
                   } catch (e: any) { tip("❌ " + (e?.message || "生成失敗")); } finally { setGenBusy(false); }
@@ -254,7 +263,7 @@ export default function ReadingAdminPage() {
                   if (!confirm(`確定重建 Lv.${form.level} 整級音頻與靜態檔？`)) return;
                   setGenBusy(true); tip("⏳ 正在重建整級音頻...");
                   try {
-                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: form.level, mode: "all" }) });
+                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: form.level, mode: "all", voices: voiceMap, engine: ttsEngine }) });
                     const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "生成失敗");
                     await loadAll(); tip(`✅ 整級重建完成！共 ${d.storiesCount} 篇故事`);
                   } catch (e: any) { tip("❌ " + (e?.message || "生成失敗")); } finally { setGenBusy(false); }
