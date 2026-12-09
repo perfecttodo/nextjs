@@ -132,7 +132,7 @@ export default function ReadingAdminPage() {
       {toast && <div style={{ position: "fixed", bottom: 20, right: 20, zIndex: 50, background: "#0F172A", color: "#FFF", padding: "10px 16px", borderRadius: 10, fontSize: 13, fontWeight: 700 }}>{toast}</div>}
 
       <div style={{ maxWidth: 1320, margin: "0 auto", padding: 16, display: "grid", gridTemplateColumns: "320px 1fr", gap: 16, alignItems: "start" }}>
-        <aside style={{ background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+        <aside style={{ position: "sticky", top: 16, maxHeight: "calc(100vh - 32px)", background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden" }}>
           <button onClick={() => { const id = `story_${String(stories.length + 1).padStart(3, "0")}`; setSelId("__NEW__"); setForm({ id, level: 1, cover: `${id}.png`, status: "PUBLISHED", sortOrder: stories.length + 1 }); setLMap({}); setDirty(false); }} style={{ padding: 9, borderRadius: 8, border: "none", background: "#16A34A", color: "#FFF", fontWeight: 700, cursor: "pointer" }}>+ 新建故事</button>
           <input placeholder="🔍 搜尋 ID 或標題..." value={q} onChange={(e) => setQ(e.target.value)} style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 13 }} />
           <div style={{ display: "flex", gap: 6 }}>

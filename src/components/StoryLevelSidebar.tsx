@@ -59,7 +59,7 @@ export default function StoryLevelSidebar({ list, dbLevels, langs, selId, isFilt
           {expandAll ? "單級專注模式" : "展開全部等級"}
         </button>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: "66vh", overflowY: "auto" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 2 }}>
         {levelNums.map((lvNum) => {
           const groupStories = list.filter((s) => (Number(s.level) || 1) === lvNum);
           const dbLv = dbLevels.find((x) => x.level === lvNum);
