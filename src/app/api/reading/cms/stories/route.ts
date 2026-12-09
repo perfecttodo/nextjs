@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { requireReadingAdmin } from "@/lib/reading-admin-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -23,14 +25,31 @@ export async function GET(req: NextRequest) {
     },
     include: {
       locales: {
-        include: { language: true },
+        select: {
+          id: true,
+          langCode: true,
+          title: true,
+          status: true,
+          audioUrl: true,
+          exactAudioUrl: true,
+        },
         orderBy: { langCode: "asc" },
       },
     },
     orderBy: [{ level: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
   });
 
-  return NextResponse.json({ ok: true, stories });
+  const audioDir = path.join(process.cwd(), "public", "reading", "assets", "audio");
+  const enriched = stories.map((s) => {
+    const locs = (s.locales || []).map((l) => {
+      const fn = l.audioUrl || `${s.id}_${l.langCode}.mp3`;
+      const hasAudio = fs.existsSync(path.join(audioDir, fn));
+      return { ...l, hasAudio };
+    });
+    const allAudioReady = locs.length > 0 && locs.every((l) => l.hasAudio);
+    return { ...s, locales: locs, allAudioReady };
+  });
+  return NextResponse.json({ ok: true, stories: enriched });
 }
 
 /** 新增或更新故事與多語言純文本版本（支援單個語言獨立設為 PUBLISHED / DRAFT） */
