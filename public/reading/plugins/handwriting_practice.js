@@ -66,12 +66,37 @@ PluginManager.define('handwriting_practice', (() => {
       }
     };
 
-    if (Array.isArray(preferredWords)) preferredWords.forEach(pushWord);
     tokens.forEach(tk => {
       if (tk && !tk.isPunct) pushWord(tk[sKey] || tk.text || tk.word || '');
     });
+    if (Array.isArray(preferredWords)) preferredWords.forEach(pushWord);
 
-    const pickedWords = groups.slice(0, Math.max(1, maxGroups));
+    const shuffle = (arr) => {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+
+    const count = Math.max(1, maxGroups);
+    const histKey = `reading_hw_seen_${cur.id || 'def'}_${vId}_${sId}`;
+    let seenList = [];
+    try { seenList = JSON.parse(localStorage.getItem(histKey) || '[]'); } catch (e) {}
+    const seenSet = new Set(Array.isArray(seenList) ? seenList : []);
+
+    let unseen = groups.filter(w => !seenSet.has(w));
+    let pickedWords = [];
+    if (unseen.length >= count) {
+      pickedWords = shuffle(unseen).slice(0, count);
+    } else {
+      const restPool = shuffle(groups.filter(w => !unseen.includes(w)));
+      pickedWords = [...shuffle(unseen), ...restPool].slice(0, count);
+      seenSet.clear();
+    }
+    pickedWords.forEach(w => seenSet.add(w));
+    try { localStorage.setItem(histKey, JSON.stringify(Array.from(seenSet))); } catch (e) {}
     const audioMap = {};
     pickedWords.forEach(w => {
       if (groupAudioLookup[w]) {
