@@ -115,7 +115,7 @@ export default function ReadingAdminPage() {
   const list = useMemo(() => stories.filter((s) => (!fLv || String(s.level) === fLv) && (!fSt || s.status === fSt) && (!fAudio || (fAudio === "MISSING" ? !s.allAudioReady : s.allAudioReady)) && (!q.trim() || s.id.toLowerCase().includes(q.toLowerCase()) || (s.locales || []).some((l: any) => l.title.toLowerCase().includes(q.toLowerCase())))), [stories, fLv, fSt, fAudio, q]);
   const stats = useMemo(() => { const ls = (cur.content || "").split(/\r?\n/).map((x: string) => x.trim()).filter(Boolean); const ch = ls.join("").length; return { p: ls.length, ch, sec: Math.max(3, Math.round(ch * (actLang === "en" ? 0.08 : 0.35))) }; }, [cur.content, actLang]);
   return (
-    <div style={{ minHeight: "100vh", background: "#F8FAFC", color: "#0F172A", fontFamily: "system-ui,sans-serif" }}>
+    <div style={{ height: "100vh", overflow: "hidden", display: "flex", flexDirection: "column", background: "#F8FAFC", color: "#0F172A" }}>
       <header style={{ background: "#FFF", borderBottom: "1px solid #E2E8F0", padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, position: "sticky", top: 0, zIndex: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}><strong style={{ fontSize: 17 }}>📚 故事書工作台</strong><button type="button" onClick={() => setShowLvModal(true)} style={{ padding: "4px 10px", borderRadius: 8, border: "1px solid #F59E0B", background: "#FFFBEB", color: "#B45309", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🏷️ 管理等級</button></div>
@@ -131,8 +131,8 @@ export default function ReadingAdminPage() {
 
       {toast && <div style={{ position: "fixed", bottom: 20, right: 20, zIndex: 50, background: "#0F172A", color: "#FFF", padding: "10px 16px", borderRadius: 10, fontSize: 13, fontWeight: 700 }}>{toast}</div>}
 
-      <div style={{ maxWidth: 1320, margin: "0 auto", padding: 16, display: "grid", gridTemplateColumns: "320px 1fr", gap: 16, alignItems: "start" }}>
-        <aside style={{ position: "sticky", top: 16, maxHeight: "calc(100vh - 32px)", background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden" }}>
+      <div style={{ maxWidth: 1360, width: "100%", margin: "0 auto", padding: 16, flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "320px 1fr", gap: 16, boxSizing: "border-box" }}>
+        <aside style={{ height: "100%", minHeight: 0, background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden", boxSizing: "border-box" }}>
           <button onClick={() => { const id = `story_${String(stories.length + 1).padStart(3, "0")}`; setSelId("__NEW__"); setForm({ id, level: 1, cover: `${id}.png`, status: "PUBLISHED", sortOrder: stories.length + 1 }); setLMap({}); setDirty(false); }} style={{ padding: 9, borderRadius: 8, border: "none", background: "#16A34A", color: "#FFF", fontWeight: 700, cursor: "pointer" }}>+ 新建故事</button>
           <input placeholder="🔍 搜尋 ID 或標題..." value={q} onChange={(e) => setQ(e.target.value)} style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 13 }} />
           <div style={{ display: "flex", gap: 6 }}>
@@ -164,7 +164,7 @@ export default function ReadingAdminPage() {
             }}
           />
         </aside>
-        <main style={{ background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 18 }}>
+        <main style={{ height: "100%", minHeight: 0, overflowY: "auto", background: "#FFF", border: "1px solid #E2E8F0", borderRadius: 12, padding: 18, boxSizing: "border-box" }}>
           {!selId ? <div style={{ textAlign: "center", padding: 80, color: "#94A3B8" }}>👈 請從左側選擇或新建故事</div> : (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
