@@ -9,7 +9,7 @@ const PluginManager = (() => {
     const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
     if (!parentRow) return;
 
-    const childIds = ['quiz_fill_blank', 'handwriting_practice', 'quiz_audio_match'];
+    const childIds = ['quiz_fill_blank', 'handwriting_practice', 'quiz_audio_match', 'quiz_past_words'];
     const childRows = [];
     childIds.forEach(cid => {
       const btn = body.querySelector(`button[onclick*="'${cid}'"]`);
@@ -26,7 +26,7 @@ const PluginManager = (() => {
 
     // 隱藏原始冗餘子插件行與舊子設定框（全部收斂進統一分組卡片）
     childRows.forEach(({ row }) => { row.style.display = 'none'; });
-    ['quiz-plugin-subopt', 'hw-plugin-subopt', 'qam-plugin-subopt'].forEach(sid => {
+    ['quiz-plugin-subopt', 'hw-plugin-subopt', 'qam-plugin-subopt', 'qpw-plugin-subopt'].forEach(sid => {
       const el = document.getElementById(sid);
       if (el) el.style.display = 'none';
     });
@@ -89,6 +89,17 @@ const PluginManager = (() => {
         opts: [
           { v: '3', l: '3' + t('題', '题', 'Q') },
           { v: '5', l: '5' + t('題', '题', 'Q') }
+        ]
+      },
+      {
+        id: 'quiz_past_words',
+        title: t('🧠 溫故識字複習', '🧠 温故识字复习', '🧠 Word Review'),
+        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_qpw_cfg_v1') || '{}').qCount || 5); } catch (e) { return '5'; } },
+        setVal: (v) => { try { localStorage.setItem('reading_qpw_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch (e) {} },
+        opts: [
+          { v: '3', l: '3' + t('詞', '词', 'W') },
+          { v: '5', l: '5' + t('詞', '词', 'W') },
+          { v: '8', l: '8' + t('詞', '词', 'W') }
         ]
       }
     ];
@@ -184,6 +195,10 @@ const PluginManager = (() => {
   }
 
   function registerMeta(meta) {
+    if (meta && meta.id === 'quiz_past_words' && typeof enabledMap === 'object' && enabledMap[meta.id] === undefined) {
+      enabledMap[meta.id] = true;
+      try { saveState(); } catch (e) {}
+    }
     if (registry.has(meta.id)) return;
     registry.set(meta.id, { meta, instance: null, loaded: false, loadingPromise: null });
     if (enabledMap[meta.id]) {
