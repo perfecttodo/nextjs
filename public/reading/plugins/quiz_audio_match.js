@@ -80,7 +80,32 @@ PluginManager.define('quiz_audio_match', (() => {
     }
 
     const totalQ = Math.min(getCfg().qCount || 3, pool.length);
-    const targets = pool.slice().sort(() => Math.random() - 0.5).slice(0, totalQ);
+    const shuffle = (arr) => {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+    const curSt = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
+    const vIdNow = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined') ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
+    const histKey = `reading_qam_seen_${curSt?.id || 'def'}_${vIdNow}`;
+    let seenArr = [];
+    try { seenArr = JSON.parse(localStorage.getItem(histKey) || '[]'); } catch (e) {}
+    const seenSet = new Set(Array.isArray(seenArr) ? seenArr : []);
+
+    const unseen = pool.filter(x => !seenSet.has(x.word));
+    let targets = [];
+    if (unseen.length >= totalQ) {
+      targets = shuffle(unseen).slice(0, totalQ);
+    } else {
+      const rest = shuffle(pool.filter(x => !unseen.some(u => u.word === x.word)));
+      targets = [...shuffle(unseen), ...rest].slice(0, totalQ);
+      seenSet.clear();
+    }
+    targets.forEach(x => seenSet.add(x.word));
+    try { localStorage.setItem(histKey, JSON.stringify(Array.from(seenSet))); } catch (e) {}
 
     let modal = document.getElementById(MODAL_ID);
     if (!modal) {
