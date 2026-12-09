@@ -1,4 +1,5 @@
 "use client";
+import WordSegmenter from "@/components/WordSegmenter";
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 
@@ -6,7 +7,7 @@ const LV: Record<number, { t: string; bg: string; c: string }> = {
   1: { t: "Lv.1 啟蒙", bg: "#DCFCE7", c: "#15803D" },
   2: { t: "Lv.2 進階", bg: "#DBEAFE", c: "#1D4ED8" },
   3: { t: "Lv.3 挑戰", bg: "#FEF3C7", c: "#B45309" },
-  4: { t: "Lv.4 自主", bg: "#F3E8FF", c: "#7E22CE" },
+  4: { t: "Lv.4 自主", bg: "#F3E8FF", c: "#7E22CE" }, 5: { bg: "#FEF3C7", c: "#B45309", t: "Lv.5 禮儀" },
 };
 
 export default function ReadingAdminPage() {
@@ -19,6 +20,7 @@ export default function ReadingAdminPage() {
   const [fSt, setFSt] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [genBusy, setGenBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [toast, setToast] = useState("");
   const [showLang, setShowLang] = useState(false);
@@ -71,6 +73,7 @@ export default function ReadingAdminPage() {
     return () => window.removeEventListener("keydown", fn);
   }, [selId, busy, save]);
 
+  const availableLevels = useMemo(() => Array.from(new Set([1, 2, 3, 4, 5, ...stories.map((s) => Number(s.level) || 1)])).sort((a, b) => a - b), [stories]);
   const list = useMemo(() => stories.filter((s) => (!fLv || String(s.level) === fLv) && (!fSt || s.status === fSt) && (!q.trim() || s.id.toLowerCase().includes(q.toLowerCase()) || (s.locales || []).some((l: any) => l.title.toLowerCase().includes(q.toLowerCase())))), [stories, fLv, fSt, q]);
   const stats = useMemo(() => { const ls = (cur.content || "").split(/\r?\n/).map((x: string) => x.trim()).filter(Boolean); const ch = ls.join("").length; return { p: ls.length, ch, sec: Math.max(3, Math.round(ch * (actLang === "en" ? 0.08 : 0.35))) }; }, [cur.content, actLang]);
   return (
@@ -96,7 +99,7 @@ export default function ReadingAdminPage() {
           <input placeholder="🔍 搜尋 ID 或標題..." value={q} onChange={(e) => setQ(e.target.value)} style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 13 }} />
           <div style={{ display: "flex", gap: 6 }}>
             <select value={fLv} onChange={(e) => setFLv(e.target.value)} style={{ flex: 1, padding: 6, borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}>
-              <option value="">全部等級</option>{[1, 2, 3, 4].map((v) => <option key={v} value={v}>Lv.{v}</option>)}
+              <option value="">全部等級</option>{availableLevels.map((v) => <option key={v} value={v}>Lv.{v}</option>)}
             </select>
             <select value={fSt} onChange={(e) => setFSt(e.target.value)} style={{ flex: 1, padding: 6, borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}>
               <option value="">全部狀態</option><option value="PUBLISHED">已上架</option><option value="DRAFT">草稿箱</option>
@@ -104,7 +107,7 @@ export default function ReadingAdminPage() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: "72vh", overflowY: "auto" }}>
             {list.map((st) => {
-              const b = LV[st.level] || LV[1];
+              const b = LV[st.level] || { bg: "#F1F5F9", c: "#334155", t: `Lv.${st.level}` };
               const title = st.locales?.find((l: any) => l.langCode === "hk")?.title || st.locales?.[0]?.title || st.id;
               return (
                 <div key={st.id} onClick={() => pick(st)} style={{ display: "flex", gap: 10, padding: 9, borderRadius: 10, border: selId === st.id ? "2px solid #F59E0B" : "1px solid #E2E8F0", background: selId === st.id ? "#FFFBEB" : "#FFF", cursor: "pointer" }}>
@@ -144,7 +147,7 @@ export default function ReadingAdminPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.5fr 80px", gap: 10 }}>
                 <input value={form.id} disabled={selId !== "__NEW__"} onChange={(e) => { setDirty(true); setForm({ ...form, id: e.target.value }); }} placeholder="story_015" style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
-                <select value={form.level} onChange={(e) => { setDirty(true); setForm({ ...form, level: Number(e.target.value) }); }} style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }}>{[1, 2, 3, 4].map((v) => <option key={v} value={v}>Lv.{v}</option>)}</select>
+                <select value={form.level} onChange={(e) => { setDirty(true); setForm({ ...form, level: Number(e.target.value) }); }} style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }}>{availableLevels.map((v) => <option key={v} value={v}>Lv.{v}</option>)}</select>
                 <input value={form.cover} onChange={(e) => { setDirty(true); setForm({ ...form, cover: e.target.value }); }} placeholder="封面檔名" style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
                 <input type="number" value={form.sortOrder} onChange={(e) => { setDirty(true); setForm({ ...form, sortOrder: Number(e.target.value) }); }} placeholder="排序" style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
               </div>
@@ -181,11 +184,29 @@ export default function ReadingAdminPage() {
                   <button onClick={() => { patchCur({ content: (cur.content || "").split(/\r?\n/).map((x: string) => x.trim()).filter(Boolean).join("\n") }); tip("✨ 已清理空行"); }} style={{ background: "none", border: "none", color: "#D97706", fontWeight: 700, cursor: "pointer" }}>✨ 整理空行</button>
                 </div>
                 <textarea rows={10} value={cur.content} onChange={(e) => patchCur({ content: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 15, lineHeight: 1.7, boxSizing: "border-box" }} />
+                <WordSegmenter content={cur.content} lang={actLang} onChange={(v) => patchCur({ content: v })} onTip={tip} />
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <button disabled={busy} onClick={() => save(false)} style={{ padding: "9px 16px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFF", fontWeight: 700, cursor: "pointer" }}>💾 存為草稿</button>
                 <button disabled={busy} onClick={() => save(true)} style={{ padding: "9px 20px", borderRadius: 8, border: "none", background: "#16A34A", color: "#FFF", fontWeight: 700, cursor: "pointer" }}>✅ 儲存並發布 (⌘S)</button>
+                <button disabled={genBusy || busy} onClick={async () => {
+                  setGenBusy(true); tip("⏳ 正在生成缺失音頻與靜態檔...");
+                  try {
+                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: form.level, mode: "missing" }) });
+                    const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "生成失敗");
+                    await loadAll(); tip(`✅ 生成完成！新增 ${d.generatedAudioCount} 個故事音頻、${d.generatedWordCount} 個單詞發音`);
+                  } catch (e: any) { tip("❌ " + (e?.message || "生成失敗")); } finally { setGenBusy(false); }
+                }} style={{ padding: "9px 14px", borderRadius: 8, border: "none", background: "#D97706", color: "#FFF", fontWeight: 700, cursor: "pointer" }}>{genBusy ? "⏳ 生成中..." : "⚡ 生成缺失音頻/靜態檔"}</button>
+                <button disabled={genBusy || busy} onClick={async () => {
+                  if (!confirm(`確定重建 Lv.${form.level} 整級音頻與靜態檔？`)) return;
+                  setGenBusy(true); tip("⏳ 正在重建整級音頻...");
+                  try {
+                    const r = await fetch("/api/reading/generate-assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: form.level, mode: "all" }) });
+                    const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "生成失敗");
+                    await loadAll(); tip(`✅ 整級重建完成！共 ${d.storiesCount} 篇故事`);
+                  } catch (e: any) { tip("❌ " + (e?.message || "生成失敗")); } finally { setGenBusy(false); }
+                }} style={{ padding: "9px 12px", borderRadius: 8, border: "1px solid #F59E0B", background: "#FFFBEB", color: "#B45309", fontWeight: 700, cursor: "pointer" }}>🔄 重建整級音頻</button>
               </div>
             </div>
           )}

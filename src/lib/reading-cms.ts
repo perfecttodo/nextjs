@@ -65,8 +65,29 @@ export async function compilePlainTextToCompactTokens(
 
   const punctRegex = /^[，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…]+$/;
 
+  const newDictPairs: Array<{ word: string; hash: string }> = [];
+
   lines.forEach((line, lineIdx) => {
     if (lineIdx > 0) rawUnits.push({ isBreak: true });
+
+    // 若管理員在工作台調整過分詞（含 | 分隔符），嚴格按手動分詞邊界切分
+    if (line.includes("|")) {
+      const segs = line.split("|").map((s) => s.trim()).filter(Boolean);
+      for (const seg of segs) {
+        const isPunct = punctRegex.test(seg);
+        let wa = "";
+        if (!isPunct) {
+          wa = wordMap.get(seg) || wordMap.get(seg.toLowerCase()) || "";
+          if (!wa) {
+            wa = crypto.createHash("md5").update(`${langCode}:${seg}`).digest("hex").slice(0, 12);
+            wordMap.set(seg, wa);
+            newDictPairs.push({ word: seg, hash: wa });
+          }
+        }
+        rawUnits.push({ text: seg, isPunct, wa });
+      }
+      return;
+    }
 
     if (langCode === "en") {
       // 英文按單詞與標點切分
@@ -108,7 +129,17 @@ export async function compilePlainTextToCompactTokens(
     }
   });
 
-  // 計算均匀時間戳（若外部 TTS 管線已提供精準時間戳則可直接透過 tokens 覆寫）
+  if (newDictPairs.length > 0) {
+    for (const item of newDictPairs) {
+      await prisma.readingWordAudio.upsert({
+        where: { langCode_word: { langCode, word: item.word } },
+        update: {},
+        create: { langCode, word: item.word, audioHash: item.hash },
+      }).catch(() => {});
+    }
+  }
+
+    // 計算均匀時間戳（若外部 TTS 管線已提供精準時間戳則可直接透過 tokens 覆寫）
   const playableUnits = rawUnits.filter((u) => !u.isBreak);
   const estTotal = totalAudioSec && totalAudioSec > 0 ? totalAudioSec : Math.max(3, playableUnits.length * 0.42);
   let cursor = 0.15;
