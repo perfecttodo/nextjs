@@ -273,7 +273,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       id: st.id,
       level: st.level,
       titles: titlesByLang,
-      cover: path.basename(st.cover),
+      cover: st.cover ? (st.cover.startsWith("/") || st.cover.startsWith("http") ? st.cover : `/reading/assets/covers/${st.cover}`) : "",
       langs: availableLangCodes,
       v: versionHashes,
     };
@@ -342,7 +342,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
             id: st.id,
             level: st.level,
             titles,
-            cover: path.basename(st.cover),
+            cover: st.cover ? (st.cover.startsWith("/") || st.cover.startsWith("http") ? st.cover : `/reading/assets/covers/${st.cover}`) : "",
             langs,
             v,
             url: `./stories/${st.id}.json`,

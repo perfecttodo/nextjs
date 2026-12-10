@@ -1046,15 +1046,15 @@ function getLevelTagText(lvl) {
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
   if (vId === 'en') return lvl === 1 ? 'Lv.1 Starter' : (lvl === 2 ? 'Lv.2 Growing' : (lvl === 3 ? 'Lv.3 Explorer' : (lvl === 4 ? '💰 Lv.4 Finance' : '🤝 Lv.5 Manners')));
-  if (sId === 'cn') return lvl === 1 ? '🌱 启蒙 Lv.1' : (lvl === 2 ? '🌿 进阶 Lv.2' : (lvl === 3 ? '🌳 挑战 Lv.3' : '💰 财商 Lv.4'));
-  return lvl === 1 ? '🌱 啟蒙 Lv.1' : (lvl === 2 ? '🌿 進階 Lv.2' : (lvl === 3 ? '🌳 挑戰 Lv.3' : '💰 財商 Lv.4'));
+  if (sId === 'cn') return lvl === 1 ? '🌱 启蒙 Lv.1' : (lvl === 2 ? '🌿 进阶 Lv.2' : (lvl === 3 ? '🌳 挑战 Lv.3' : (lvl === 4 ? '💰 财商 Lv.4' : '🤝 礼仪 Lv.5')));
+  return lvl === 1 ? '🌱 啟蒙 Lv.1' : (lvl === 2 ? '🌿 進階 Lv.2' : (lvl === 3 ? '🌳 挑戰 Lv.3' : (lvl === 4 ? '💰 財商 Lv.4' : '🤝 禮儀 Lv.5')));
 }
 
 function updateLevelTabsUI() {
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
   const labels = vId === 'en'
-    ? ['🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer', '💰 Lv.4 Finance']
+    ? ['🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer', '💰 Lv.4 Finance', '🤝 Lv.5 Manners']
     : (sId === 'cn' ? ['🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3', '💰 财商 Lv.4', '🤝 礼仪 Lv.5'] : ['🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3', '💰 財商 Lv.4', '🤝 禮儀 Lv.5']);
   document.querySelectorAll('#level-tabs .level-tab').forEach((btn, idx) => {
     btn.textContent = labels.at(idx);
