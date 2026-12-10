@@ -1519,3 +1519,5 @@ body::-webkit-scrollbar {
     padding-right: max(24px, calc((100vw - 1040px) / 2)) !important;
   }
 }
+
+.lvl-badge.lvl-5 { background: #FCE7F3; color: #BE185D; }
