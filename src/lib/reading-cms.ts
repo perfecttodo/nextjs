@@ -273,7 +273,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       id: st.id,
       level: st.level,
       titles: titlesByLang,
-      cover: st.cover ? (st.cover.startsWith("/") || st.cover.startsWith("http") ? st.cover : `/reading/assets/covers/${st.cover}`) : "",
+      cover: st.cover ? path.basename(st.cover) : "",
       langs: availableLangCodes,
       v: versionHashes,
     };
@@ -296,8 +296,10 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
     }
 
     indexList.push({
-      ...metaPayload,
-      url: `./stories/${mainFileName}`,
+      id: st.id,
+      level: st.level,
+      titles: titlesByLang,
+      cover: metaPayload.cover,
     });
   }
 
@@ -340,12 +342,8 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
           }
           lvItems.push({
             id: st.id,
-            level: st.level,
             titles,
-            cover: st.cover ? (st.cover.startsWith("/") || st.cover.startsWith("http") ? st.cover : `/reading/assets/covers/${st.cover}`) : "",
-            langs,
-            v,
-            url: `./stories/${st.id}.json`,
+            cover: st.cover ? path.basename(st.cover) : "",
           });
         }
         await atomicWriteJson(path.join(STORIES_DIR, `level_${lv}.json`), lvItems);
@@ -357,7 +355,9 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
     const finalLevels = Array.from(levelSet).sort((a, b) => a - b);
     for (const lv of finalLevels) {
       activeFiles.add(`level_${lv}.json`);
-      const lvItems = indexList.filter((it) => Number(it.level) === lv);
+      const lvItems = indexList
+        .filter((it) => Number(it.level) === lv)
+        .map(({ id, titles, cover }) => ({ id, titles, cover }));
       await atomicWriteJson(path.join(STORIES_DIR, `level_${lv}.json`), lvItems);
     }
 

@@ -1084,7 +1084,7 @@ function renderStoryList(stories) {
     const lvl = s.level || 1;
     return `
     <div class="story-card" role="button" tabindex="0" onclick="window.openStory && window.openStory('${s.id}')" data-story-id="${s.id}" data-rec-id="${s.id}">
-      <img src="${s.cover || svg}" alt="${getDisplayTitle(s)}">
+      <img src="${s.cover ? resolveReadingAsset('coversDir', s.cover) : svg}" alt="${getDisplayTitle(s)}">
       <h3>${getDisplayTitle(s)}</h3>
       <div>
         <span class="lvl-badge lvl-${lvl}">${getLevelTagText(lvl)}</span>
