@@ -11,6 +11,7 @@ export function calcContentHash(text: string): string {
 
 /** 原子寫入 JSON（先寫暫存檔再 rename，確保前台讀取絕不會讀到半截檔案） */
 async function atomicWriteJson(filePath: string, data: unknown) {
+  console.log("[atomicWriteJson] 寫入:", path.basename(filePath), "| 來源:", (new Error().stack || "").split("\n")[2]?.trim());
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.tmp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   await fs.writeFile(tmpPath, JSON.stringify(data), "utf-8");
@@ -160,26 +161,10 @@ export async function compilePlainTextToCompactTokens(
   return compact;
 }
 
-/** 增量發布：將資料庫中所有 PUBLISHED 的故事與語言版本輸出為靜態 v2.0 JSON */
-export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolean }) {
-  const dbLevels = await prisma.readingLevel.findMany({
-    where: { enabled: true },
-    orderBy: [{ sortOrder: "asc" }, { level: "asc" }],
-  }).catch(() => []);
-  if (dbLevels.length > 0) {
-    await atomicWriteJson(
-      path.join(STORIES_DIR, "levels.json"),
-      dbLevels.map((l) => ({
-        level: l.level,
-        icon: l.icon,
-        titles: l.titles,
-        badgeBg: l.badgeBg,
-        badgeColor: l.badgeColor,
-        sortOrder: l.sortOrder,
-      }))
-    );
-  }
-
+/** 增量發布：以資料庫為唯一真相源，按需編譯目標故事並輸出分級目錄 level_x.json */
+export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolean; storyIds?: string[] }) {
+  const targetStorySet = options?.storyIds && options.storyIds.length > 0 ? new Set(options.storyIds) : null;
+  const isPartialMode = Boolean(targetStorySet && !options?.forceRebuildAll);
   await fs.mkdir(STORIES_DIR, { recursive: true });
 
   const enabledLangs = await prisma.readingLanguage.findMany({
@@ -188,8 +173,12 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
   });
   const enabledLangMap = new Map(enabledLangs.map((l) => [l.code, l]));
 
+  // 1. 查詢目標故事（局部模式只查 targetStorySet；全量模式查全庫 PUBLISHED）
   const stories = await prisma.readingStory.findMany({
-    where: { status: "PUBLISHED" },
+    where: {
+      status: "PUBLISHED",
+      ...(isPartialMode ? { id: { in: Array.from(targetStorySet!) } } : {}),
+    },
     include: {
       locales: {
         where: { status: "PUBLISHED" },
@@ -199,26 +188,32 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
   });
 
   const indexList: Record<string, unknown>[] = [];
-  const activeFiles = new Set<string>(["stories.json", "languages.json", "manifest.json", "level_1.json", "level_2.json", "level_3.json", "level_4.json"]);
+  const activeFiles = new Set<string>(["languages.json", "manifest.json"]);
+  const affectedLevels = new Set<number>();
   let compiledTracks = 0;
   let skippedTracks = 0;
+  let updatedMainFiles = 0;
 
   for (const st of stories) {
-    // 僅保留全站語言已啟用且該故事語言版本為 PUBLISHED 的軌道
     const validLocales = st.locales
       .filter((loc) => enabledLangMap.has(loc.langCode))
       .sort((a, b) => (enabledLangMap.get(a.langCode)?.sortOrder ?? 99) - (enabledLangMap.get(b.langCode)?.sortOrder ?? 99));
 
     if (validLocales.length === 0) continue;
+    affectedLevels.add(Number(st.level));
 
     const availableLangCodes: string[] = [];
+    let storyTrackUpdated = false;
     const versionHashes: Record<string, string> = {};
     const titlesByLang: Record<string, string> = {};
+    const isTargetStory = Boolean(options?.forceRebuildAll || (targetStorySet && targetStorySet.has(st.id)));
 
     for (const loc of validLocales) {
       const langMeta = enabledLangMap.get(loc.langCode)!;
       const trackFileName = `${st.id}_${loc.langCode}.json`;
       const trackFilePath = path.join(STORIES_DIR, trackFileName);
+      const audioUrl = path.basename(loc.audioUrl || `${st.id}_${loc.langCode}.mp3`);
+      const exactAudioUrl = path.basename(loc.exactAudioUrl || `${st.id}_${loc.langCode}_exact.mp3`);
       const curHash = loc.contentHash || calcContentHash(loc.content);
 
       availableLangCodes.push(loc.langCode);
@@ -226,12 +221,16 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       titlesByLang[loc.langCode] = loc.title;
       activeFiles.add(trackFileName);
 
-      // 增量判斷：若磁碟已存在該軌道檔、內容哈希一致且未強制全量重編譯，則直接保留現有精準時間戳檔案
-      let needWriteTrack = Boolean(options?.forceRebuildAll);
+      let needWriteTrack = isTargetStory;
       if (!needWriteTrack) {
         try {
           const existingRaw = JSON.parse(await fs.readFile(trackFilePath, "utf-8"));
-          if (existingRaw?._hash && existingRaw._hash !== curHash) {
+          if (
+            existingRaw?._hash !== curHash ||
+            existingRaw?.audioUrl !== audioUrl ||
+            existingRaw?.exactAudioUrl !== exactAudioUrl ||
+            existingRaw?.lang !== langMeta.bcp47
+          ) {
             needWriteTrack = true;
           }
         } catch {
@@ -245,25 +244,24 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
           _v: 3,
           _hash: curHash,
           lang: langMeta.bcp47,
-          audioUrl: path.basename(loc.audioUrl || `${st.id}_${loc.langCode}.mp3`),
-          exactAudioUrl: path.basename(loc.exactAudioUrl || `${st.id}_${loc.langCode}_exact.mp3`),
+          audioUrl,
+          exactAudioUrl,
           tokens,
         };
         await atomicWriteJson(trackFilePath, trackPayload);
-        if (!loc.contentHash) {
+        if (loc.contentHash !== curHash) {
           await prisma.readingStoryLocale.update({
             where: { id: loc.id },
             data: { contentHash: curHash },
           });
         }
         compiledTracks++;
+        storyTrackUpdated = true;
       } else {
         skippedTracks++;
       }
     }
 
-    // 組裝輕量主檔 story_xxx.json（動態展開各語言標題，不寫死語種）
-    const primaryTitle = titlesByLang["hk"] || validLocales[0].title;
     const mainFileName = `${st.id}.json`;
     activeFiles.add(mainFileName);
 
@@ -276,31 +274,103 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       v: versionHashes,
     };
 
-    await atomicWriteJson(path.join(STORIES_DIR, mainFileName), metaPayload);
+    const mainFilePath = path.join(STORIES_DIR, mainFileName);
+    let needWriteMain = Boolean(isTargetStory || storyTrackUpdated);
+    if (!needWriteMain) {
+      try {
+        const oldMainRaw = await fs.readFile(mainFilePath, "utf-8");
+        if (JSON.stringify(JSON.parse(oldMainRaw)) !== JSON.stringify(metaPayload)) {
+          needWriteMain = true;
+        }
+      } catch {
+        needWriteMain = true;
+      }
+    }
+    if (needWriteMain) {
+      await atomicWriteJson(mainFilePath, metaPayload);
+      updatedMainFiles++;
+    }
+
     indexList.push({
       ...metaPayload,
       url: `./stories/${mainFileName}`,
     });
   }
 
-  // 清理已下架（DRAFT）或刪除故事/語言的殘留靜態 JSON
-  const diskFiles = await fs.readdir(STORIES_DIR);
-  for (const fn of diskFiles) {
-    if (fn.endsWith(".json") && !activeFiles.has(fn)) {
-      await fs.unlink(path.join(STORIES_DIR, fn)).catch(() => {});
+  // 2. 僅針對受影響的難度等級，直接從資料庫查詢輕量元數據重寫對應 level_x.json（不依賴舊 JSON 合併）
+  let totalStoriesCount = indexList.length;
+  if (isPartialMode) {
+    const levelsToRebuild = Array.from(affectedLevels);
+    if (levelsToRebuild.length > 0) {
+      const levelStories = await prisma.readingStory.findMany({
+        where: { status: "PUBLISHED", level: { in: levelsToRebuild } },
+        select: {
+          id: true,
+          level: true,
+          cover: true,
+          locales: {
+            where: { status: "PUBLISHED" },
+            select: { langCode: true, title: true, contentHash: true, content: true },
+          },
+        },
+        orderBy: [{ level: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
+      });
+
+      for (const lv of levelsToRebuild) {
+        const lvItems: Record<string, unknown>[] = [];
+        for (const st of levelStories) {
+          if (Number(st.level) !== lv) continue;
+          const validLocs = st.locales
+            .filter((loc) => enabledLangMap.has(loc.langCode))
+            .sort((a, b) => (enabledLangMap.get(a.langCode)?.sortOrder ?? 99) - (enabledLangMap.get(b.langCode)?.sortOrder ?? 99));
+          if (validLocs.length === 0) continue;
+
+          const langs: string[] = [];
+          const v: Record<string, string> = {};
+          const titles: Record<string, string> = {};
+          for (const loc of validLocs) {
+            const h = loc.contentHash || calcContentHash(loc.content);
+            langs.push(loc.langCode);
+            v[loc.langCode] = h.slice(0, 8);
+            titles[loc.langCode] = loc.title;
+          }
+          lvItems.push({
+            id: st.id,
+            level: st.level,
+            titles,
+            cover: path.basename(st.cover),
+            langs,
+            v,
+            url: `./stories/${st.id}.json`,
+          });
+        }
+        await atomicWriteJson(path.join(STORIES_DIR, `level_${lv}.json`), lvItems);
+      }
+    }
+    totalStoriesCount = await prisma.readingStory.count({ where: { status: "PUBLISHED" } });
+  } else {
+    const levelSet = new Set<number>([1, 2, 3, 4, ...affectedLevels]);
+    const finalLevels = Array.from(levelSet).sort((a, b) => a - b);
+    for (const lv of finalLevels) {
+      activeFiles.add(`level_${lv}.json`);
+      const lvItems = indexList.filter((it) => Number(it.level) === lv);
+      await atomicWriteJson(path.join(STORIES_DIR, `level_${lv}.json`), lvItems);
+    }
+
+    // 清理已下架（DRAFT）、刪除故事或廢除的 stories.json / levels.json 殘留檔
+    const diskFiles = await fs.readdir(STORIES_DIR);
+    for (const fn of diskFiles) {
+      if (fn.endsWith(".json") && !activeFiles.has(fn)) {
+        await fs.unlink(path.join(STORIES_DIR, fn)).catch(() => {});
+      }
     }
   }
 
-  await atomicWriteJson(path.join(STORIES_DIR, "stories.json"), indexList);
-  for (const lv of [1, 2, 3, 4]) {
-    const lvItems = indexList.filter((it) => Number(it.level) === lv);
-    await atomicWriteJson(path.join(STORIES_DIR, `level_${lv}.json`), lvItems);
-  }
   await atomicWriteJson(
     path.join(STORIES_DIR, "languages.json"),
     enabledLangs.map((l) => ({ code: l.code, label: l.label, bcp47: l.bcp47 }))
   );
-  const manifest = { ver: Date.now(), storiesCount: indexList.length, compiledTracks, skippedTracks };
+  const manifest = { ver: Date.now(), storiesCount: totalStoriesCount, compiledTracks, skippedTracks, updatedMainFiles };
   await atomicWriteJson(path.join(STORIES_DIR, "manifest.json"), manifest);
 
   return manifest;

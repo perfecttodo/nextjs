@@ -96,33 +96,50 @@ export async function POST(req: Request) {
     fs.mkdirSync(audioDir, { recursive: true });
     fs.mkdirSync(wordsDir, { recursive: true });
 
-    await publishDbToStaticJson({ forceRebuildAll: mode === 'all' });
+    if (!storyId && !level) { await publishDbToStaticJson({ forceRebuildAll: mode === 'all' }); }
 
+    if (body.storyId !== undefined && !storyId) {
+      return NextResponse.json({ ok: false, error: "請先儲存故事後再生成本篇音頻" }, { status: 400 });
+    }
+    console.log("[generate-assets] 收到請求參數:", { storyId: storyId ?? null, level: level ?? null, mode, engine });
     const stories = await prisma.readingStory.findMany({
       where: { ...(level ? { level } : {}), ...(storyId ? { id: storyId } : {}) },
       include: { locales: true }
     });
+    console.log(`[generate-assets] 命中故事數量: ${stories.length}`, stories.map((s) => s.id));
 
     let generatedAudioCount = 0;
     let generatedWordCount = 0;
     let lastEngine = engine === 'mac' ? 'macOS Say' : 'Next.js Edge-TTS';
+    const targetKeys = new Set<string>();
 
     for (const st of stories) {
       for (const loc of st.locales) {
         const langKey = loc.langCode;
-        const cleanFullText = String(loc.content || '').replace(/\|/g, langKey === 'en' ? ' ' : '').trim();
+        const rawContent = String(loc.content || '');
+        const cleanFullText = rawContent.replace(/\|/g, langKey === 'en' ? ' ' : '').trim();
         if (!cleanFullText) continue;
+
+        if (storyId || level) {
+          rawContent
+            .split(/[\r\n|，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…\s]+/)
+            .map((w) => w.trim())
+            .filter(Boolean)
+            .forEach((w) => targetKeys.add(`${langKey}:${w.toLowerCase()}`));
+        }
 
         const audioFileName = loc.audioUrl || `${st.id}_${langKey}.mp3`;
         const exactFileName = loc.exactAudioUrl || `${st.id}_${langKey}_exact.mp3`;
         const normalMp3 = path.join(audioDir, audioFileName);
         const exactMp3 = path.join(audioDir, exactFileName);
 
-        if (mode === 'all' || !fs.existsSync(normalMp3)) {
+        if (mode === 'all' || !fs.existsSync(normalMp3) || fs.statSync(normalMp3).size <= 200) {
+          console.log(`[generate-assets] 合成常速故事音頻: ${audioFileName} (story=${st.id}, lang=${langKey})`);
           lastEngine = await synthesizeMp3(cleanFullText, langKey, normalMp3, 1.0, voicesMap[langKey], engine);
           generatedAudioCount++;
         }
-        if (mode === 'all' || !fs.existsSync(exactMp3)) {
+        if (mode === 'all' || !fs.existsSync(exactMp3) || fs.statSync(exactMp3).size <= 200) {
+          console.log(`[generate-assets] 合成慢速故事音頻: ${exactFileName} (story=${st.id}, lang=${langKey})`);
           lastEngine = await synthesizeMp3(cleanFullText, langKey, exactMp3, 0.78, voicesMap[langKey], engine);
           generatedAudioCount++;
         }
@@ -135,29 +152,31 @@ export async function POST(req: Request) {
       }
     }
 
-    const wordRecords = storyId ? [] : await prisma.readingWordAudio.findMany();
-    if (storyId) {
-      const targetWords = new Set<string>();
-      for (const st of stories) {
-        for (const loc of st.locales) {
-          String(loc.content || "").split(/[\r\n|，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…\s]+/).filter(Boolean).forEach((w) => targetWords.add(w));
+    const wordRecords: Awaited<ReturnType<typeof prisma.readingWordAudio.findMany>> = [];
+    if (storyId || level) {
+      if (targetKeys.size > 0) {
+        const allW = await prisma.readingWordAudio.findMany();
+        for (const wr of allW) {
+          if (targetKeys.has(`${wr.langCode}:${wr.word.toLowerCase()}`)) wordRecords.push(wr);
         }
       }
-      const allW = await prisma.readingWordAudio.findMany();
-      for (const wr of allW) {
-        if (targetWords.has(wr.word)) wordRecords.push(wr);
-      }
+    } else {
+      wordRecords.push(...(await prisma.readingWordAudio.findMany()));
     }
+    console.log(`[generate-assets] 匹配待檢查單字數: ${wordRecords.length}`);
     for (const wr of wordRecords) {
       const wordMp3 = path.join(wordsDir, `${wr.audioHash}.mp3`);
       if (mode === 'all' || !fs.existsSync(wordMp3)) {
+        console.log(`[generate-assets] 合成單字音頻: ${wr.word} (${wr.langCode}) -> ${wr.audioHash}.mp3`);
         lastEngine = await synthesizeMp3(wr.word, wr.langCode, wordMp3, 0.92, voicesMap[wr.langCode], engine);
         generatedWordCount++;
       }
     }
 
-    await publishDbToStaticJson({ forceRebuildAll: true });
-    return NextResponse.json({ ok: true, engine: lastEngine, storiesCount: stories.length, generatedAudioCount, generatedWordCount });
+    await publishDbToStaticJson(storyId ? { storyIds: [storyId] } : (level ? { storyIds: stories.map((s) => s.id) } : { forceRebuildAll: mode === 'all' }));
+    const debugInfo = { targetStoryId: storyId ?? null, targetLevel: level ?? null, mode, matchedStoryIds: stories.map((s) => s.id), checkedWordsCount: wordRecords.length };
+    console.log("[generate-assets] 執行完成:", { ...debugInfo, generatedAudioCount, generatedWordCount });
+    return NextResponse.json({ ok: true, engine: lastEngine, storiesCount: stories.length, generatedAudioCount, generatedWordCount, debug: debugInfo });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
