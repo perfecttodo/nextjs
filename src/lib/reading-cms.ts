@@ -11,7 +11,6 @@ export function calcContentHash(text: string): string {
 
 /** 原子寫入 JSON（先寫暫存檔再 rename，確保前台讀取絕不會讀到半截檔案） */
 async function atomicWriteJson(filePath: string, data: unknown) {
-  console.log("[atomicWriteJson] 寫入:", path.basename(filePath), "| 來源:", (new Error().stack || "").split("\n")[2]?.trim());
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.tmp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   await fs.writeFile(tmpPath, JSON.stringify(data), "utf-8");
