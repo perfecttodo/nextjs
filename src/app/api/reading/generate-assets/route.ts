@@ -75,7 +75,8 @@ export async function POST(req: Request) {
     const engine = String(body.engine || 'auto');
 
     if (body.previewText) {
-      const langKey = String(body.lang || 'hk');
+      const defaultLangRow = body.lang ? null : await prisma.readingLanguage.findFirst({ where: { enabled: true }, orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }], select: { code: true } });
+      const langKey = String(body.lang || defaultLangRow?.code || 'hk');
       const sampleText = String(body.previewText).replace(/\|/g, langKey === 'en' ? ' ' : '').trim().slice(0, 120);
       if (!sampleText) return NextResponse.json({ ok: false, error: '試聽文本為空' }, { status: 400 });
       const tmpMp3 = path.join('/tmp', `tts_preview_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.mp3`);

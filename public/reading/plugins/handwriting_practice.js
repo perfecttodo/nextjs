@@ -22,7 +22,7 @@ PluginManager.define('handwriting_practice', (() => {
   function getLang() {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    return vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
   }
   const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
@@ -37,7 +37,7 @@ PluginManager.define('handwriting_practice', (() => {
     if (!cur) return { words: [], lang: 'zh-HK', audioBase: '/reading/assets/words/', audioMap: {} };
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    if (vId === 'en') return { words: [], lang: 'en-US', audioBase: '/reading/assets/words/', audioMap: {} };
+    if ((window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en')) return { words: [], lang: 'en-US', audioBase: '/reading/assets/words/', audioMap: {} };
 
     const lang = resolveWordLang(vId);
     const track = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : (cur.tracks && (cur.tracks[vId] || cur.tracks.hk));

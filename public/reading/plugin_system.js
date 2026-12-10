@@ -21,7 +21,7 @@ const PluginManager = (() => {
     const parentOn = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('quiz_exam') : true;
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    const lang = vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    const lang = (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
     const t = (hk, cn, en) => lang === 'en' ? en : (lang === 'cn' ? cn : hk);
 
     // 隱藏原始冗餘子插件行與舊子設定框（全部收斂進統一分組卡片）
@@ -224,7 +224,7 @@ const PluginManager = (() => {
       showToast: (msg, ms) => typeof CustomUI !== 'undefined' && CustomUI.showToast(msg, ms),
       showPrompt: (opts) => typeof CustomUI !== 'undefined' ? CustomUI.showPrompt(opts) : Promise.resolve(null),
       getLangKey: () => {
-        if (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && VOICE_PREFS.at(voiceIdx)?.id === 'en') return 'en';
+        if (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && (window.isNonChineseVoice ? window.isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id) : VOICE_PREFS.at(voiceIdx)?.id === 'en')) return 'en';
         if (typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined') return SCRIPT_PREFS.at(scriptIdx)?.id || 'hk';
         return 'hk';
       }

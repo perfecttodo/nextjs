@@ -7,7 +7,7 @@ function getListenButtonLabel() {
   if (!ttsAudioEl.paused) return tUI('pause');
   const curRec = storyParentRecs.at(selectedParentRecIdx);
   if (useParentVoice && curRec && curRec.label) {
-    const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
+    const isEn = (window.isNonChineseVoice ? window.isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id) : VOICE_PREFS.at(voiceIdx)?.id === 'en');
     const sId = SCRIPT_PREFS.at(scriptIdx).id;
     let speaker = curRec.label
       .replace(/的聲音|的声音|的朗讀|的朗读|'s Voice|'s Reading/gi, '')
@@ -98,9 +98,9 @@ let wordPlayer = new Audio();
       window.speechSynthesis.cancel();
       const vId = VOICE_PREFS[voiceIdx]?.id || 'hk';
       const sId = SCRIPT_PREFS[scriptIdx]?.id || 'hk';
-      const txt = vId === 'en' ? token.text : (token['text_' + sId] || token.text);
+      const txt = (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? token.text : (token['text_' + sId] || token.text);
       const u = new SpeechSynthesisUtterance(txt);
-      u.lang = vId === 'en' ? 'en-US' : (vId === 'hk' ? 'zh-HK' : (vId === 'cn' ? 'zh-CN' : 'zh-TW'));
+      u.lang = (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en-US' : (vId === 'hk' ? 'zh-HK' : (vId === 'cn' ? 'zh-CN' : 'zh-TW'));
       u.rate = SPEEDS[speedIdx]?.rate || 1.0;
       u.onend = () => { if (el) el.classList.remove('tapped'); };
       u.onerror = () => { if (el) el.classList.remove('tapped'); };
@@ -126,10 +126,10 @@ let wordPlayer = new Audio();
         const segText = track.tokens
           .slice(synthCurIdx)
           .filter(tk => !tk.isBreak)
-          .map(tk => vId === 'en' ? tk.text : (tk['text_' + sId] || tk.text))
-          .join(vId === 'en' ? ' ' : '');
+          .map(tk => (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? tk.text : (tk['text_' + sId] || tk.text))
+          .join((window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? ' ' : '');
         const u = new SpeechSynthesisUtterance(segText);
-        u.lang = track.lang || (vId === 'en' ? 'en-US' : (vId === 'hk' ? 'zh-HK' : (vId === 'cn' ? 'zh-CN' : 'zh-TW')));
+        u.lang = track.lang || ((window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en-US' : (vId === 'hk' ? 'zh-HK' : (vId === 'cn' ? 'zh-CN' : 'zh-TW')));
         u.rate = rate;
         window.speechSynthesis.speak(u);
       } catch (e) {}
@@ -297,7 +297,7 @@ function handleStoryEnded() {
   clearHighlight();
   const mode = REPEAT_MODES[repeatIdx].id;
   const playLbl = btnPlayTts.querySelector('.label');
-  const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
+  const isEn = (window.isNonChineseVoice ? window.isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id) : VOICE_PREFS.at(voiceIdx)?.id === 'en');
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
 
   // 1. 單篇循環 (single)：停頓 2.2 秒後重播本篇

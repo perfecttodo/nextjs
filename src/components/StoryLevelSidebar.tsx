@@ -78,7 +78,7 @@ export default function StoryLevelSidebar({ list, dbLevels, langs, selId, isFilt
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: 8 }}>
                   <button type="button" onClick={() => { setActiveLv(lvNum); onCreateInLevel(lvNum); }} style={{ width: "100%", padding: "5px 8px", borderRadius: 7, border: "1px dashed #CBD5E1", background: "#FFF", color: meta.c, fontSize: 11.5, fontWeight: 800, cursor: "pointer" }}>+ 在本級新建故事</button>
                   {groupStories.map((st) => {
-                    const title = st.locales?.find((l: any) => l.langCode === "hk")?.title || st.locales?.[0]?.title || st.id;
+                    const title = st.locales?.[0]?.title || st.id;
                     return (
                       <div key={st.id} onClick={() => { setActiveLv(lvNum); onPick(st); }} style={{ display: "flex", gap: 9, padding: 8, borderRadius: 9, border: selId === st.id ? "2px solid #F59E0B" : "1px solid #E2E8F0", background: selId === st.id ? "#FFFBEB" : "#FFF", cursor: "pointer" }}>
                         <img src={`/reading/assets/covers/${st.cover}`} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} style={{ width: 42, height: 42, borderRadius: 8, objectFit: "cover", background: "#F1F5F9" }} />

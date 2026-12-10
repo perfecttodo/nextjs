@@ -16,7 +16,7 @@ PluginManager.define('quiz_past_words', (() => {
   function getLang() {
     const vId = getCurVoiceId();
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    return vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
   }
   const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
@@ -126,7 +126,7 @@ PluginManager.define('quiz_past_words', (() => {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const vId = getCurVoiceId();
-    u.lang = vId === 'en' ? 'en-US' : (vId === 'hk' ? 'zh-HK' : (vId === 'cn' ? 'zh-CN' : 'zh-TW'));
+    u.lang = (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en-US' : (vId === 'hk' ? 'zh-HK' : (vId === 'cn' ? 'zh-CN' : 'zh-TW'));
     u.rate = 0.85;
     window.speechSynthesis.speak(u);
   }

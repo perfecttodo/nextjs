@@ -64,7 +64,7 @@ PluginManager.define('story_progression', (() => {
   const getLang = () => {
     const vId = getCurVoiceId();
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    return vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
   };
   const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
   const stepLabel = (s) => (s.labels && (s.labels[getLang()] || s.labels.hk)) || s.id;

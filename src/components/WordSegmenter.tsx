@@ -27,7 +27,8 @@ export default function WordSegmenter({ content, lang, onChange, onTip }: Props)
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(tok);
-    u.lang = lang === "en" ? "en-US" : (lang === "hk" ? "zh-HK" : (lang === "cn" ? "zh-CN" : "zh-TW"));
+    const fallbackBcp47: Record<string, string> = { hk: "zh-HK", tw: "zh-TW", cn: "zh-CN", en: "en-US", ja: "ja-JP", ko: "ko-KR", fr: "fr-FR", es: "es-ES" };
+    u.lang = fallbackBcp47[lang] || lang;
     u.rate = 0.85;
     window.speechSynthesis.speak(u);
   };

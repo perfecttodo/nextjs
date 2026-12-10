@@ -30,7 +30,7 @@ PluginManager.define('attempt_quota', (() => {
   function t(hk, cn, en) {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    const l = vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    const l = (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
     return l === 'en' ? en : (l === 'cn' ? cn : hk);
   }
 

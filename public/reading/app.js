@@ -198,11 +198,52 @@ let recognition = null, mediaRecorder = null, audioChunks = [], readCursor = 0; 
 
 // 語音偏好：hk(粵語) / tw(國語) / cn(普通話) / en(English)
 const VOICE_PREFS = [
-  { id: 'hk', label: '🗣️ 粵語' },
-  { id: 'tw', label: '🗣️ 國語' },
-  { id: 'cn', label: '🗣️ 普通話' },
-  { id: 'en', label: '🗣️ English' }
+  { id: 'hk', label: '🗣️ 粵語', bcp47: 'zh-HK' },
+  { id: 'tw', label: '🗣️ 國語', bcp47: 'zh-TW' },
+  { id: 'cn', label: '🗣️ 普通話', bcp47: 'zh-CN' },
+  { id: 'en', label: '🗣️ English', bcp47: 'en-US' }
 ];
+
+window.resolveVoiceBcp47 = function(vId) {
+  const hit = (typeof VOICE_PREFS !== "undefined" && Array.isArray(VOICE_PREFS)) ? VOICE_PREFS.find(v => v.id === vId) : null;
+  if (hit && hit.bcp47) return hit.bcp47;
+  const map = { hk: "zh-HK", tw: "zh-TW", cn: "zh-CN", en: "en-US", ja: "ja-JP", ko: "ko-KR", fr: "fr-FR", es: "es-ES" };
+  return map[vId] || vId || "zh-HK";
+};
+window.isNonChineseVoice = function(vId) {
+  return Boolean(vId && !["hk", "tw", "cn"].includes(String(vId)));
+};
+function isNonChineseVoice(vId) {
+  return Boolean(vId && !['hk', 'tw', 'cn'].includes(String(vId)));
+}
+
+async function syncDynamicLanguages() {
+  try {
+    const baseDir = (window.READING_ASSET_CONFIG && window.READING_ASSET_CONFIG.storiesDir) || './stories';
+    const res = await fetch(`${baseDir.replace(/\/$/, '')}/languages.json?t=${Date.now()}`);
+    if (!res.ok) return;
+    const list = await res.json();
+    if (!Array.isArray(list) || list.length === 0) return;
+
+    const prevVoiceId = (VOICE_PREFS[voiceIdx] && VOICE_PREFS[voiceIdx].id) || localStorage.getItem('reading_voiceId') || 'hk';
+    VOICE_PREFS.length = 0;
+    list.forEach((item) => {
+      if (!item || !item.code) return;
+      const rawLabel = String(item.label || item.code).trim();
+      const label = /^🗣️/.test(rawLabel) ? rawLabel : `🗣️ ${rawLabel}`;
+      VOICE_PREFS.push({ id: String(item.code), label, bcp47: item.bcp47 || String(item.code) });
+    });
+
+    if (window.READING_ASSET_CONFIG) {
+      window.READING_ASSET_CONFIG.defaultLangs = VOICE_PREFS.map((v) => v.id);
+    }
+    const restoredIdx = VOICE_PREFS.findIndex((v) => v.id === prevVoiceId);
+    if (restoredIdx !== -1) voiceIdx = restoredIdx;
+    else if (voiceIdx >= VOICE_PREFS.length) voiceIdx = 0;
+  } catch (e) {
+    console.warn('syncDynamicLanguages fallback:', e);
+  }
+}
 // 字形偏好：hk(港澳繁體) / tw(台灣繁體) / cn(簡體中文)
 const SCRIPT_PREFS = [
   { id: 'hk', label: '🔤 港澳繁', fullLabel: '🔤 港澳繁體' },
@@ -329,7 +370,7 @@ btnParentRec.addEventListener('click', () => {
       previewAudio.src = previewUrl;
       renderQuickTutorTags();
       const curTutor = (FamilyManager.getActiveTutor && FamilyManager.getActiveTutor()) || FamilyManager.getActiveMember();
-      const fallbackTutorLabel = VOICE_PREFS.at(voiceIdx).id === 'en' ? `${curTutor.avatar} ${FamilyManager.getDisplayName(curTutor)}'s Voice` : `${curTutor.avatar} ${FamilyManager.getDisplayName(curTutor)}的聲音`;
+      const fallbackTutorLabel = isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id) ? `${curTutor.avatar} ${FamilyManager.getDisplayName(curTutor)}'s Voice` : `${curTutor.avatar} ${FamilyManager.getDisplayName(curTutor)}的聲音`;
       previewLabelInput.value = fallbackTutorLabel;
       modalPreview.classList.remove('hidden');
     },
@@ -640,7 +681,7 @@ function applyUiLanguage() {
   if (typeof updateHeaderStatusPill === 'function') updateHeaderStatusPill();
   setTxt('#btn-back', tUI('back'));
   const catBtn = document.getElementById('btn-open-catalog');
-  if (catBtn) { const vId = VOICE_PREFS.at(voiceIdx).id; const sId = SCRIPT_PREFS.at(scriptIdx).id; catBtn.textContent = vId === 'en' ? '📚 List' : (sId === 'cn' ? '📚 目录' : '📚 目錄'); }
+  if (catBtn) { const vId = VOICE_PREFS.at(voiceIdx).id; const sId = SCRIPT_PREFS.at(scriptIdx).id; catBtn.textContent = isNonChineseVoice(vId) ? '📚 List' : (sId === 'cn' ? '📚 目录' : '📚 目錄'); }
   setTxt('#btn-open-settings', tUI('settings'));
   const isTapOn = typeof tapToJump !== 'undefined' ? tapToJump : (localStorage.getItem('reading_tapToJump') === 'true');
   setTxt('#btn-tap-jump', isTapOn ? tUI('tapJumpOn') : tUI('tapJumpOff'));
@@ -667,7 +708,7 @@ function applyUiLanguage() {
   if (voiceLbl) {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    voiceLbl.textContent = vId === 'en' ? '🗣️ Voice & Script' : (sId === 'cn' ? '🗣️ 朗读语音与字形' : '🗣️ 朗讀語音與字形');
+    voiceLbl.textContent = isNonChineseVoice(vId) ? '🗣️ Voice & Script' : (sId === 'cn' ? '🗣️ 朗读语音与字形' : '🗣️ 朗讀語音與字形');
   }
 
   setTxt('#btn-mode', playMode === 'exact' ? tUI('modeExact') : tUI('modeFluent'));
@@ -694,7 +735,7 @@ function applyUiLanguage() {
 }
 
 function syncPrefButtons() {
-  const isEnVoice = VOICE_PREFS.at(voiceIdx).id === 'en';
+  const isEnVoice = isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id);
   const scriptBtnEl = document.getElementById('btn-pref-script');
   if (scriptBtnEl) {
     scriptBtnEl.style.display = isEnVoice ? 'none' : '';
@@ -922,7 +963,7 @@ function renderFamilyBar() {
   const members = FamilyManager.getMembers();
   const activeLearner = FamilyManager.getActiveMember();
   const activeTutor = FamilyManager.getActiveTutor ? FamilyManager.getActiveTutor() : null;
-  const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
+  const isEn = isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id);
   const tutorTag = isEn ? 'Tutor' : '輔導';
   const learnTag = isEn ? 'Learner' : '學習中';
 
@@ -976,7 +1017,7 @@ window.handleEditMember = async () => {
 function renderQuickTutorTags() {
   const box = document.getElementById('quick-tutor-tags');
   if (!box) return;
-  const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
+  const isEn = isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id);
   const tutors = FamilyManager.getMembers().filter(m => m.canTutor);
   const activeTutor = FamilyManager.getActiveTutor ? FamilyManager.getActiveTutor() : null;
   const inp = document.getElementById('preview-label-input');
@@ -1013,6 +1054,7 @@ async function ensureAllLevelsLoaded() {
 }
 
 async function init() {
+  await syncDynamicLanguages();
   try {
     const activeM = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember() : {};
     selectedLevel = [1, 2, 3, 4, 5].includes(Number(activeM.level)) ? Number(activeM.level) : selectedLevel;
@@ -1036,7 +1078,7 @@ function getDisplayTitle(storyObj) {
   const vId = VOICE_PREFS[voiceIdx].id;
   const sId = SCRIPT_PREFS[scriptIdx].id;
   if (!storyObj.titles) return storyObj.title || '';
-  return vId === 'en' ? storyObj.titles.en : (storyObj.titles[sId] || storyObj.titles.hk);
+  return isNonChineseVoice(vId) ? storyObj.titles.en : (storyObj.titles[sId] || storyObj.titles.hk);
 }
 
 
@@ -1045,7 +1087,7 @@ let selectedLevel = [1, 2, 3, 4, 5].includes(Number(localStorage.getItem('readin
 function getLevelTagText(lvl) {
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
-  if (vId === 'en') return lvl === 1 ? 'Lv.1 Starter' : (lvl === 2 ? 'Lv.2 Growing' : (lvl === 3 ? 'Lv.3 Explorer' : (lvl === 4 ? '💰 Lv.4 Finance' : '🤝 Lv.5 Manners')));
+  if (isNonChineseVoice(vId)) return lvl === 1 ? 'Lv.1 Starter' : (lvl === 2 ? 'Lv.2 Growing' : (lvl === 3 ? 'Lv.3 Explorer' : (lvl === 4 ? '💰 Lv.4 Finance' : '🤝 Lv.5 Manners')));
   if (sId === 'cn') return lvl === 1 ? '🌱 启蒙 Lv.1' : (lvl === 2 ? '🌿 进阶 Lv.2' : (lvl === 3 ? '🌳 挑战 Lv.3' : (lvl === 4 ? '💰 财商 Lv.4' : '🤝 礼仪 Lv.5')));
   return lvl === 1 ? '🌱 啟蒙 Lv.1' : (lvl === 2 ? '🌿 進階 Lv.2' : (lvl === 3 ? '🌳 挑戰 Lv.3' : (lvl === 4 ? '💰 財商 Lv.4' : '🤝 禮儀 Lv.5')));
 }
@@ -1053,7 +1095,7 @@ function getLevelTagText(lvl) {
 function updateLevelTabsUI() {
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
-  const labels = vId === 'en'
+  const labels = isNonChineseVoice(vId)
     ? ['🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer', '💰 Lv.4 Finance', '🤝 Lv.5 Manners']
     : (sId === 'cn' ? ['🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3', '💰 财商 Lv.4', '🤝 礼仪 Lv.5'] : ['🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3', '💰 財商 Lv.4', '🤝 禮儀 Lv.5']);
   document.querySelectorAll('#level-tabs .level-tab').forEach((btn, idx) => {
@@ -1285,7 +1327,7 @@ document.getElementById('btn-save-kid-db').addEventListener('click', async () =>
   if (!lastKidBlob || !currentStory) return;
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
-  const isEn = vId === 'en';
+  const isEn = isNonChineseVoice(vId);
   const isCn = !isEn && sId === 'cn';
 
   const curReader = FamilyManager.getActiveMember();
@@ -1594,7 +1636,7 @@ window.renderQuickStoryList = () => {
   const searchEl = document.getElementById('switcher-search-input');
   if (!listEl) return;
 
-  const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
+  const isEn = isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id);
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
   const titleKey = isEn ? 'en' : sId;
   const kw = (searchEl ? searchEl.value : '').trim().toLowerCase();
@@ -1665,7 +1707,7 @@ async function openQuickStorySwitcher() {
   }
   await loadLevelStories(Number(switcherFilterLv));
 
-  const isEn = VOICE_PREFS.at(voiceIdx).id === 'en';
+  const isEn = isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id);
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
   if (titleEl) titleEl.textContent = isEn ? '📚 Switch Story' : (sId === 'cn' ? '📚 快速切换故事' : '📚 快速切換故事');
   if (searchEl) {
@@ -1903,7 +1945,7 @@ if (typeof PluginManager !== 'undefined') {
     if (!comboBtn || !vBtn || !sBtn) return;
     const vText = (vBtn.textContent || '🗣️ 粵語').trim();
     const sRaw = (sBtn.textContent || '🔤 港澳繁').replace(/^🔤\s*/, '').trim();
-    const isEn = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && VOICE_PREFS.at(voiceIdx)?.id === 'en');
+    const isEn = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id));
     comboBtn.textContent = isEn ? `${vText} ▾` : `${vText} · ${sRaw} ▾`;
   }
 
@@ -1929,9 +1971,7 @@ if (typeof PluginManager !== 'undefined') {
 
     const curVIdx = typeof voiceIdx !== 'undefined' ? voiceIdx : 0;
     const curSIdx = typeof scriptIdx !== 'undefined' ? scriptIdx : 0;
-    const voices = typeof VOICE_PREFS !== 'undefined' ? VOICE_PREFS : [
-      { id: 'hk', label: '🗣️ 粵語' }, { id: 'tw', label: '🗣️ 國語' }, { id: 'cn', label: '🗣️ 普通話' }, { id: 'en', label: '🗣️ English' }
-    ];
+    const voices = VOICE_PREFS;
     const scripts = typeof SCRIPT_PREFS !== 'undefined' ? SCRIPT_PREFS : [
       { id: 'hk', label: '🔤 港澳繁' }, { id: 'tw', label: '🔤 台灣繁' }, { id: 'cn', label: '🔤 簡體' }
     ];
@@ -2140,9 +2180,7 @@ if (typeof PluginManager !== 'undefined') {
     if (!vBtn || !sBtn || !box || box.dataset.ready === '1') return;
     box.dataset.ready = '1';
 
-    const voices = typeof VOICE_PREFS !== 'undefined' ? VOICE_PREFS : [
-      { id: 'hk', label: '🗣️ 粵語' }, { id: 'tw', label: '🗣️ 國語' }, { id: 'cn', label: '🗣️ 普通話' }, { id: 'en', label: '🗣️ English' }
-    ];
+    const voices = VOICE_PREFS;
     const scripts = typeof SCRIPT_PREFS !== 'undefined' ? SCRIPT_PREFS : [
       { id: 'hk', label: '🔤 港澳繁' }, { id: 'tw', label: '🔤 台灣繁' }, { id: 'cn', label: '🔤 簡體' }
     ];

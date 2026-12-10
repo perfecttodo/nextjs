@@ -32,7 +32,7 @@ PluginManager.define('read_along', (() => {
   function getLang() {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    return vId === 'en' ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
   }
   const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
@@ -209,7 +209,7 @@ PluginManager.define('read_along', (() => {
     ParentVoice.startWaveformMeter(stream);
     if (statusText) statusText.textContent = t('🎤 倒數結束後才正式開始錄音喔...', '🎤 倒数结束后才正式开始录音哦...', '🎤 Recording starts after countdown...');
 
-    const hintMsg = VOICE_PREFS.at(voiceIdx).id === 'en'
+    const hintMsg = (window.isNonChineseVoice ? window.isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id) : VOICE_PREFS.at(voiceIdx)?.id === 'en')
       ? '🎤 Get ready! Start reading after countdown...'
       : t('🎤 小朋友請準備，倒數結束後開始自己讀...', '🎤 小朋友请准备，倒数结束后开始自己读...', '🎤 Get ready!');
     const okToStart = await ParentVoice.runVisualCountdown(hintMsg, () => !window.isReadingAlong);
@@ -251,7 +251,7 @@ PluginManager.define('read_along', (() => {
       if (btnSaveDb) {
         btnSaveDb.disabled = false;
         const actKid = FamilyManager.getActiveMember();
-        const isEnNow = VOICE_PREFS.at(voiceIdx).id === 'en';
+        const isEnNow = (window.isNonChineseVoice ? window.isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id) : VOICE_PREFS.at(voiceIdx)?.id === 'en');
         const targetTag = isEnNow ? `${actKid.avatar} ${FamilyManager.getDisplayName(actKid)}'s Reading` : `${actKid.avatar} ${FamilyManager.getDisplayName(actKid)}的朗讀`;
         btnSaveDb.textContent = `💾 保存為「${targetTag}」`;
       }
