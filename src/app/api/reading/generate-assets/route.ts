@@ -117,7 +117,15 @@ export async function POST(req: Request) {
       for (const loc of st.locales) {
         const langKey = loc.langCode;
         const rawContent = String(loc.content || '');
-        const cleanFullText = rawContent.replace(/\|/g, langKey === 'en' ? ' ' : '').trim();
+        let cleanFullText = rawContent.replace(/\|/g, langKey === 'en' ? ' ' : '').trim();
+        const cleanTitle = String(loc.title || '').replace(/\|/g, '').trim();
+        if (cleanTitle && cleanFullText) {
+          const firstLine = cleanFullText.split(/\r?\n/)[0].replace(/[，。！？,.!?\s]/g, '');
+          const normTitle = cleanTitle.replace(/[，。！？,.!?\s]/g, '');
+          if (firstLine !== normTitle && !firstLine.startsWith(normTitle)) {
+            cleanFullText = `${cleanTitle}${langKey === 'en' ? '. ' : '。 '}${cleanFullText}`;
+          }
+        }
         if (!cleanFullText) continue;
 
         if (storyId || level) {

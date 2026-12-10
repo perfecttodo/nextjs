@@ -48,11 +48,16 @@ export function normalizeToCompactTokens(tokens: unknown[]): unknown[] {
 }
 
 /** 將純文本正文編譯為 v2.0 緊湊詞元陣列（自動查詢 ReadingWordAudio 字典複用單詞點讀 MP3） */
-export async function compilePlainTextToCompactTokens(
-  content: string,
-  langCode: string,
-  totalAudioSec?: number
-): Promise<unknown[]> {
+export async function compilePlainTextToCompactTokens(rawContent: string, langCode: string, totalAudioSec?: number, title?: string): Promise<unknown[]> {
+  let content = String(rawContent || "").replace(/\r\n/g, "\n").trim();
+  const cleanTitle = String(title || "").replace(/\|/g, "").trim();
+  if (cleanTitle && content) {
+    const firstLine = content.split("\n")[0].replace(/[|，。！？,.!?\s]/g, "").trim();
+    const normTitle = cleanTitle.replace(/[|，。！？,.!?\s]/g, "").trim();
+    if (firstLine !== normTitle && !firstLine.startsWith(normTitle)) {
+      content = `${cleanTitle}\n${content}`;
+    }
+  }
   const wordRows = await prisma.readingWordAudio.findMany({
     where: { langCode },
     select: { word: true, audioHash: true },
@@ -140,11 +145,11 @@ export async function compilePlainTextToCompactTokens(
     }
   }
 
-    // 計算均匀時間戳（若外部 TTS 管線已提供精準時間戳則可直接透過 tokens 覆寫）
+    // 計算均勻毫秒時間戳（100% 對齊 app.js hydrateCompactTrack 的 _v: 3 格式）
   const playableUnits = rawUnits.filter((u) => !u.isBreak);
-  const estTotal = totalAudioSec && totalAudioSec > 0 ? totalAudioSec : Math.max(3, playableUnits.length * 0.42);
-  let cursor = 0.15;
-  const step = playableUnits.length > 0 ? (estTotal - 0.3) / playableUnits.length : 0.4;
+  const estTotalMs = totalAudioSec && totalAudioSec > 0 ? Math.round(totalAudioSec * 1000) : Math.max(3000, playableUnits.length * 420);
+  let cursorMs = 150;
+  const stepMs = playableUnits.length > 0 ? (estTotalMs - 300) / playableUnits.length : 400;
 
   const compact: unknown[] = [];
   for (const u of rawUnits) {
@@ -152,11 +157,11 @@ export async function compilePlainTextToCompactTokens(
       compact.push([0]);
       continue;
     }
-    const dur = u.isPunct ? 0.08 : Math.max(0.18, step);
-    const st = Number(cursor.toFixed(3));
-    const ed = Number((cursor + dur).toFixed(3));
-    compact.push([u.text || "", st, ed, st, ed, u.wa || "", u.isPunct ? 1 : 0]);
-    cursor += u.isPunct ? 0.05 : dur;
+    const durMs = u.isPunct ? 80 : Math.max(180, stepMs);
+    const st = Math.round(cursorMs);
+    const ed = Math.round(cursorMs + durMs);
+    compact.push([u.text || "", st, ed, st, ed, u.isPunct ? "" : (u.wa || "")]);
+    cursorMs += u.isPunct ? 50 : durMs;
   }
   return compact;
 }
@@ -239,7 +244,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       }
 
       if (needWriteTrack) {
-        const tokens = await compilePlainTextToCompactTokens(loc.content, loc.langCode);
+        const tokens = await compilePlainTextToCompactTokens(loc.content, loc.langCode, undefined, loc.title);
         const trackPayload = {
           _v: 3,
           _hash: curHash,

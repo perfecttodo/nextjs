@@ -952,7 +952,7 @@ function renderFamilyBar() {
 
 window.switchFamilyMember = (id) => {
   const m = FamilyManager.setActiveMember(id);
-  selectedLevel = [1, 2, 3, 4].includes(Number(m.level)) ? Number(m.level) : 1;
+  selectedLevel = [1, 2, 3, 4, 5].includes(Number(m.level)) ? Number(m.level) : 1;
   voiceIdx = m.voiceIdx !== undefined ? m.voiceIdx : 0;
   scriptIdx = m.scriptIdx !== undefined ? m.scriptIdx : 0;
   localStorage.setItem('reading_selectedLevel', selectedLevel); FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
@@ -995,7 +995,7 @@ window.handleAddMember = async () => {
 };
 
 async function loadLevelStories(lvl) {
-  const validLvl = [1, 2, 3, 4].includes(Number(lvl)) ? Number(lvl) : 1;
+  const validLvl = [1, 2, 3, 4, 5].includes(Number(lvl)) ? Number(lvl) : 1;
   if (!levelStoriesCache[validLvl]) {
     const res = await fetch(`${LEVEL_LIST_API(validLvl)}?t=${Date.now()}`);
     const rawList = await res.json();
@@ -1015,7 +1015,7 @@ async function ensureAllLevelsLoaded() {
 async function init() {
   try {
     const activeM = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember() : {};
-    selectedLevel = [1, 2, 3, 4].includes(Number(activeM.level)) ? Number(activeM.level) : selectedLevel;
+    selectedLevel = [1, 2, 3, 4, 5].includes(Number(activeM.level)) ? Number(activeM.level) : selectedLevel;
     voiceIdx = activeM.voiceIdx !== undefined ? activeM.voiceIdx : voiceIdx;
     scriptIdx = activeM.scriptIdx !== undefined ? activeM.scriptIdx : scriptIdx;
     if (typeof syncPrefButtons === 'function') syncPrefButtons();
@@ -1040,12 +1040,12 @@ function getDisplayTitle(storyObj) {
 }
 
 
-let selectedLevel = [1, 2, 3, 4].includes(Number(localStorage.getItem('reading_selectedLevel'))) ? Number(localStorage.getItem('reading_selectedLevel')) : 1;
+let selectedLevel = [1, 2, 3, 4, 5].includes(Number(localStorage.getItem('reading_selectedLevel'))) ? Number(localStorage.getItem('reading_selectedLevel')) : 1;
 
 function getLevelTagText(lvl) {
   const vId = VOICE_PREFS.at(voiceIdx).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
-  if (vId === 'en') return lvl === 1 ? 'Lv.1 Starter' : (lvl === 2 ? 'Lv.2 Growing' : (lvl === 3 ? 'Lv.3 Explorer' : '💰 Lv.4 Finance'));
+  if (vId === 'en') return lvl === 1 ? 'Lv.1 Starter' : (lvl === 2 ? 'Lv.2 Growing' : (lvl === 3 ? 'Lv.3 Explorer' : (lvl === 4 ? '💰 Lv.4 Finance' : '🤝 Lv.5 Manners')));
   if (sId === 'cn') return lvl === 1 ? '🌱 启蒙 Lv.1' : (lvl === 2 ? '🌿 进阶 Lv.2' : (lvl === 3 ? '🌳 挑战 Lv.3' : '💰 财商 Lv.4'));
   return lvl === 1 ? '🌱 啟蒙 Lv.1' : (lvl === 2 ? '🌿 進階 Lv.2' : (lvl === 3 ? '🌳 挑戰 Lv.3' : '💰 財商 Lv.4'));
 }
@@ -1055,7 +1055,7 @@ function updateLevelTabsUI() {
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
   const labels = vId === 'en'
     ? ['🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer', '💰 Lv.4 Finance']
-    : (sId === 'cn' ? ['🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3', '💰 财商 Lv.4'] : ['🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3', '💰 財商 Lv.4']);
+    : (sId === 'cn' ? ['🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3', '💰 财商 Lv.4', '🤝 礼仪 Lv.5'] : ['🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3', '💰 財商 Lv.4', '🤝 禮儀 Lv.5']);
   document.querySelectorAll('#level-tabs .level-tab').forEach((btn, idx) => {
     btn.textContent = labels.at(idx);
     btn.classList.toggle('active', Number(btn.dataset.lvl) === selectedLevel);
@@ -1613,7 +1613,7 @@ window.renderQuickStoryList = () => {
     }).join('');
   }
 
-  const targetLv = ['1', '2', '3', '4'].includes(String(switcherFilterLv)) ? String(switcherFilterLv) : '1';
+  const targetLv = ['1', '2', '3', '4', '5'].includes(String(switcherFilterLv)) ? String(switcherFilterLv) : '1';
   switcherFilterLv = targetLv;
   const lvlColors = { 1: '#10B981', 2: '#F59E0B', 3: '#8B5CF6', 4: '#EAB308' };
   const levelOnly = allStories.filter(st => String(st.level || 1) === targetLv);
