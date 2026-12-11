@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import crypto from 'crypto';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { prisma } from '@/lib/prisma';
 import { publishDbToStaticJson } from '@/lib/reading-cms';
 import { synthesizeWithNodeEdgeTts } from '@/lib/edge-tts-node';
+import {
+  alignNaturalTrackWithRms,
+  convertChineseScripts,
+  encodePcmChunksToMp3,
+  makeSilencePcm,
+  trimWordMp3ToPcm,
+} from '@/lib/audio-aligner';
 
 const execFileAsync = promisify(execFile);
 
@@ -13,7 +22,7 @@ const DEFAULT_VOICES: Record<string, string> = {
   hk: 'zh-HK-HiuGaaiNeural',
   tw: 'zh-TW-HsiaoChenNeural',
   cn: 'zh-CN-XiaoxiaoNeural',
-  en: 'en-US-JennyNeural'
+  en: 'en-US-AnaNeural',
 };
 
 const MAC_PROFILES: Record<string, { voice: string; rateMul?: number; pitchFilter?: string }> = {
@@ -26,28 +35,54 @@ const MAC_PROFILES: Record<string, { voice: string; rateMul?: number; pitchFilte
   'zh-CN-XiaoxiaoNeural': { voice: 'Tingting', rateMul: 1.0 },
   'zh-CN-XiaoyiNeural': { voice: 'Tingting', rateMul: 1.08, pitchFilter: 'asetrate=22050*1.15,aresample=22050' },
   'zh-CN-YunxiNeural': { voice: 'Tingting', rateMul: 0.96, pitchFilter: 'asetrate=22050*0.80,aresample=22050' },
-  'en-US-JennyNeural': { voice: 'Samantha', rateMul: 1.0 },
   'en-US-AnaNeural': { voice: 'Junior', rateMul: 1.05, pitchFilter: 'asetrate=22050*1.12,aresample=22050' },
-  'en-US-GuyNeural': { voice: 'Daniel', rateMul: 0.96 }
+  'en-US-JennyNeural': { voice: 'Samantha', rateMul: 1.0 },
+  'en-US-GuyNeural': { voice: 'Daniel', rateMul: 0.96 },
 };
 
-async function synthesizeMp3(text: string, langKey: string, outMp3: string, rateScale = 1.0, customVoice?: string, engine = 'auto'): Promise<string> {
+function calcVoiceWordHash(voice: string, speakWord: string): string {
+  return crypto.createHash('md5').update(`${voice}:${speakWord}`).digest('hex').slice(0, 12);
+}
+
+async function synthesizeMp3(
+  text: string,
+  langKey: string,
+  outMp3: string,
+  rateScale = 1.0,
+  customVoice?: string,
+  engine = 'auto'
+): Promise<string> {
   const cleanText = text.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
   if (!cleanText) return 'empty';
   const edgeVoice = customVoice || DEFAULT_VOICES[langKey] || DEFAULT_VOICES.hk;
+  const ratePct = Math.round((rateScale - 1.0) * 100);
+  const rateStr = `${ratePct >= 0 ? '+' : ''}${ratePct}%`;
 
   if (engine === 'auto' || engine === 'edge') {
+    const edgeCliPaths = ['/Users/kid/venv/bin/edge-tts', 'edge-tts'];
+    for (const cli of edgeCliPaths) {
+      try {
+        if (cli.startsWith('/') && !fs.existsSync(cli)) continue;
+        await execFileAsync(cli, ['--voice', edgeVoice, `--rate=${rateStr}`, '--text', cleanText, '--write-media', outMp3]);
+        if (fs.existsSync(outMp3) && fs.statSync(outMp3).size > 200) {
+          return `Edge-TTS (${edgeVoice})`;
+        }
+      } catch {}
+    }
+
     try {
       await synthesizeWithNodeEdgeTts(cleanText, edgeVoice, outMp3, rateScale);
       if (fs.existsSync(outMp3) && fs.statSync(outMp3).size > 200) {
-        return `Next.js Edge-TTS (${edgeVoice})`;
+        return `Node Edge-TTS (${edgeVoice})`;
       }
     } catch (e: any) {
-      if (engine === 'edge') throw new Error(`Next.js Edge-TTS 失敗：${e?.message || e}`);
+      if (engine === 'edge') throw new Error(`Edge-TTS 失敗：${e?.message || e}`);
     }
   }
 
-  const prof = MAC_PROFILES[edgeVoice] || { voice: langKey === 'en' ? 'Samantha' : (langKey === 'cn' ? 'Tingting' : (langKey === 'tw' ? 'Meijia' : 'Sinji')) };
+  const prof = MAC_PROFILES[edgeVoice] || {
+    voice: langKey === 'en' ? 'Samantha' : langKey === 'cn' ? 'Tingting' : langKey === 'tw' ? 'Meijia' : 'Sinji',
+  };
   const tmpAiff = `${outMp3}.tmp.aiff`;
   const wpm = String(Math.round((langKey === 'en' ? 165 : 190) * rateScale * (prof.rateMul || 1.0)));
 
@@ -55,7 +90,7 @@ async function synthesizeMp3(text: string, langKey: string, outMp3: string, rate
     try {
       await execFileAsync('say', ['-v', prof.voice, '-r', wpm, '-o', tmpAiff, cleanText]);
     } catch {
-      const fb = langKey === 'en' ? 'Samantha' : (langKey === 'cn' ? 'Tingting' : (langKey === 'tw' ? 'Meijia' : 'Sinji'));
+      const fb = langKey === 'en' ? 'Samantha' : langKey === 'cn' ? 'Tingting' : langKey === 'tw' ? 'Meijia' : 'Sinji';
       await execFileAsync('say', ['-v', fb, '-r', wpm, '-o', tmpAiff, cleanText]);
     }
     const ffArgs = ['-y', '-i', tmpAiff];
@@ -68,6 +103,68 @@ async function synthesizeMp3(text: string, langKey: string, outMp3: string, rate
   }
 }
 
+interface ParsedUnit {
+  isBreak?: boolean;
+  text: string;
+  isPunct: boolean;
+}
+
+function tokenizeStoryContent(title: string, content: string): ParsedUnit[] {
+  let effectiveContent = String(content || '').trim();
+  const cleanTitle = String(title || '').replace(/\|/g, '').trim();
+  if (cleanTitle && effectiveContent) {
+    const firstLine = effectiveContent.split(/\r?\n/)[0].replace(/[|，。！？,.!?\s]/g, '');
+    const normTitle = cleanTitle.replace(/[，。！？,.!?\s]/g, '');
+    if (firstLine !== normTitle && !firstLine.startsWith(normTitle)) {
+      effectiveContent = `${cleanTitle}
+${effectiveContent}`;
+    }
+  }
+
+  const lines = effectiveContent.split(/\r?\n/);
+  const units: ParsedUnit[] = [];
+  const punctTest = /^[，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…]+$/;
+
+  lines.forEach((line, lineIdx) => {
+    if (lineIdx > 0) units.push({ isBreak: true, text: '\n', isPunct: false });
+    const trimmed = line.trim();
+    if (!trimmed) return;
+
+    if (trimmed.includes('|')) {
+      for (const rawChunk of trimmed.split('|')) {
+        for (const sub of rawChunk.split(/([，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…]+)/)) {
+          const t = sub.trim();
+          if (!t) continue;
+          if (punctTest.test(t)) {
+            for (const ch of t) units.push({ text: ch, isPunct: true });
+          } else {
+            units.push({ text: t, isPunct: false });
+          }
+        }
+      }
+      return;
+    }
+
+    const Segmenter = (Intl as any).Segmenter;
+    const rawChunks = trimmed.match(/[\u4e00-\u9fa5\u3400-\u4dbf]+|[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|[^\s]/g) || [];
+    for (const seg of rawChunks) {
+      if (punctTest.test(seg)) {
+        for (const ch of seg) units.push({ text: ch, isPunct: true });
+      } else if (/^[A-Za-z0-9]/.test(seg) || typeof Segmenter !== 'function') {
+        units.push({ text: seg, isPunct: false });
+      } else {
+        const s = new Segmenter('zh-Hant', { granularity: 'word' });
+        for (const item of s.segment(seg)) {
+          const w = String(item.segment || '').trim();
+          if (w) units.push({ text: w, isPunct: false });
+        }
+      }
+    }
+  });
+
+  return units;
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -75,111 +172,271 @@ export async function POST(req: Request) {
     const engine = String(body.engine || 'auto');
 
     if (body.previewText) {
-      const langKey = String(body.lang || 'hk');
-      const sampleText = String(body.previewText).replace(/\|/g, langKey === 'en' ? ' ' : '').trim().slice(0, 120);
-      if (!sampleText) return NextResponse.json({ ok: false, error: '試聽文本為空' }, { status: 400 });
-      const tmpMp3 = path.join('/tmp', `tts_preview_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.mp3`);
+      const pText = String(body.previewText || '').trim();
+      const pLang = String(body.lang || 'hk');
+      const pVoice = body.voice ? String(body.voice) : voicesMap[pLang];
+      const tmpMp3 = path.join(os.tmpdir(), `preview_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.mp3`);
       try {
-        const used = await synthesizeMp3(sampleText, langKey, tmpMp3, 1.0, body.voice || voicesMap[langKey], engine);
-        const buf = fs.readFileSync(tmpMp3);
-        return NextResponse.json({ ok: true, engine: used, audioBase64: `data:audio/mpeg;base64,${buf.toString('base64')}` });
+        const usedEngine = await synthesizeMp3(pText, pLang, tmpMp3, 0.88, pVoice, engine);
+        const b64 = fs.existsSync(tmpMp3) ? fs.readFileSync(tmpMp3).toString('base64') : '';
+        return NextResponse.json({
+          ok: true,
+          audioBase64: b64 ? `data:audio/mpeg;base64,${b64}` : '',
+          engine: usedEngine,
+        });
       } finally {
         if (fs.existsSync(tmpMp3)) fs.unlinkSync(tmpMp3);
       }
     }
 
-    const level = body.level ? Number(body.level) : undefined;
-    const storyId = body.storyId ? String(body.storyId) : undefined;
+    const storyId = body.storyId ? String(body.storyId) : '';
+    const lang = body.lang ? String(body.lang) : '';
+    const level = body.level ? Number(body.level) : 0;
     const mode = body.mode === 'all' ? 'all' : 'missing';
-    const audioDir = path.join(process.cwd(), 'public/reading/assets/audio');
-    const wordsDir = path.join(process.cwd(), 'public/reading/assets/words');
+
+    const audioDir = path.join(process.cwd(), 'public', 'reading', 'assets', 'audio');
+    const wordsDir = path.join(process.cwd(), 'public', 'reading', 'assets', 'words');
     fs.mkdirSync(audioDir, { recursive: true });
     fs.mkdirSync(wordsDir, { recursive: true });
 
-    if (!storyId && !level) { await publishDbToStaticJson({ forceRebuildAll: mode === 'all' }); }
+    const whereStory: any = {};
+    if (storyId) whereStory.id = storyId;
+    else if (level > 0) whereStory.level = level;
 
-    if (body.storyId !== undefined && !storyId) {
-      return NextResponse.json({ ok: false, error: "請先儲存故事後再生成本篇音頻" }, { status: 400 });
-    }
     const stories = await prisma.readingStory.findMany({
-      where: { ...(level ? { level } : {}), ...(storyId ? { id: storyId } : {}) },
-      include: { locales: true }
+      where: whereStory,
+      include: {
+        locales: lang ? { where: { langCode: lang } } : true,
+      },
+      orderBy: [{ level: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }],
     });
+
+    const globalPronRules = await prisma.readingPronunciationRule.findMany({
+      where: { enabled: true },
+    });
+
+    function applyPronunciationRules(inputText: string, langCode: string, localOverrides?: unknown): string {
+      let out = String(inputText || '');
+      if (!out) return out;
+      const merged = new Map<string, string>();
+      for (const r of globalPronRules) {
+        if (r.langCode === '*' || r.langCode === langCode) {
+          merged.set(r.sourceText, r.targetText);
+        }
+      }
+      if (localOverrides && typeof localOverrides === 'object' && !Array.isArray(localOverrides)) {
+        for (const [k, v] of Object.entries(localOverrides as Record<string, unknown>)) {
+          if (k && typeof v === 'string' && v.trim()) {
+            merged.set(k.trim(), v.trim());
+          }
+        }
+      }
+      const sortedPairs = Array.from(merged.entries()).sort((a, b) => b[0].length - a[0].length);
+      for (const [src, tgt] of sortedPairs) {
+        out = out.split(src).join(tgt);
+      }
+      return out;
+    }
 
     let generatedAudioCount = 0;
     let generatedWordCount = 0;
-    let lastEngine = engine === 'mac' ? 'macOS Say' : 'Next.js Edge-TTS';
-    const targetKeys = new Set<string>();
+    let lastEngine = 'Edge-TTS';
+    const touchedStoryIds = new Set<string>();
 
     for (const st of stories) {
       for (const loc of st.locales) {
         const langKey = loc.langCode;
-        const rawContent = String(loc.content || '');
+        const rawContent = String(loc.content || '').trim();
+        if (!rawContent) continue;
+
+        const voice = voicesMap[langKey] || DEFAULT_VOICES[langKey] || DEFAULT_VOICES.hk;
+        const units = tokenizeStoryContent(loc.title, rawContent);
+        const audioFileName = loc.audioUrl || `${st.id}_${langKey}.mp3`;
+        const exactFileName = loc.exactAudioUrl || `${st.id}_${langKey}_exact.mp3`;
+        const normalMp3 = path.join(audioDir, audioFileName);
+        const exactMp3 = path.join(audioDir, exactFileName);
+        const isZh = ['hk', 'tw', 'cn'].includes(langKey);
+
+        // 1. 生成整篇自然流暢朗讀 MP3（對齊參考腳本 rate = -12%，即 0.88）
         let cleanFullText = rawContent.replace(/\|/g, langKey === 'en' ? ' ' : '').trim();
         const cleanTitle = String(loc.title || '').replace(/\|/g, '').trim();
         if (cleanTitle && cleanFullText) {
           const firstLine = cleanFullText.split(/\r?\n/)[0].replace(/[，。！？,.!?\s]/g, '');
           const normTitle = cleanTitle.replace(/[，。！？,.!?\s]/g, '');
           if (firstLine !== normTitle && !firstLine.startsWith(normTitle)) {
-            cleanFullText = `${cleanTitle}${langKey === 'en' ? '. ' : '。 '}${cleanFullText}`;
+            cleanFullText = `${cleanTitle}
+${cleanFullText}`;
           }
         }
-        if (!cleanFullText) continue;
-
-        if (storyId || level) {
-          rawContent
-            .split(/[\r\n|，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…\s]+/)
-            .map((w) => w.trim())
-            .filter(Boolean)
-            .forEach((w) => targetKeys.add(`${langKey}:${w.toLowerCase()}`));
+        if (isZh) {
+          const conv = convertChineseScripts(cleanFullText);
+          cleanFullText = langKey === 'cn' ? conv.cn : langKey === 'tw' ? conv.tw : conv.hk;
         }
-
-        const audioFileName = loc.audioUrl || `${st.id}_${langKey}.mp3`;
-        const exactFileName = loc.exactAudioUrl || `${st.id}_${langKey}_exact.mp3`;
-        const normalMp3 = path.join(audioDir, audioFileName);
-        const exactMp3 = path.join(audioDir, exactFileName);
+        const ttsFullText = applyPronunciationRules(cleanFullText, langKey, loc.pronunciationMap);
 
         if (mode === 'all' || !fs.existsSync(normalMp3) || fs.statSync(normalMp3).size <= 200) {
-          lastEngine = await synthesizeMp3(cleanFullText, langKey, normalMp3, 1.0, voicesMap[langKey], engine);
+          lastEngine = await synthesizeMp3(ttsFullText, langKey, normalMp3, 0.88, voice, engine);
           generatedAudioCount++;
         }
+
+        // 2. 逐詞波形裁剪首尾靜音並拼接慢速軌道 (_exact.mp3)
+        const pcmChunks: Int16Array[] = [makeSilencePcm(100)];
+        let exactCursorMs = 100;
+
+        const alignedTokens: Array<{
+          isBreak?: boolean;
+          text: string;
+          isPunct: boolean;
+          start: number;
+          end: number;
+          exactStart: number;
+          exactEnd: number;
+          wordHash: string;
+          diffs?: Record<string, string>;
+        }> = [];
+
+        for (let idxItem = 0; idxItem < units.length; idxItem++) {
+          const u = units[idxItem];
+          if (u.isBreak) {
+            pcmChunks.push(makeSilencePcm(500));
+            exactCursorMs += 500;
+            alignedTokens.push({
+              isBreak: true,
+              text: '\n',
+              isPunct: false,
+              start: 0,
+              end: 0,
+              exactStart: exactCursorMs,
+              exactEnd: exactCursorMs,
+              wordHash: '',
+            });
+            continue;
+          }
+
+          if (u.isPunct) {
+            const pauseMs = /[。！？!?]/.test(u.text) ? 400 : 220;
+            const est = exactCursorMs;
+            pcmChunks.push(makeSilencePcm(pauseMs));
+            exactCursorMs += pauseMs;
+            alignedTokens.push({
+              text: u.text,
+              isPunct: true,
+              start: 0,
+              end: 0,
+              exactStart: est,
+              exactEnd: exactCursorMs,
+              wordHash: '',
+            });
+            continue;
+          }
+
+          let speakWord = u.text.trim();
+          if (langKey === 'en') {
+            if (speakWord === 'a') {
+              speakWord = 'uh';
+            } else if (speakWord.toLowerCase() === 'the') {
+              const nextW = units.slice(idxItem + 1).find((x) => !x.isBreak && !x.isPunct)?.text || '';
+              speakWord = /^[aeiou]/i.test(nextW) ? 'thee' : 'thuh';
+            }
+          } else if (isZh) {
+            const conv = convertChineseScripts(speakWord);
+            speakWord = langKey === 'cn' ? conv.cn : langKey === 'tw' ? conv.tw : conv.hk;
+          }
+          speakWord = applyPronunciationRules(speakWord, langKey, loc.pronunciationMap);
+
+          const h = calcVoiceWordHash(voice, speakWord);
+          const wMp3 = path.join(wordsDir, `${h}.mp3`);
+          if (mode === 'all' || !fs.existsSync(wMp3) || fs.statSync(wMp3).size <= 100) {
+            lastEngine = await synthesizeMp3(speakWord, langKey, wMp3, 0.9, voice, engine);
+            generatedWordCount++;
+            await prisma.readingWordAudio.upsert({
+              where: { langCode_word: { langCode: langKey, word: u.text.trim() } },
+              update: { audioHash: h },
+              create: { langCode: langKey, word: u.text.trim(), audioHash: h },
+            }).catch(() => {});
+          }
+
+          const { pcm, durMs } = await trimWordMp3ToPcm(wMp3);
+          const est = exactCursorMs;
+          const eed = exactCursorMs + durMs;
+          pcmChunks.push(pcm);
+          pcmChunks.push(makeSilencePcm(30));
+          exactCursorMs = eed + 30;
+
+          let diffs: Record<string, string> | undefined;
+          if (isZh) {
+            const scripts = convertChineseScripts(u.text);
+            const d: Record<string, string> = {};
+            if (scripts.hk !== u.text) d.hk = scripts.hk;
+            if (scripts.tw !== u.text) d.tw = scripts.tw;
+            if (scripts.cn !== u.text) d.cn = scripts.cn;
+            if (Object.keys(d).length > 0) diffs = d;
+          }
+
+          alignedTokens.push({
+            text: u.text,
+            isPunct: false,
+            start: est,
+            end: eed,
+            exactStart: est,
+            exactEnd: eed,
+            wordHash: h,
+            ...(diffs ? { diffs } : {}),
+          });
+        }
+
         if (mode === 'all' || !fs.existsSync(exactMp3) || fs.statSync(exactMp3).size <= 200) {
-          lastEngine = await synthesizeMp3(cleanFullText, langKey, exactMp3, 0.78, voicesMap[langKey], engine);
+          await encodePcmChunksToMp3(pcmChunks, exactMp3);
           generatedAudioCount++;
         }
+
+        // 3. 對流暢朗讀 MP3 進行 70% RMS 能量包絡 + 30% 音節/停頓權重混合對齊
+        await alignNaturalTrackWithRms(normalMp3, alignedTokens, langKey);
+
+        // 4. 寫入 .align.json 供 publishDbToStaticJson 直接採用
+        const compactAligned: unknown[] = alignedTokens.map((tk) => {
+          if (tk.isBreak) return [0];
+          const baseRow: unknown[] = [
+            tk.text,
+            tk.start,
+            tk.end,
+            tk.exactStart,
+            tk.exactEnd,
+            tk.isPunct ? '' : tk.wordHash,
+          ];
+          if (tk.diffs && Object.keys(tk.diffs).length > 0) {
+            baseRow.push(tk.diffs);
+          }
+          return baseRow;
+        });
+        fs.writeFileSync(`${normalMp3}.align.json`, JSON.stringify(compactAligned));
+
         if (!loc.audioUrl || !loc.exactAudioUrl) {
           await prisma.readingStoryLocale.update({
             where: { id: loc.id },
-            data: { audioUrl: audioFileName, exactAudioUrl: exactFileName }
+            data: { audioUrl: audioFileName, exactAudioUrl: exactFileName },
           });
         }
+        touchedStoryIds.add(st.id);
       }
     }
 
-    const wordRecords: Awaited<ReturnType<typeof prisma.readingWordAudio.findMany>> = [];
-    if (storyId || level) {
-      if (targetKeys.size > 0) {
-        const allW = await prisma.readingWordAudio.findMany();
-        for (const wr of allW) {
-          if (targetKeys.has(`${wr.langCode}:${wr.word.toLowerCase()}`)) wordRecords.push(wr);
-        }
-      }
-    } else {
-      wordRecords.push(...(await prisma.readingWordAudio.findMany()));
-    }
-    for (const wr of wordRecords) {
-      const wordMp3 = path.join(wordsDir, `${wr.audioHash}.mp3`);
-      if (mode === 'all' || !fs.existsSync(wordMp3)) {
-        lastEngine = await synthesizeMp3(wr.word, wr.langCode, wordMp3, 0.92, voicesMap[wr.langCode], engine);
-        generatedWordCount++;
-      }
+    if (touchedStoryIds.size > 0) {
+      await publishDbToStaticJson({
+        forceRebuildAll: false,
+        storyIds: Array.from(touchedStoryIds),
+      });
     }
 
-    await publishDbToStaticJson(storyId ? { storyIds: [storyId] } : (level ? { storyIds: stories.map((s) => s.id) } : { forceRebuildAll: mode === 'all' }));
-    const debugInfo = { targetStoryId: storyId ?? null, targetLevel: level ?? null, mode, matchedStoryIds: stories.map((s) => s.id), checkedWordsCount: wordRecords.length };
-    return NextResponse.json({ ok: true, engine: lastEngine, storiesCount: stories.length, generatedAudioCount, generatedWordCount, debug: debugInfo });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    return NextResponse.json({
+      ok: true,
+      storiesCount: stories.length,
+      generatedAudioCount,
+      generatedWordCount,
+      engine: lastEngine,
+    });
+  } catch (err: any) {
+    console.error('generate-assets error:', err);
+    return NextResponse.json({ ok: false, error: err?.message || '音頻生成失敗' }, { status: 500 });
   }
 }

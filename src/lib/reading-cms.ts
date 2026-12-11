@@ -47,7 +47,19 @@ export function normalizeToCompactTokens(tokens: unknown[]): unknown[] {
 }
 
 /** 將純文本正文編譯為 v2.0 緊湊詞元陣列（自動查詢 ReadingWordAudio 字典複用單詞點讀 MP3） */
-export async function compilePlainTextToCompactTokens(rawContent: string, langCode: string, totalAudioSec?: number, title?: string): Promise<unknown[]> {
+function loadAlignedTokensFile(mp3FilePath?: string): unknown[] | null {
+  if (!mp3FilePath) return null;
+  try {
+    const alignPath = `${mp3FilePath}.align.json`;
+    const raw = require("fs").readFileSync(alignPath, "utf-8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function compilePlainTextToCompactTokens(rawContent: string, langCode: string, totalAudioSec?: number, title?: string, mp3Path?: string): Promise<unknown[]> {
   let content = String(rawContent || "").replace(/\r\n/g, "\n").trim();
   const cleanTitle = String(title || "").replace(/\|/g, "").trim();
   if (cleanTitle && content) {
@@ -57,6 +69,9 @@ export async function compilePlainTextToCompactTokens(rawContent: string, langCo
       content = `${cleanTitle}\n${content}`;
     }
   }
+  const preAligned = loadAlignedTokensFile(mp3Path);
+  if (preAligned) return preAligned;
+
   const wordRows = await prisma.readingWordAudio.findMany({
     where: { langCode },
     select: { word: true, audioHash: true },
@@ -77,7 +92,13 @@ export async function compilePlainTextToCompactTokens(rawContent: string, langCo
 
     // 若管理員在工作台調整過分詞（含 | 分隔符），嚴格按手動分詞邊界切分
     if (line.includes("|")) {
-      const segs = line.split("|").map((s) => s.trim()).filter(Boolean);
+      const segs: string[] = [];
+      for (const rawChunk of line.split("|")) {
+        for (const sub of rawChunk.split(/([，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…]+)/)) {
+          const st = sub.trim();
+          if (st) segs.push(st);
+        }
+      }
       for (const seg of segs) {
         const isPunct = punctRegex.test(seg);
         let wa = "";
@@ -192,7 +213,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
   });
 
   const indexList: Record<string, unknown>[] = [];
-  const activeFiles = new Set<string>(["languages.json", "manifest.json"]);
+  const activeFiles = new Set<string>(["languages.json", "levels.json", "manifest.json"]);
   const affectedLevels = new Set<number>();
   let compiledTracks = 0;
   let skippedTracks = 0;
@@ -243,7 +264,8 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       }
 
       if (needWriteTrack) {
-        const tokens = await compilePlainTextToCompactTokens(loc.content, loc.langCode, undefined, loc.title);
+        const normalMp3Full = path.join(process.cwd(), "public", "reading", "assets", "audio", audioUrl);
+        const tokens = await compilePlainTextToCompactTokens(loc.content, loc.langCode, undefined, loc.title, normalMp3Full);
         const trackPayload = {
           _v: 3,
           _hash: curHash,
@@ -273,7 +295,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       id: st.id,
       level: st.level,
       titles: titlesByLang,
-      cover: st.cover ? (st.cover.startsWith("/") || st.cover.startsWith("http") ? st.cover : `/reading/assets/covers/${st.cover}`) : "",
+      cover: st.cover ? path.basename(st.cover) : "",
       langs: availableLangCodes,
       v: versionHashes,
     };
@@ -296,8 +318,10 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
     }
 
     indexList.push({
-      ...metaPayload,
-      url: `./stories/${mainFileName}`,
+      id: st.id,
+      level: st.level,
+      titles: titlesByLang,
+      cover: metaPayload.cover,
     });
   }
 
@@ -340,12 +364,8 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
           }
           lvItems.push({
             id: st.id,
-            level: st.level,
             titles,
-            cover: st.cover ? (st.cover.startsWith("/") || st.cover.startsWith("http") ? st.cover : `/reading/assets/covers/${st.cover}`) : "",
-            langs,
-            v,
-            url: `./stories/${st.id}.json`,
+            cover: st.cover ? path.basename(st.cover) : "",
           });
         }
         await atomicWriteJson(path.join(STORIES_DIR, `level_${lv}.json`), lvItems);
@@ -353,11 +373,13 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
     }
     totalStoriesCount = await prisma.readingStory.count({ where: { status: "PUBLISHED" } });
   } else {
-    const levelSet = new Set<number>([1, 2, 3, 4, ...affectedLevels]);
+    const levelSet = new Set<number>(affectedLevels);
     const finalLevels = Array.from(levelSet).sort((a, b) => a - b);
     for (const lv of finalLevels) {
       activeFiles.add(`level_${lv}.json`);
-      const lvItems = indexList.filter((it) => Number(it.level) === lv);
+      const lvItems = indexList
+        .filter((it) => Number(it.level) === lv)
+        .map(({ id, titles, cover }) => ({ id, titles, cover }));
       await atomicWriteJson(path.join(STORIES_DIR, `level_${lv}.json`), lvItems);
     }
 
@@ -369,6 +391,29 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       }
     }
   }
+
+  // 自動根據資料庫中所有已發布故事的等級生成 levels.json，實現前台分級頁籤全動態擴展
+  const publishedLevelRows = await prisma.readingStory.findMany({
+    where: { status: "PUBLISHED" },
+    select: { level: true },
+    distinct: ["level"],
+    orderBy: { level: "asc" },
+  });
+  const defaultLevelMeta: Record<number, { hk: string; cn: string; en: string }> = {
+    1: { hk: "🌱 啟蒙 Lv.1", cn: "🌱 启蒙 Lv.1", en: "🌱 Lv.1 Starter" },
+    2: { hk: "🌿 進階 Lv.2", cn: "🌿 进阶 Lv.2", en: "🌿 Lv.2 Growing" },
+    3: { hk: "🌳 挑戰 Lv.3", cn: "🌳 挑战 Lv.3", en: "🌳 Lv.3 Explorer" },
+    4: { hk: "💰 財商 Lv.4", cn: "💰 财商 Lv.4", en: "💰 Lv.4 Finance" },
+    5: { hk: "🤝 禮儀 Lv.5", cn: "🤝 礼仪 Lv.5", en: "🤝 Lv.5 Manners" },
+  };
+  const dynamicLevelsPayload = publishedLevelRows
+    .map((r) => Number(r.level))
+    .filter((lv) => Number.isInteger(lv) && lv > 0)
+    .map((lv) => ({
+      level: lv,
+      ...(defaultLevelMeta[lv] || { hk: `📖 進階 Lv.${lv}`, cn: `📖 进阶 Lv.${lv}`, en: `📖 Lv.${lv}` }),
+    }));
+  await atomicWriteJson(path.join(STORIES_DIR, "levels.json"), dynamicLevelsPayload);
 
   await atomicWriteJson(
     path.join(STORIES_DIR, "languages.json"),

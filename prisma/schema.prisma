@@ -124,7 +124,8 @@ model ReadingStoryLocale {
   status        String          @default("DRAFT") // "PUBLISHED" | "DRAFT"
   contentHash   String?
   audioUrl      String?
-  exactAudioUrl String?
+  exactAudioUrl    String?
+  pronunciationMap Json?   // 單篇故事級手工 TTS 糾音覆蓋 { [sourceText]: targetText }
   updatedAt     DateTime        @updatedAt
 
   @@unique([storyId, langCode])
@@ -142,4 +143,20 @@ model ReadingWordAudio {
 
   @@unique([langCode, word])
   @@map("reading_cms_word_audios")
+}
+
+
+model ReadingPronunciationRule {
+  id         String   @id @default(uuid())
+  langCode   String   @default("tw") // "*" 表示全語種通用，或指定 "tw" | "cn" | "hk" | "en"
+  sourceText String
+  targetText String
+  note       String?
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([langCode, sourceText])
+  @@index([langCode, enabled])
+  @@map("reading_cms_pronunciation_rules")
 }

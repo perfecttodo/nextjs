@@ -3,10 +3,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
-  const languages = await prisma.readingLanguage.findMany({
-    orderBy: [{ sortOrder: "asc" }, { code: "asc" }],
-  });
-  return NextResponse.json({ ok: true, languages });
+  try {
+    const languages = await prisma.readingLanguage.findMany({
+      orderBy: [{ sortOrder: "asc" }, { code: "asc" }],
+    });
+    return NextResponse.json({ ok: true, languages });
+  } catch (err: any) {
+    // 若遇雲端資料庫冷啟動喚醒超時，自動重試一次
+    try {
+      const languages = await prisma.readingLanguage.findMany({
+        orderBy: [{ sortOrder: "asc" }, { code: "asc" }],
+      });
+      return NextResponse.json({ ok: true, languages });
+    } catch (retryErr: any) {
+      return NextResponse.json({ ok: false, error: retryErr?.message || err?.message || "查詢語言失敗" }, { status: 500 });
+    }
+  }
 }
 
 export async function POST(req: NextRequest) {

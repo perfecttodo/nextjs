@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { requireReadingAdmin } from "@/lib/reading-admin-guard";
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcContentHash, publishDbToStaticJson } from "@/lib/reading-cms";
 
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
       status?: string;
       audioUrl?: string;
       exactAudioUrl?: string;
+      pronunciationMap?: Record<string, string> | null;
     }> = Array.isArray(body.locales) ? body.locales : [];
 
     const story = await prisma.readingStory.upsert({
@@ -102,6 +104,7 @@ export async function POST(req: NextRequest) {
 
       const locStatus = loc.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
       const contentHash = calcContentHash(content);
+      const pronunciationMap = (loc.pronunciationMap && typeof loc.pronunciationMap === "object" && !Array.isArray(loc.pronunciationMap)) ? loc.pronunciationMap : undefined;
 
       await prisma.readingStoryLocale.upsert({
         where: { storyId_langCode: { storyId: id, langCode } },
@@ -114,6 +117,7 @@ export async function POST(req: NextRequest) {
           contentHash,
           audioUrl: loc.audioUrl || `${id}_${langCode}.mp3`,
           exactAudioUrl: loc.exactAudioUrl || `${id}_${langCode}_exact.mp3`,
+          ...(pronunciationMap ? { pronunciationMap } : {}),
         },
         update: {
           title,
@@ -122,11 +126,12 @@ export async function POST(req: NextRequest) {
           contentHash,
           ...(loc.audioUrl ? { audioUrl: loc.audioUrl } : {}),
           ...(loc.exactAudioUrl ? { exactAudioUrl: loc.exactAudioUrl } : {}),
+          ...(loc.pronunciationMap !== undefined ? { pronunciationMap: (loc.pronunciationMap && Object.keys(loc.pronunciationMap).length > 0) ? loc.pronunciationMap : Prisma.JsonNull } : {}),
         },
       });
     }
 
-    const pubResult = body.autoPublish !== false ? await publishDbToStaticJson() : null;
+    const pubResult = body.autoPublish !== false ? await publishDbToStaticJson({ storyIds: [id] }) : null;
     return NextResponse.json({ ok: true, story, published: pubResult });
   } catch (err: any) {
     return NextResponse.json({ ok: false, error: err?.message || "儲存故事失敗" }, { status: 500 });
