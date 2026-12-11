@@ -62,9 +62,29 @@ PluginManager.define('quiz_fill_blank', (() => {
     return isEn ? '____' : '＿'.repeat(Math.max(1, units));
   }
 
+  function scrollSlotIntoView(el) {
+    if (!el || typeof el.getBoundingClientRect !== 'function') return;
+    try {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      // 若底部有詞庫面板遮擋可視區下半部，再向上微調使空格處於上半部黃金視線區
+      setTimeout(() => {
+        const rect = el.getBoundingClientRect();
+        const dock = document.getElementById('quiz-subtask-body') || document.getElementById('quiz-exam-dock');
+        const safeBottom = dock ? Math.min(window.innerHeight, dock.getBoundingClientRect().top - 24) : window.innerHeight * 0.68;
+        if (rect.bottom > safeBottom) {
+          window.scrollBy({ top: rect.bottom - safeBottom + 40, behavior: 'smooth' });
+        } else if (rect.top < 72) {
+          window.scrollBy({ top: rect.top - 96, behavior: 'smooth' });
+        }
+      }, 120);
+    } catch {}
+  }
+
   function highlightActiveSlot() {
+    let activeEl = null;
     slots.forEach((s, idx) => {
       const isCur = idx === activeSlotPos && !submitted;
+      if (isCur) activeEl = s.el;
       s.el.style.boxShadow = isCur ? '0 0 0 3px rgba(245, 158, 11, 0.55)' : 'none';
       if (isCur && hintMode) {
         s.el.textContent = s.answer;
@@ -74,6 +94,7 @@ PluginManager.define('quiz_fill_blank', (() => {
         s.el.style.opacity = '1';
       }
     });
+    if (activeEl) scrollSlotIntoView(activeEl);
   }
   function startQuiz() {
     const container = document.getElementById('story-content');
