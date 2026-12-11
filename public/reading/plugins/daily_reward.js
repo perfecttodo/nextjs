@@ -323,35 +323,70 @@ PluginManager.define('daily_reward', (() => {
     });
   }
 
+  const COLLAPSE_KEY = 'reading_daily_reward_collapsed_v1';
+  let pillCollapsed = localStorage.getItem(COLLAPSE_KEY) === 'true';
+
+  function setPillCollapsed(val) {
+    pillCollapsed = Boolean(val);
+    try { localStorage.setItem(COLLAPSE_KEY, pillCollapsed ? 'true' : 'false'); } catch {}
+    renderFloatingPill();
+  }
+
   function renderFloatingPill() {
-    let pill = document.getElementById('daily-reward-pill');
+    let wrap = document.getElementById('daily-reward-pill');
     if (!isMounted) {
-      if (pill) pill.remove();
+      if (wrap) wrap.remove();
       return;
     }
     const { cfg, rec } = getTodayRecord();
     const newDone = Math.min(rec.newPassed.length, cfg.targetNew);
     const doneAll = rec.rewarded || isTodayCompleted(rec, cfg);
 
-    if (!pill) {
-      pill = document.createElement('button');
-      pill.id = 'daily-reward-pill';
-      pill.type = 'button';
-      pill.style.cssText = 'position:fixed;right:14px;bottom:16px;z-index:9990;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,0.16);transition:transform .15s;';
-      pill.addEventListener('click', renderTaskModal);
-      document.body.appendChild(pill);
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'daily-reward-pill';
+      document.body.appendChild(wrap);
     }
 
-    if (doneAll) {
-      pill.style.background = 'linear-gradient(135deg,#16A34A,#15803D)';
-      pill.style.color = '#FFF';
-      pill.style.border = '2px solid #86EFAC';
-      pill.innerHTML = `🏆 ${t('今日獎勵已達成', '今日奖励已达成', 'Daily Reward Done')}`;
+    const bgStyle = doneAll
+      ? 'background:linear-gradient(135deg,#16A34A,#15803D);color:#FFF;border:2px solid #86EFAC;'
+      : 'background:linear-gradient(135deg,#FFFBEB,#FEF3C7);color:#92400E;border:2px solid #F59E0B;';
+
+    if (pillCollapsed) {
+      // 隱藏於右側邊緣的小標籤，點擊即可展開
+      wrap.style.cssText = 'position:fixed;right:0;bottom:22px;z-index:9990;display:inline-flex;align-items:center;border-radius:999px 0 0 999px;border-right:none !important;box-shadow:-3px 4px 14px rgba(0,0,0,0.16);overflow:hidden;transition:all .2s ease;' + bgStyle;
+      wrap.innerHTML = `
+        <button type="button" id="dr-pill-expand" title="${t('展開每日獎勵', '展开每日奖励', 'Expand Daily Reward')}" style="border:none;background:transparent;color:inherit;padding:8px 10px 8px 12px;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+          <span style="font-size:14px;opacity:0.85;">‹</span>
+          <span>${doneAll ? '🏆' : '🎁'}</span>
+          <span>${newDone}/${cfg.targetNew}</span>
+        </button>
+      `;
+      wrap.querySelector('#dr-pill-expand').onclick = (e) => {
+        e.stopPropagation();
+        setPillCollapsed(false);
+      };
     } else {
-      pill.style.background = 'linear-gradient(135deg,#FFFBEB,#FEF3C7)';
-      pill.style.color = '#92400E';
-      pill.style.border = '2px solid #F59E0B';
-      pill.innerHTML = `🎁 ${t('每日獎勵', '每日奖励', 'Daily')} · ${t('已過', '已过', 'Passed')} ${newDone}/${cfg.targetNew}`;
+      // 展開狀態：主體點擊打開任務清單，右側「›」一鍵收合隱藏至側邊
+      wrap.style.cssText = 'position:fixed;right:12px;bottom:22px;z-index:9990;display:inline-flex;align-items:center;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,0.16);overflow:hidden;transition:all .2s ease;' + bgStyle;
+      const mainLabel = doneAll
+        ? `🏆 ${t('今日獎勵已達成', '今日奖励已达成', 'Daily Reward Done')}`
+        : `🎁 ${t('每日獎勵', '每日奖励', 'Daily')} · ${t('已過', '已过', 'Passed')} ${newDone}/${cfg.targetNew}`;
+      const dividerColor = doneAll ? 'rgba(255,255,255,0.3)' : 'rgba(217,119,6,0.25)';
+
+      wrap.innerHTML = `
+        <button type="button" id="dr-pill-main" style="border:none;background:transparent;color:inherit;padding:8px 10px 8px 14px;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+          ${mainLabel}
+        </button>
+        <button type="button" id="dr-pill-collapse" title="${t('收合至側邊', '收合至侧边', 'Hide to side')}" style="border:none;border-left:1px solid ${dividerColor};background:rgba(0,0,0,0.05);color:inherit;padding:8px 10px 8px 8px;font-size:14px;font-weight:900;cursor:pointer;line-height:1;">
+          ›
+        </button>
+      `;
+      wrap.querySelector('#dr-pill-main').onclick = () => renderTaskModal();
+      wrap.querySelector('#dr-pill-collapse').onclick = (e) => {
+        e.stopPropagation();
+        setPillCollapsed(true);
+      };
     }
   }
 
