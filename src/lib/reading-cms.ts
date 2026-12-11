@@ -351,7 +351,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
     }
     totalStoriesCount = await prisma.readingStory.count({ where: { status: "PUBLISHED" } });
   } else {
-    const levelSet = new Set<number>([1, 2, 3, 4, ...affectedLevels]);
+    const levelSet = new Set<number>(affectedLevels);
     const finalLevels = Array.from(levelSet).sort((a, b) => a - b);
     for (const lv of finalLevels) {
       activeFiles.add(`level_${lv}.json`);

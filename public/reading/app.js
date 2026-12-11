@@ -1149,7 +1149,7 @@ function getDisplayTitle(storyObj) {
 }
 
 
-let selectedLevel = [1, 2, 3, 4, 5].includes(Number(localStorage.getItem('reading_selectedLevel'))) ? Number(localStorage.getItem('reading_selectedLevel')) : 1;
+let selectedLevel = Number(localStorage.getItem('reading_selectedLevel')) || 1;
 
 function getLevelTagText(lvl) {
   const vId = VOICE_PREFS.at(voiceIdx)?.id;
@@ -1171,21 +1171,6 @@ function updateLevelTabsUI() {
     btn.classList.toggle("active", lv === selectedLevel);
   });
 }
-
-document.querySelectorAll('#level-tabs .level-tab').forEach(btn => {
-  btn.addEventListener('click', async () => {
-    selectedLevel = normalizeLevel(btn.dataset.lvl, 1);
-    localStorage.setItem('reading_selectedLevel', selectedLevel);
-    if (typeof FamilyManager !== 'undefined') FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
-    updateLevelTabsUI();
-    try {
-      const list = await loadLevelStories(selectedLevel);
-      renderStoryList(list);
-    } catch (e) {
-      renderStoryList(allStories);
-    }
-  });
-});
 
 function renderStoryList(stories) {
   updateLevelTabsUI();
