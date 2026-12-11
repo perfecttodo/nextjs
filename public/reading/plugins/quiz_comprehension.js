@@ -36,32 +36,63 @@ PluginManager.define('quiz_comprehension', (() => {
   // 從當前記憶體中的 currentStory 提取乾淨句子（不修改任何故事 JSON）
   function extractStorySentences(st) {
     const lang = getLang();
-    const tr = (st && st.tracks && (st.tracks[lang] || st.tracks.hk || st.tracks.en)) || null;
-    const tokens = (tr && Array.isArray(tr.tokens)) ? tr.tokens : [];
+    const isEn = lang === 'en';
     const lines = [];
-    let buf = [];
-    const flush = () => {
-      const s = buf.join(lang === 'en' ? ' ' : '').replace(/s+([,.!?;:])/g, '$1').trim();
-      if (s.length >= (lang === 'en' ? 8 : 4)) lines.push(s);
-      buf = [];
-    };
-    for (const tk of tokens) {
-      if (!tk) continue;
-      if (tk.isBreak || tk[0] === 0) {
-        flush();
-        continue;
+
+    const box = document.getElementById('story-content');
+    if (box) {
+      const paraEls = box.querySelectorAll('p, .story-para, .story-line');
+      if (paraEls.length > 0) {
+        paraEls.forEach(p => {
+          const txt = String(p.innerText || p.textContent || '').replace(/\s+/g, ' ').trim();
+          if (txt.length >= (isEn ? 6 : 3)) lines.push(txt);
+        });
+      } else {
+        const rawText = String(box.innerText || box.textContent || '');
+        rawText.split(/\r?\n/).forEach(l => {
+          const txt = l.replace(/\s+/g, ' ').trim();
+          if (txt.length >= (isEn ? 6 : 3)) lines.push(txt);
+        });
       }
-      const txt = typeof tk === 'string' ? tk : (Array.isArray(tk) ? String(tk[0] || '') : String(tk.text || ''));
-      if (txt) buf.push(txt);
     }
-    flush();
-    // 排除第一行標題，保留正文情節句
-    const titleNorm = String((st.titles && (st.titles[lang] || st.titles.hk || st.titles.en)) || '').replace(/[s，。！？,.!?]/g, '');
-    const bodyLines = lines.filter((l, idx) => {
-      if (idx === 0 && l.replace(/[s，。！？,.!?]/g, '') === titleNorm) return false;
-      return true;
-    });
-    return bodyLines.length >= 2 ? bodyLines : lines;
+
+    if (lines.length === 0 && st) {
+      const tr = (st.tracks && (st.tracks[lang] || st.tracks.hk || st.tracks.tw || st.tracks.cn || st.tracks.en)) || st;
+      const tokens = Array.isArray(tr?.tokens) ? tr.tokens : (Array.isArray(st.tokens) ? st.tokens : []);
+      let buf = [];
+      const flush = () => {
+        const s = buf.join(isEn ? ' ' : '').replace(/\s+([,.!?;:，。！？；：])/g, '$1').trim();
+        if (s.length >= (isEn ? 6 : 3)) lines.push(s);
+        buf = [];
+      };
+      for (const tk of tokens) {
+        if (!tk) continue;
+        if (tk === 0 || tk.isBreak || (Array.isArray(tk) && tk[0] === 0)) {
+          flush();
+          continue;
+        }
+        const txt = typeof tk === 'string' ? tk : (Array.isArray(tk) ? String(tk[0] || '') : String(tk.text || ''));
+        if (txt) buf.push(txt);
+      }
+      flush();
+    }
+
+    const titleNorm = String((st?.titles && (st.titles[lang] || st.titles.hk || st.titles.tw || st.titles.cn || st.titles.en)) || st?.title || '')
+      .replace(/[\s，。！？,.!?]/g, '');
+
+    const refined = [];
+    for (let i = 0; i < lines.length; i++) {
+      const normLine = lines[i].replace(/[\s，。！？,.!?]/g, '');
+      if (i === 0 && titleNorm && normLine === titleNorm) continue;
+      const subSents = lines[i].split(/(?<=[。！？.!?])\s*/).map(x => x.trim()).filter(Boolean);
+      for (const s of subSents) {
+        if (s.replace(/[\s，。！？,.!?]/g, '') !== titleNorm && s.length >= (isEn ? 6 : 3)) {
+          refined.push(s);
+        }
+      }
+    }
+
+    return refined.length > 0 ? refined : lines;
   }
 
   // 反義與順序顛倒詞表：生成「情節說反了」的干擾句，考驗是否真正理解邏輯
@@ -183,6 +214,50 @@ PluginManager.define('quiz_comprehension', (() => {
       });
     }
 
+    // 保底題型：若題數不足，從故事正文句生成「情節真假小裁判」與「關鍵做法回顧」，確保每篇故事都有題可答
+    if (qs.length < 3 && sents.length > 0) {
+      const storyTitle = String((st?.titles && (st.titles[getLang()] || st.titles.hk || st.titles.en)) || st?.title || '');
+      const targetSent = sents[sents.length - 1];
+      const fakeOpts = isEn
+        ? [
+            'Do the exact opposite of what the story teaches.',
+            'Ignore everyone and run away without saying anything.'
+          ]
+        : [
+            t('完全不管別人，想怎麼做就怎麼做。', '完全不管别人，想怎么做就怎么做。', ''),
+            t('不用理會禮貌和規則，直接離開就好。', '不用理会礼貌和规则，直接离开就好。', '')
+          ];
+      qs.push({
+        type: 'comprehension_check',
+        badge: t('💡 故事主旨理解', '💡 故事主旨理解', '💡 Main Idea'),
+        prompt: t(
+          `讀完《${storyTitle}》後，下面哪一項最符合故事想告訴我們的道理？`,
+          `读完《${storyTitle}》后，下面哪一项最符合故事想告诉我们的道理？`,
+          `After reading "${storyTitle}", which one matches what the story teaches?`
+        ),
+        options: shuffle([
+          { text: targetSent, isTarget: true },
+          ...fakeOpts.map(f => ({ text: f, isTarget: false }))
+        ]),
+        explain: t(`故事裡說：「${targetSent}」`, `故事里说：「${targetSent}」`, `The story says: "${targetSent}"`)
+      });
+    }
+
+    if (qs.length < 3 && sents.length >= 2) {
+      const firstSent = sents[0];
+      const otherSents = sents.slice(1, 3);
+      qs.push({
+        type: 'beginning_check',
+        badge: t('📖 故事開頭回顧', '📖 故事开头回顾', '📖 Story Beginning'),
+        prompt: t('回憶一下，這個故事「最一開始」發生了什麼事？', '回忆一下，这个故事「最一开始」发生了什么事？', 'What happened FIRST at the beginning of the story?'),
+        options: shuffle([
+          { text: firstSent, isTarget: true },
+          ...otherSents.map(o => ({ text: o, isTarget: false }))
+        ]),
+        explain: t(`故事開頭：「${firstSent}」`, `故事开头：「${firstSent}」`, `Beginning: "${firstSent}"`)
+      });
+    }
+
     return qs;
   }
 
@@ -190,6 +265,10 @@ PluginManager.define('quiz_comprehension', (() => {
     const host = document.getElementById('quiz-subtask-body');
     if (!host) return;
 
+    if (!Array.isArray(questions) || questions.length === 0) {
+      host.innerHTML = '<div style="text-align:center;padding:16px;color:#64748B;font-size:13px;">📖 ' + t('請先打開一篇故事後再開始故事理解測驗喔！', '请先打开一篇故事后再开始故事理解测验喔！', 'Please open a story first to start Story Sense quiz!') + '</div>';
+      return;
+    }
     if (qIdx >= questions.length) {
       const total = questions.length;
       const score = total > 0 ? Math.round((rightCount / total) * 100) : 100;
