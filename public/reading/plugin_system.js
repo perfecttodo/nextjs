@@ -9,7 +9,7 @@ const PluginManager = (() => {
     const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
     if (!parentRow) return;
 
-    const childIds = ['quiz_fill_blank', 'handwriting_practice', 'quiz_audio_match', 'quiz_past_words'];
+    const childIds = ['quiz_fill_blank', 'quiz_comprehension', 'handwriting_practice', 'quiz_audio_match', 'quiz_past_words'];
     const childRows = [];
     childIds.forEach(cid => {
       const btn = body.querySelector(`button[onclick*="'${cid}'"]`);
@@ -92,6 +92,17 @@ const PluginManager = (() => {
         ]
       },
       {
+        id: 'quiz_comprehension',
+        title: t('💡 故事理解推理', '💡 故事理解推理', '💡 Story Sense'),
+        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_qcomp_cfg_v1') || '{}').qCount || 3); } catch (e) { return '3'; } },
+        setVal: (v) => { try { localStorage.setItem('reading_qcomp_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch (e) {} },
+        opts: [
+          { v: '2', l: '2' + t('題', '题', 'Q') },
+          { v: '3', l: '3' + t('題', '题', 'Q') },
+          { v: '4', l: '4' + t('題', '题', 'Q') }
+        ]
+      },
+      {
         id: 'quiz_past_words',
         title: t('🧠 溫故識字複習', '🧠 温故识字复习', '🧠 Word Review'),
         getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_qpw_cfg_v1') || '{}').qCount || 5); } catch (e) { return '5'; } },
@@ -164,7 +175,7 @@ const PluginManager = (() => {
         const nextVal = localStorage.getItem('reading_quiz_hint_mode_v1') !== 'true';
         localStorage.setItem('reading_quiz_hint_mode_v1', nextVal ? 'true' : 'false');
         window.dispatchEvent(new CustomEvent('reading:quiz-hint-changed', { detail: { hintMode: nextVal } }));
-        renderQuizGroupCard();
+        if (typeof PluginManager !== 'undefined' && PluginManager.renderSettingsSection) PluginManager.renderSettingsSection();
       };
     }
     const bsBtn = groupBox.querySelector('#qz-bank-speak-sw');
@@ -189,7 +200,7 @@ const PluginManager = (() => {
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
-  ['quiz_exam', 'story_progression', 'read_along', 'quiz_fill_blank', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
+  ['quiz_exam', 'story_progression', 'read_along', 'quiz_fill_blank', 'quiz_comprehension', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
     if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
       enabledMap[pid] = true;
     }
