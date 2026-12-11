@@ -47,7 +47,19 @@ export function normalizeToCompactTokens(tokens: unknown[]): unknown[] {
 }
 
 /** 將純文本正文編譯為 v2.0 緊湊詞元陣列（自動查詢 ReadingWordAudio 字典複用單詞點讀 MP3） */
-export async function compilePlainTextToCompactTokens(rawContent: string, langCode: string, totalAudioSec?: number, title?: string): Promise<unknown[]> {
+function loadAlignedTokensFile(mp3FilePath?: string): unknown[] | null {
+  if (!mp3FilePath) return null;
+  try {
+    const alignPath = `${mp3FilePath}.align.json`;
+    const raw = require("fs").readFileSync(alignPath, "utf-8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function compilePlainTextToCompactTokens(rawContent: string, langCode: string, totalAudioSec?: number, title?: string, mp3Path?: string): Promise<unknown[]> {
   let content = String(rawContent || "").replace(/\r\n/g, "\n").trim();
   const cleanTitle = String(title || "").replace(/\|/g, "").trim();
   if (cleanTitle && content) {
@@ -57,6 +69,9 @@ export async function compilePlainTextToCompactTokens(rawContent: string, langCo
       content = `${cleanTitle}\n${content}`;
     }
   }
+  const preAligned = loadAlignedTokensFile(mp3Path);
+  if (preAligned) return preAligned;
+
   const wordRows = await prisma.readingWordAudio.findMany({
     where: { langCode },
     select: { word: true, audioHash: true },
@@ -77,7 +92,13 @@ export async function compilePlainTextToCompactTokens(rawContent: string, langCo
 
     // 若管理員在工作台調整過分詞（含 | 分隔符），嚴格按手動分詞邊界切分
     if (line.includes("|")) {
-      const segs = line.split("|").map((s) => s.trim()).filter(Boolean);
+      const segs: string[] = [];
+      for (const rawChunk of line.split("|")) {
+        for (const sub of rawChunk.split(/([，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…]+)/)) {
+          const st = sub.trim();
+          if (st) segs.push(st);
+        }
+      }
       for (const seg of segs) {
         const isPunct = punctRegex.test(seg);
         let wa = "";
@@ -243,7 +264,8 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       }
 
       if (needWriteTrack) {
-        const tokens = await compilePlainTextToCompactTokens(loc.content, loc.langCode, undefined, loc.title);
+        const normalMp3Full = path.join(process.cwd(), "public", "reading", "assets", "audio", audioUrl);
+        const tokens = await compilePlainTextToCompactTokens(loc.content, loc.langCode, undefined, loc.title, normalMp3Full);
         const trackPayload = {
           _v: 3,
           _hash: curHash,

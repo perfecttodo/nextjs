@@ -18,8 +18,8 @@ export const VOICE_OPTIONS: Record<string, Array<{ id: string; label: string }>>
     { id: "zh-CN-YunxiNeural", label: "👦 雲希 (普通話·少年男聲)" },
   ],
   en: [
-    { id: "en-US-JennyNeural", label: "👩 Jenny (English·自然女聲)" },
     { id: "en-US-AnaNeural", label: "👧 Ana (English·可愛童聲)" },
+    { id: "en-US-JennyNeural", label: "👩 Jenny (English·自然女聲)" },
     { id: "en-US-GuyNeural", label: "👨 Guy (English·溫和男聲)" },
   ],
 };

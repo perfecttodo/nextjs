@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const pubResult = body.autoPublish !== false ? await publishDbToStaticJson() : null;
+    const pubResult = body.autoPublish !== false ? await publishDbToStaticJson({ storyIds: [id] }) : null;
     return NextResponse.json({ ok: true, story, published: pubResult });
   } catch (err: any) {
     return NextResponse.json({ ok: false, error: err?.message || "儲存故事失敗" }, { status: 500 });

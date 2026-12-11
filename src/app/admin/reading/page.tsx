@@ -25,14 +25,14 @@ export default function ReadingAdminPage() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [genBusy, setGenBusy] = useState(false);
-  const [ttsEngine, setTtsEngine] = useState<string>("edge");
+  const [ttsEngine, setTtsEngine] = useState<string>("auto");
   const [voiceDirty, setVoiceDirty] = useState(false);
   const [audioRev, setAudioRev] = useState(0);
   const [voiceMap, setVoiceMap] = useState<Record<string, string>>({
     hk: "zh-HK-HiuGaaiNeural",
     tw: "zh-TW-HsiaoChenNeural",
     cn: "zh-CN-XiaoxiaoNeural",
-    en: "en-US-JennyNeural",
+    en: "en-US-AnaNeural",
   });
   const [dbLevels, setDbLevels] = useState<LevelItem[]>([]);
   const [showLvModal, setShowLvModal] = useState(false);
@@ -282,6 +282,27 @@ export default function ReadingAdminPage() {
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <button disabled={busy} onClick={() => save(false)} style={{ padding: "9px 16px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFF", fontWeight: 700, cursor: "pointer" }}>💾 存為草稿</button>
                 <button disabled={busy} onClick={() => save(true)} style={{ padding: "9px 20px", borderRadius: 8, border: "none", background: "#16A34A", color: "#FFF", fontWeight: 700, cursor: "pointer" }}>✅ 儲存並發布 (⌘S)</button>
+                <button disabled={genBusy || busy || selId === "__NEW__"} onClick={async () => {
+                  if (!confirm(`確定強制重新生成 ${form.id} 的全部語言音頻、單詞發音與靜態 JSON 嗎？（將覆蓋舊音頻）`)) return;
+                  setGenBusy(true); tip("⏳ 正在儲存並強制重建本篇全部音頻與 JSON...");
+                  try {
+                    await save(true);
+                    const r = await fetch("/api/reading/generate-assets", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ storyId: form.id, mode: "all", voices: voiceMap, engine: ttsEngine }),
+                    });
+                    const d = await r.json();
+                    if (!r.ok || !d.ok) throw new Error(d.error || "強制更新失敗");
+                    setAudioRev((v) => v + 1);
+                    await loadAll();
+                    tip(`✅ ${form.id} 已強制更新完成！重建 ${d.generatedAudioCount} 個故事音頻、${d.generatedWordCount} 個單詞發音及靜態 JSON（${d.engine}）`);
+                  } catch (e: any) {
+                    tip("❌ " + (e?.message || "強制更新失敗"));
+                  } finally {
+                    setGenBusy(false);
+                  }
+                }} style={{ padding: "9px 14px", borderRadius: 8, border: "1px solid #2563EB", background: "#EFF6FF", color: "#1D4ED8", fontWeight: 700, cursor: "pointer" }}>🔄 強制更新本篇音頻與 JSON</button>
                 <button disabled={genBusy || busy || selId === "__NEW__"} onClick={async () => {
                   setGenBusy(true); tip(`⏳ 正在為本篇 (${form.id}) 生成缺失音頻與靜態檔...`);
                   try {
