@@ -29,9 +29,16 @@ window.READING_ASSET_CONFIG = Object.assign({
 
 function resolveReadingAsset(dirKey, relOrName) {
   if (!relOrName || typeof relOrName !== 'string') return relOrName;
-  if (/^(https?:|data:|blob:|\/|\.\/assets\/)/i.test(relOrName)) return relOrName;
-  const base = (window.READING_ASSET_CONFIG && window.READING_ASSET_CONFIG[dirKey]) || '';
-  return base ? `${base.replace(/\/$/, '')}/${relOrName.replace(/^\.\//, '')}` : relOrName;
+  if (/^(https?:|data:|blob:)/i.test(relOrName)) return relOrName;
+  const rawBase = (window.READING_ASSET_CONFIG && window.READING_ASSET_CONFIG[dirKey]) || '';
+  const base = rawBase.replace(new RegExp('/+$'), '');
+  const cleanName = relOrName
+    .replace(new RegExp('^/?reading/assets/(covers|audio|words)/', 'i'), '')
+    .replace(new RegExp('^\\.?/?assets/(covers|audio|words)/', 'i'), '')
+    .replace(new RegExp('^\\./'), '');
+  if (!base) return relOrName.startsWith('/') ? relOrName : '/reading/' + cleanName;
+  const normBase = base.startsWith('./assets/') ? '/reading/' + base.slice(2) : base;
+  return normBase + '/' + cleanName;
 }
 window.resolveReadingAsset = resolveReadingAsset;
 

@@ -3,6 +3,7 @@ import WordSegmenter from "@/components/WordSegmenter";
 import VoicePickerBar from "@/components/VoicePickerBar";
 import StoryLevelSidebar from "@/components/StoryLevelSidebar";
 import LevelManagerModal, { LevelItem } from "@/components/LevelManagerModal";
+import PronunciationModal from "@/components/PronunciationModal";
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 
@@ -35,6 +36,7 @@ export default function ReadingAdminPage() {
   });
   const [dbLevels, setDbLevels] = useState<LevelItem[]>([]);
   const [showLvModal, setShowLvModal] = useState(false);
+  const [showPronModal, setShowPronModal] = useState(false);
   const [collapsedLvs, setCollapsedLvs] = useState<Record<number, boolean>>({ 2: true, 3: true, 4: true });
   const detailCache = useRef<Record<string, any>>({});
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -133,6 +135,7 @@ export default function ReadingAdminPage() {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <a href="/reading/index.html" target="_blank" rel="noreferrer" style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFF", color: "#334155", fontSize: 13, textDecoration: "none" }}>📖 預覽</a>
+          <button onClick={() => setShowPronModal(true)} style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #FDE68A", background: "#FFFBEB", color: "#B45309", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>🔊 發音糾音字典</button>
           <button onClick={() => setShowLang(true)} style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFF", fontSize: 13, cursor: "pointer" }}>🌐 語種 ({langs.length})</button>
           <button disabled={busy} onClick={async () => { setBusy(true); const r = await fetch("/api/reading/cms/publish", { method: "POST" }).then((x) => x.json()); setBusy(false); tip(r.ok ? `🚀 發布完成（${r.storiesCount} 篇）` : "❌ " + r.error); }} style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: "#F59E0B", color: "#FFF", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>🚀 同步靜態 JSON</button>
           <button onClick={async () => { await fetch("/api/auth/sign-out", { method: "POST" }); router.push("/login"); }} style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid #FECACA", background: "#FEF2F2", color: "#DC2626", fontSize: 12, cursor: "pointer" }}>登出</button>
@@ -249,6 +252,31 @@ export default function ReadingAdminPage() {
                 </div>
                 <textarea rows={10} value={cur.content} onChange={(e) => patchCur({ content: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 15, lineHeight: 1.7, boxSizing: "border-box" }} />
                 <WordSegmenter content={cur.content} lang={actLang} onChange={(v) => patchCur({ content: v })} onTip={tip} />
+                <details style={{ marginTop: 8, background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 10px" }}>
+                  <summary style={{ fontSize: 12, fontWeight: 700, color: "#475569", cursor: "pointer" }}>
+                    🎯 本篇手工發音糾音覆蓋（僅影響 TTS 合成，不改動畫面文字）{cur.pronunciationMap && Object.keys(cur.pronunciationMap).length > 0 ? ` · 已設 ${Object.keys(cur.pronunciationMap).length} 條` : ""}
+                  </summary>
+                  <div style={{ marginTop: 6 }}>
+                    <textarea
+                      rows={2}
+                      placeholder={"每行一條，格式：原文=TTS替換讀法（例如：帶著=带着）"}
+                      value={Object.entries((cur.pronunciationMap as Record<string, string>) || {}).map(([k, v]) => `${k}=${v}`).join("\n")}
+                      onChange={(e) => {
+                        const map: Record<string, string> = {};
+                        e.target.value.split(/\r?\n/).forEach((line) => {
+                          const idx = line.indexOf("=");
+                          if (idx > 0) {
+                            const k = line.slice(0, idx).trim();
+                            const v = line.slice(idx + 1).trim();
+                            if (k && v) map[k] = v;
+                          }
+                        });
+                        patchCur({ pronunciationMap: map });
+                      }}
+                      style={{ width: "100%", padding: 8, borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12, fontFamily: "monospace", boxSizing: "border-box" }}
+                    />
+                  </div>
+                </details>
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
@@ -286,6 +314,7 @@ export default function ReadingAdminPage() {
       </div>
 
       <LevelManagerModal open={showLvModal} levels={dbLevels} onClose={() => setShowLvModal(false)} onSaved={loadAll} onTip={tip} />
+      <PronunciationModal open={showPronModal} langs={langs} onClose={() => setShowPronModal(false)} onTip={tip} />
       {showLang && (
         <div onClick={() => setShowLang(false)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
           <form onClick={(e) => e.stopPropagation()} onSubmit={async (e) => { e.preventDefault(); await fetch("/api/reading/cms/languages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...nl, sortOrder: (langs.length + 1) * 10 }) }); setActLang(nl.code); setNl({ code: "", label: "", bcp47: "" }); setShowLang(false); loadAll(); tip("✅ 已新增語種"); }} style={{ background: "#FFF", borderRadius: 14, padding: 20, width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 10 }}>

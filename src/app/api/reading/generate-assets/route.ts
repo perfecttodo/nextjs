@@ -107,6 +107,56 @@ export async function POST(req: Request) {
       include: { locales: true }
     });
 
+
+    // 載入全域發音糾音字典（若為空則自動初始化常見繁體多音字規則如「帶著 -> 带着」）
+    const existingRuleCount = await prisma.readingPronunciationRule.count();
+    if (existingRuleCount === 0) {
+      const seedRules = [
+        { langCode: "tw", sourceText: "帶著", targetText: "带着", note: "避免繁體「著」誤讀" },
+        { langCode: "tw", sourceText: "看著", targetText: "看着", note: "助詞輕聲 zhe" },
+        { langCode: "tw", sourceText: "笑著", targetText: "笑着", note: "助詞輕聲 zhe" },
+        { langCode: "tw", sourceText: "走著", targetText: "走着", note: "助詞輕聲 zhe" },
+        { langCode: "tw", sourceText: "拿著", targetText: "拿着", note: "助詞輕聲 zhe" },
+        { langCode: "tw", sourceText: "背著", targetText: "背着", note: "助詞輕聲 zhe" },
+      ];
+      for (const r of seedRules) {
+        await prisma.readingPronunciationRule.upsert({
+          where: { langCode_sourceText: { langCode: r.langCode, sourceText: r.sourceText } },
+          update: {},
+          create: r,
+        }).catch(() => {});
+      }
+    }
+    const globalPronRules = await prisma.readingPronunciationRule.findMany({
+      where: { enabled: true },
+    });
+
+    function applyPronunciationRules(inputText: string, lang: string, localOverrides?: unknown): string {
+      let out = String(inputText || "");
+      if (!out) return out;
+      const merged = new Map<string, string>();
+      // 先載入全域啟用規則（先通用 "*" 再指定語種）
+      for (const r of globalPronRules) {
+        if (r.langCode === "*" || r.langCode === lang) {
+          merged.set(r.sourceText, r.targetText);
+        }
+      }
+      // 再疊加單篇故事手工覆蓋（優先級最高）
+      if (localOverrides && typeof localOverrides === "object" && !Array.isArray(localOverrides)) {
+        for (const [k, v] of Object.entries(localOverrides as Record<string, unknown>)) {
+          if (k && typeof v === "string" && v.trim()) {
+            merged.set(k.trim(), v.trim());
+          }
+        }
+      }
+      // 按詞長降序替換，避免短詞破壞長詞
+      const sortedPairs = Array.from(merged.entries()).sort((a, b) => b[0].length - a[0].length);
+      for (const [src, tgt] of sortedPairs) {
+        out = out.split(src).join(tgt);
+      }
+      return out;
+    }
+
     let generatedAudioCount = 0;
     let generatedWordCount = 0;
     let lastEngine = engine === 'mac' ? 'macOS Say' : 'Next.js Edge-TTS';
@@ -141,11 +191,13 @@ export async function POST(req: Request) {
         const exactMp3 = path.join(audioDir, exactFileName);
 
         if (mode === 'all' || !fs.existsSync(normalMp3) || fs.statSync(normalMp3).size <= 200) {
-          lastEngine = await synthesizeMp3(cleanFullText, langKey, normalMp3, 1.0, voicesMap[langKey], engine);
+          const ttsReadyText = applyPronunciationRules(cleanFullText, langKey, loc.pronunciationMap);
+          lastEngine = await synthesizeMp3(ttsReadyText, langKey, normalMp3, 1.0, voicesMap[langKey], engine);
           generatedAudioCount++;
         }
         if (mode === 'all' || !fs.existsSync(exactMp3) || fs.statSync(exactMp3).size <= 200) {
-          lastEngine = await synthesizeMp3(cleanFullText, langKey, exactMp3, 0.78, voicesMap[langKey], engine);
+          const ttsReadyExactText = applyPronunciationRules(cleanFullText, langKey, loc.pronunciationMap);
+          lastEngine = await synthesizeMp3(ttsReadyExactText, langKey, exactMp3, 0.78, voicesMap[langKey], engine);
           generatedAudioCount++;
         }
         if (!loc.audioUrl || !loc.exactAudioUrl) {
