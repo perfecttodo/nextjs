@@ -119,6 +119,7 @@ const PluginManager = (() => {
         '</div>'
       ) : '';
 
+      const hintModeOn = localStorage.getItem('reading_quiz_hint_mode_v1') === 'true';
       const subChildHtml = (item.id === 'quiz_fill_blank' && isOn) ? (
         '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 2px 8px 16px;border-bottom:' + (isLast ? 'none' : '1px solid rgba(217, 119, 6, 0.14)') + ';gap:8px;">' +
           '<span style="font-size:12px;font-weight:700;color:#92400E;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><span style="color:#D97706;font-weight:900;">└─</span> ' + t('🔊 點擊詞庫發音', '🔊 点击词库发音', '🔊 Speak Word Bank') + '</span>' +
@@ -126,7 +127,13 @@ const PluginManager = (() => {
             '<span style="width:16px;height:16px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.2);"></span>' +
           '</button>' +
         '</div>'
-      ) : '';
+       +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 2px 9px 14px;border-bottom:' + (isLast ? 'none' : '1px solid rgba(217, 119, 6, 0.14)') + ';gap:8px;">' +
+          '<span style="font-size:12px;font-weight:700;color:#92400E;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><span style="color:#D97706;font-weight:900;">└─</span> ' + t('💡 當前空格答案提示', '💡 当前空格答案提示', '💡 Active Blank Hint') + '</span>' +
+          '<button type="button" id="qz-hint-mode-sw" style="width:36px;height:20px;border-radius:99px;border:none;padding:2px;cursor:pointer;background:' + (hintModeOn ? '#10B981' : '#CBD5E1') + ';display:inline-flex;align-items:center;justify-content:' + (hintModeOn ? 'flex-end' : 'flex-start') + ';transition:all 0.15s;">' +
+            '<span style="width:16px;height:16px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.2);"></span>' +
+          '</button>' +
+        '</div>') : '';
 
       const rowBorderBottom = (subChildHtml || isLast) ? 'none' : '1px solid rgba(217, 119, 6, 0.14)';
       const rowPadBottom = subChildHtml ? '4px' : '9px';
@@ -151,6 +158,15 @@ const PluginManager = (() => {
       };
     });
 
+    const hintSw = groupBox.querySelector('#qz-hint-mode-sw');
+    if (hintSw) {
+      hintSw.onclick = () => {
+        const nextVal = localStorage.getItem('reading_quiz_hint_mode_v1') !== 'true';
+        localStorage.setItem('reading_quiz_hint_mode_v1', nextVal ? 'true' : 'false');
+        window.dispatchEvent(new CustomEvent('reading:quiz-hint-changed', { detail: { hintMode: nextVal } }));
+        renderQuizGroupCard();
+      };
+    }
     const bsBtn = groupBox.querySelector('#qz-bank-speak-sw');
     if (bsBtn) {
       bsBtn.onclick = (e) => {

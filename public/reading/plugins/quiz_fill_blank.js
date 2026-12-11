@@ -28,7 +28,15 @@ PluginManager.define('quiz_fill_blank', (() => {
     localStorage.setItem(DIFF_KEY, d);
   }
   function getDifficultyMeta(d) {
-    if (d === 'easy') return { count: 3, timer: 0, label: t('🌱 簡單 (3空)', '🌱 简单 (3空)', '🌱 Easy (3)') };
+    if (d === 'easy') if (!window.__qzFillBlankObs && document.body) {
+    window.__qzFillBlankObs = new MutationObserver(() => {
+      if (document.getElementById('adv-settings-body') && !document.getElementById(SUB_OPT_ID)) {
+        injectPluginSubSetting();
+      }
+    });
+    window.__qzFillBlankObs.observe(document.body, { childList: true, subtree: true });
+  }
+  return { count: 3, timer: 0, label: t('🌱 簡單 (3空)', '🌱 简单 (3空)', '🌱 Easy (3)') };
     if (d === 'hard') return { count: 6, timer: 90, label: t('🔥 挑戰 (6空·限時)', '🔥 挑战 (6空·限时)', '🔥 Hard (6)') };
     return { count: 4, timer: 0, label: t('⭐ 標準 (4空)', '⭐ 标准 (4空)', '⭐ Normal (4)') };
   }
@@ -80,7 +88,16 @@ PluginManager.define('quiz_fill_blank', (() => {
     } catch {}
   }
 
+  window.addEventListener('reading:quiz-hint-changed', (e) => {
+    hintMode = Boolean(e?.detail?.hintMode);
+    if (active) {
+      highlightActiveSlot();
+      renderDockPanel();
+    }
+  });
+
   function highlightActiveSlot() {
+    hintMode = localStorage.getItem(HINT_PREF_KEY) === 'true';
     let activeEl = null;
     slots.forEach((s, idx) => {
       const isCur = idx === activeSlotPos && !submitted;
@@ -295,12 +312,11 @@ PluginManager.define('quiz_fill_blank', (() => {
 
     host.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">' +
-        '<div style="display:inline-flex;align-items:center;gap:6px;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:bold;color:#78350F;cursor:pointer;background:#FEF3C7;padding:4px 9px;border-radius:99px;border:1px solid #FDE68A;"><input type="checkbox" id="qz-hint-chk" ' + (hintMode ? 'checked' : '') + ' style="width:14px;height:14px;accent-color:#D97706;" /><span>💡 ' + t('提示', '提示', 'Hint') + '</span></label><span style="padding:3px 8px;border-radius:99px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:11px;font-weight:800;">' + getDifficultyMeta(getQuizDifficulty()).label + '</span></div>' +
+        '<div style="display:inline-flex;align-items:center;gap:6px;"><span style="padding:3px 8px;border-radius:99px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:11px;font-weight:800;">' + getDifficultyMeta(getQuizDifficulty()).label + '</span></div>' +
         '<div style="display:flex;align-items:center;gap:6px;">' + (remainSeconds > 0 ? '<span id="qz-timer-badge" style="padding:3px 8px;border-radius:99px;border:1px solid #F59E0B;background:#FFFBEB;color:#B45309;font-size:12px;font-weight:900;">⏱️ ' + formatSec(remainSeconds) + '</span>' : '') + '<span style="font-size:12px;color:#92400E;font-weight:bold;">' + filledCount + '/' + slots.length + '</span>' + submitHtml + '</div>' +
       '</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:125px;overflow-y:auto;padding:2px;">' + bankHtml + '</div>';
 
-    host.querySelector('#qz-hint-chk').onchange = (e) => { hintMode = e.target.checked; localStorage.setItem(HINT_PREF_KEY, hintMode ? 'true' : 'false'); highlightActiveSlot(); renderDockPanel(); };
     const subBtn = host.querySelector('#qz-btn-submit');
     if (subBtn) subBtn.onclick = submitQuiz;
     host.querySelectorAll('[data-qz-bank]').forEach(btn => { btn.onclick = () => handleBankPick(btn.dataset.qzBank); });
@@ -316,12 +332,30 @@ PluginManager.define('quiz_fill_blank', (() => {
     const curDiff = getQuizDifficulty();
     const sub = document.createElement('div');
     sub.id = SUB_OPT_ID;
-    sub.style.cssText = 'margin:2px 0 6px 0;padding:8px 10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;display:flex;flex-direction:column;gap:6px;';
-    sub.innerHTML = '<div style="font-size:12px;font-weight:bold;color:#78350F;">🎯 ' + t('詞彙填空難度等級：', '词汇填空难度等级：', 'Fill-in Difficulty:') + '</div><div style="display:flex;gap:6px;">' +
-      ['easy', 'normal', 'hard'].map(d => '<button type="button" data-qz-diff="' + d + '" style="flex:1;padding:5px 6px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;border:1.5px solid ' + (curDiff === d ? '#D97706' : '#FDE68A') + ';background:' + (curDiff === d ? '#F59E0B' : '#FFFFFF') + ';color:' + (curDiff === d ? '#FFFFFF' : '#78350F') + ';">' + getDifficultyMeta(d).label + '</button>').join('') +
-    '</div>';
+    sub.style.cssText = 'margin:2px 0 8px 18px;padding:8px 10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;display:flex;flex-direction:column;gap:8px;';
+    sub.innerHTML =
+      '<div style="font-size:12px;font-weight:bold;color:#78350F;">🎯 ' + t('詞彙填空難度等級：', '词汇填空难度等级：', 'Fill-in Difficulty:') + '</div>' +
+      '<div style="display:flex;gap:6px;">' +
+        ['easy', 'normal', 'hard'].map(d => '<button type="button" data-qz-diff="' + d + '" style="flex:1;padding:5px 6px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;border:1.5px solid ' + (curDiff === d ? '#D97706' : '#FDE68A') + ';background:' + (curDiff === d ? '#F59E0B' : '#FFFFFF') + ';color:' + (curDiff === d ? '#FFFFFF' : '#78350F') + ';">' + getDifficultyMeta(d).label + '</button>').join('') +
+      '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px dashed #FDE68A;">' +
+        '<span style="font-size:12px;font-weight:bold;color:#78350F;">💡 ' + t('當前空格答案提示：', '当前空格答案提示：', 'Active Blank Hint:') + '</span>' +
+        '<button type="button" id="qz-sub-hint-btn" style="padding:4px 12px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;border:1.5px solid ' + (hintMode ? '#D97706' : '#FDE68A') + ';background:' + (hintMode ? '#F59E0B' : '#FFFFFF') + ';color:' + (hintMode ? '#FFFFFF' : '#78350F') + ';">' + (hintMode ? t('💡 已開啟', '💡 已开启', '💡 ON') : t('已關閉', '已关闭', 'OFF')) + '</button>' +
+      '</div>';
     row.insertAdjacentElement('afterend', sub);
     sub.querySelectorAll('[data-qz-diff]').forEach(b => { b.onclick = () => { setQuizDifficulty(b.dataset.qzDiff); injectPluginSubSetting(); }; });
+    const hintBtn = sub.querySelector('#qz-sub-hint-btn');
+    if (hintBtn) {
+      hintBtn.onclick = () => {
+        hintMode = !hintMode;
+        localStorage.setItem(HINT_PREF_KEY, hintMode ? 'true' : 'false');
+        injectPluginSubSetting();
+        if (active) {
+          highlightActiveSlot();
+          renderDockPanel();
+        }
+      };
+    }
   }
 
   document.addEventListener('click', (e) => {
