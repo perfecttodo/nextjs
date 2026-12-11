@@ -993,7 +993,7 @@ function renderFamilyBar() {
 
 window.switchFamilyMember = (id) => {
   const m = FamilyManager.setActiveMember(id);
-  selectedLevel = [1, 2, 3, 4, 5].includes(Number(m.level)) ? Number(m.level) : 1;
+  selectedLevel = normalizeLevel(m.level, 1);
   voiceIdx = m.voiceIdx !== undefined ? m.voiceIdx : 0;
   scriptIdx = m.scriptIdx !== undefined ? m.scriptIdx : 0;
   localStorage.setItem('reading_selectedLevel', selectedLevel); FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
@@ -1035,8 +1035,30 @@ window.handleAddMember = async () => {
   if (added) switchFamilyMember(added.id);
 };
 
+function getAvailableLevels() {
+  const tabs = Array.from(document.querySelectorAll("#level-tabs .level-tab[data-lvl]"));
+  const lvls = tabs.map(b => Number(b.dataset.lvl)).filter(n => Number.isInteger(n) && n > 0);
+  return lvls.length > 0 ? lvls : [1, 2, 3, 4, 5];
+}
+window.getAvailableLevels = getAvailableLevels;
+
+function normalizeLevel(lvl, fallback = 1) {
+  const n = Number(lvl);
+  const avail = getAvailableLevels();
+  return avail.includes(n) ? n : (avail.includes(fallback) ? fallback : avail[0]);
+}
+window.normalizeLevel = normalizeLevel;
+
+const LEVEL_LABELS = {
+  1: { en: "🌱 Lv.1 Starter", cn: "🌱 启蒙 Lv.1", hk: "🌱 啟蒙 Lv.1" },
+  2: { en: "🌿 Lv.2 Growing", cn: "🌿 进阶 Lv.2", hk: "🌿 進階 Lv.2" },
+  3: { en: "🌳 Lv.3 Explorer", cn: "🌳 挑战 Lv.3", hk: "🌳 挑戰 Lv.3" },
+  4: { en: "💰 Lv.4 Finance", cn: "💰 财商 Lv.4", hk: "💰 財商 Lv.4" },
+  5: { en: "🤝 Lv.5 Manners", cn: "🤝 礼仪 Lv.5", hk: "🤝 禮儀 Lv.5" }
+};
+
 async function loadLevelStories(lvl) {
-  const validLvl = [1, 2, 3, 4, 5].includes(Number(lvl)) ? Number(lvl) : 1;
+  const validLvl = normalizeLevel(lvl, 1);
   if (!levelStoriesCache[validLvl]) {
     const res = await fetch(`${LEVEL_LIST_API(validLvl)}?t=${Date.now()}`);
     const rawList = await res.json();
@@ -1050,14 +1072,14 @@ async function loadLevelStories(lvl) {
 }
 
 async function ensureAllLevelsLoaded() {
-  await Promise.all([1, 2, 3, 4].map(l => loadLevelStories(l).catch(() => [])));
+  await Promise.all(getAvailableLevels().map(l => loadLevelStories(l).catch(() => [])));
 }
 
 async function init() {
   await syncDynamicLanguages();
   try {
     const activeM = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember() : {};
-    selectedLevel = [1, 2, 3, 4, 5].includes(Number(activeM.level)) ? Number(activeM.level) : selectedLevel;
+    selectedLevel = normalizeLevel(activeM.level, selectedLevel);
     voiceIdx = activeM.voiceIdx !== undefined ? activeM.voiceIdx : voiceIdx;
     scriptIdx = activeM.scriptIdx !== undefined ? activeM.scriptIdx : scriptIdx;
     if (typeof syncPrefButtons === 'function') syncPrefButtons();
@@ -1085,29 +1107,31 @@ function getDisplayTitle(storyObj) {
 let selectedLevel = [1, 2, 3, 4, 5].includes(Number(localStorage.getItem('reading_selectedLevel'))) ? Number(localStorage.getItem('reading_selectedLevel')) : 1;
 
 function getLevelTagText(lvl) {
-  const vId = VOICE_PREFS.at(voiceIdx).id;
-  const sId = SCRIPT_PREFS.at(scriptIdx).id;
-  if (isNonChineseVoice(vId)) return lvl === 1 ? 'Lv.1 Starter' : (lvl === 2 ? 'Lv.2 Growing' : (lvl === 3 ? 'Lv.3 Explorer' : (lvl === 4 ? '💰 Lv.4 Finance' : '🤝 Lv.5 Manners')));
-  if (sId === 'cn') return lvl === 1 ? '🌱 启蒙 Lv.1' : (lvl === 2 ? '🌿 进阶 Lv.2' : (lvl === 3 ? '🌳 挑战 Lv.3' : (lvl === 4 ? '💰 财商 Lv.4' : '🤝 礼仪 Lv.5')));
-  return lvl === 1 ? '🌱 啟蒙 Lv.1' : (lvl === 2 ? '🌿 進階 Lv.2' : (lvl === 3 ? '🌳 挑戰 Lv.3' : (lvl === 4 ? '💰 財商 Lv.4' : '🤝 禮儀 Lv.5')));
+  const vId = VOICE_PREFS.at(voiceIdx)?.id;
+  const sId = SCRIPT_PREFS.at(scriptIdx)?.id;
+  const item = LEVEL_LABELS[Number(lvl)];
+  if (!item) return `Lv.${lvl}`;
+  if (isNonChineseVoice(vId)) return item.en.replace(/^🌱\s*/, "");
+  return sId === "cn" ? item.cn : item.hk;
 }
 
 function updateLevelTabsUI() {
-  const vId = VOICE_PREFS.at(voiceIdx).id;
-  const sId = SCRIPT_PREFS.at(scriptIdx).id;
-  const labels = isNonChineseVoice(vId)
-    ? ['🌱 Lv.1 Starter', '🌿 Lv.2 Growing', '🌳 Lv.3 Explorer', '💰 Lv.4 Finance', '🤝 Lv.5 Manners']
-    : (sId === 'cn' ? ['🌱 启蒙 Lv.1', '🌿 进阶 Lv.2', '🌳 挑战 Lv.3', '💰 财商 Lv.4', '🤝 礼仪 Lv.5'] : ['🌱 啟蒙 Lv.1', '🌿 進階 Lv.2', '🌳 挑戰 Lv.3', '💰 財商 Lv.4', '🤝 禮儀 Lv.5']);
-  document.querySelectorAll('#level-tabs .level-tab').forEach((btn, idx) => {
-    btn.textContent = labels.at(idx);
-    btn.classList.toggle('active', Number(btn.dataset.lvl) === selectedLevel);
+  const vId = VOICE_PREFS.at(voiceIdx)?.id;
+  const sId = SCRIPT_PREFS.at(scriptIdx)?.id;
+  const langKey = isNonChineseVoice(vId) ? "en" : (sId === "cn" ? "cn" : "hk");
+  document.querySelectorAll("#level-tabs .level-tab").forEach((btn) => {
+    const lv = Number(btn.dataset.lvl);
+    const item = LEVEL_LABELS[lv];
+    if (item && item[langKey]) btn.textContent = item[langKey];
+    btn.classList.toggle("active", lv === selectedLevel);
   });
 }
 
 document.querySelectorAll('#level-tabs .level-tab').forEach(btn => {
   btn.addEventListener('click', async () => {
-    selectedLevel = Number(btn.dataset.lvl) || 1;
-    localStorage.setItem('reading_selectedLevel', selectedLevel); FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
+    selectedLevel = normalizeLevel(btn.dataset.lvl, 1);
+    localStorage.setItem('reading_selectedLevel', selectedLevel);
+    if (typeof FamilyManager !== 'undefined') FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
     updateLevelTabsUI();
     try {
       const list = await loadLevelStories(selectedLevel);
@@ -1121,7 +1145,7 @@ document.querySelectorAll('#level-tabs .level-tab').forEach(btn => {
 function renderStoryList(stories) {
   updateLevelTabsUI();
   const filtered = selectedLevel === 0 ? stories : stories.filter(s => (s.level || 1) === selectedLevel);
-  const svg = 'data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23FFE066%22/><text x=%2250%22 y=%2262%22 font-size=%2245%22 text-anchor=%22middle%22>📖</text></svg>';
+  const svg = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23FFE066%22/><text x=%2250%22 y=%2262%22 font-size=%2245%22 text-anchor=%22middle%22>📖</text></svg>';
   storyGrid.innerHTML = filtered.map(s => {
     const lvl = s.level || 1;
     return `
@@ -1144,23 +1168,17 @@ async function openStory(id, autoPlay = false) {
   viewList.classList.remove('active'); viewReader.classList.add('active'); recordPanel.classList.add('hidden');
   storyContent.innerHTML = '載入故事中...';
   try {
-    let _metaItem = Array.isArray(allStories) ? allStories.find(s => s && s.id === id) : null;
-    if (!_metaItem || !_metaItem.titles) {
-      const _lv = typeof currentLevel !== 'undefined' ? currentLevel : 1;
-      const res = await fetch(`./stories/level_${_lv}.json?t=${Date.now()}`);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const _lvData = await res.json();
-      const _list = Array.isArray(_lvData) ? _lvData : (_lvData.stories || []);
-      _metaItem = _list.find(s => s && s.id === id);
+    let meta = allStories.find(s => s && s.id === id);
+    if (!meta) {
+      await ensureAllLevelsLoaded();
+      meta = allStories.find(s => s && s.id === id);
     }
-    if (!_metaItem) throw new Error('找不到該故事元數據');
-    currentStory = { ..._metaItem, tracks: {} };
-    hydrateStoryMeta(currentStory);
-    currentStory._baseUrl = (Array.isArray(allStories) && allStories.find(s => s.id === currentStory.id)?.url) || `./stories/${currentStory.id}.json`;
-    const _curVId = VOICE_PREFS.at(voiceIdx).id;
-    await ensureStoryTrackLoaded(currentStory, _curVId);
-    scheduleIdlePrefetch(currentStory, _curVId);
+    if (!meta) throw new Error('找不到該故事元數據');
+    currentStory = hydrateStoryMeta(meta);
+    await ensureStoryTrackLoaded(currentStory);
+    if (typeof prefetchOtherTracks === 'function') prefetchOtherTracks(currentStory);
     window.currentStory = currentStory;
+    if (typeof updateMediaSessionMeta === 'function') updateMediaSessionMeta(currentStory);
     await applyTrackToReader(autoPlay);
     if (typeof PluginManager !== 'undefined') {
       try { PluginManager.notifyHook('onStoryOpen'); } catch (hookErr) { console.warn('onStoryOpen hook error:', hookErr); }
