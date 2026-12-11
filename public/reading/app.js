@@ -1075,8 +1075,53 @@ async function ensureAllLevelsLoaded() {
   await Promise.all(getAvailableLevels().map(l => loadLevelStories(l).catch(() => [])));
 }
 
+async function syncDynamicLevels() {
+  try {
+    const baseDir = (window.READING_ASSET_CONFIG && window.READING_ASSET_CONFIG.storiesDir) || './stories';
+    const res = await fetch(`${baseDir.replace(/\/$/, '')}/levels.json?t=${Date.now()}`);
+    if (!res.ok) return;
+    const list = await res.json();
+    if (!Array.isArray(list) || list.length === 0) return;
+
+    const tabsContainer = document.getElementById('level-tabs');
+    if (tabsContainer) {
+      tabsContainer.innerHTML = '';
+      list.forEach((item) => {
+        const lv = Number(item.level);
+        if (!Number.isInteger(lv) || lv <= 0) return;
+        LEVEL_LABELS[lv] = {
+          en: item.en || `📖 Lv.${lv}`,
+          cn: item.cn || `📖 进阶 Lv.${lv}`,
+          hk: item.hk || `📖 進階 Lv.${lv}`,
+        };
+        const btn = document.createElement('button');
+        btn.className = 'level-tab';
+        btn.dataset.lvl = String(lv);
+        btn.textContent = LEVEL_LABELS[lv].hk;
+        btn.addEventListener('click', async () => {
+          selectedLevel = normalizeLevel(lv, 1);
+          localStorage.setItem('reading_selectedLevel', selectedLevel);
+          if (typeof FamilyManager !== 'undefined') FamilyManager.updateActiveMemberPrefs({ level: selectedLevel });
+          updateLevelTabsUI();
+          try {
+            const stories = await loadLevelStories(selectedLevel);
+            renderStoryList(stories);
+          } catch (e) {
+            renderStoryList(allStories);
+          }
+        });
+        tabsContainer.appendChild(btn);
+      });
+    }
+    selectedLevel = normalizeLevel(selectedLevel, 1);
+    updateLevelTabsUI();
+  } catch (e) {
+    console.warn('syncDynamicLevels fallback:', e);
+  }
+}
+
 async function init() {
-  await syncDynamicLanguages();
+  await Promise.all([syncDynamicLanguages(), syncDynamicLevels()]);
   try {
     const activeM = (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember() : {};
     selectedLevel = normalizeLevel(activeM.level, selectedLevel);

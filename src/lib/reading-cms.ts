@@ -192,7 +192,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
   });
 
   const indexList: Record<string, unknown>[] = [];
-  const activeFiles = new Set<string>(["languages.json", "manifest.json"]);
+  const activeFiles = new Set<string>(["languages.json", "levels.json", "manifest.json"]);
   const affectedLevels = new Set<number>();
   let compiledTracks = 0;
   let skippedTracks = 0;
@@ -369,6 +369,29 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       }
     }
   }
+
+  // 自動根據資料庫中所有已發布故事的等級生成 levels.json，實現前台分級頁籤全動態擴展
+  const publishedLevelRows = await prisma.readingStory.findMany({
+    where: { status: "PUBLISHED" },
+    select: { level: true },
+    distinct: ["level"],
+    orderBy: { level: "asc" },
+  });
+  const defaultLevelMeta: Record<number, { hk: string; cn: string; en: string }> = {
+    1: { hk: "🌱 啟蒙 Lv.1", cn: "🌱 启蒙 Lv.1", en: "🌱 Lv.1 Starter" },
+    2: { hk: "🌿 進階 Lv.2", cn: "🌿 进阶 Lv.2", en: "🌿 Lv.2 Growing" },
+    3: { hk: "🌳 挑戰 Lv.3", cn: "🌳 挑战 Lv.3", en: "🌳 Lv.3 Explorer" },
+    4: { hk: "💰 財商 Lv.4", cn: "💰 财商 Lv.4", en: "💰 Lv.4 Finance" },
+    5: { hk: "🤝 禮儀 Lv.5", cn: "🤝 礼仪 Lv.5", en: "🤝 Lv.5 Manners" },
+  };
+  const dynamicLevelsPayload = publishedLevelRows
+    .map((r) => Number(r.level))
+    .filter((lv) => Number.isInteger(lv) && lv > 0)
+    .map((lv) => ({
+      level: lv,
+      ...(defaultLevelMeta[lv] || { hk: `📖 進階 Lv.${lv}`, cn: `📖 进阶 Lv.${lv}`, en: `📖 Lv.${lv}` }),
+    }));
+  await atomicWriteJson(path.join(STORIES_DIR, "levels.json"), dynamicLevelsPayload);
 
   await atomicWriteJson(
     path.join(STORIES_DIR, "languages.json"),
