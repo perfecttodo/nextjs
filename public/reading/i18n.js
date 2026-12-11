@@ -167,7 +167,7 @@ function getUiLangKey(voiceId, scriptId) {
 }
 
 function tUI(key) {
-  const vId = VOICE_PREFS.at(voiceIdx).id;
+  const vId = (VOICE_PREFS.at(voiceIdx) || VOICE_PREFS[0] || { id: 'hk' }).id;
   const sId = SCRIPT_PREFS.at(scriptIdx).id;
   const langKey = getUiLangKey(vId, sId);
   return (I18N_DICT[langKey] && I18N_DICT[langKey][key]) || I18N_DICT.zh_hant[key] || key;
