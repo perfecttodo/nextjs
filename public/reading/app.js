@@ -1742,12 +1742,19 @@ window.renderQuickStoryList = () => {
   const kw = (searchEl ? searchEl.value : '').trim().toLowerCase();
 
   if (tabsEl) {
-    const tabDefs = [
-      { id: '1', label: '🌱 Lv.1' },
-      { id: '2', label: '🌿 Lv.2' },
-      { id: '3', label: '🌳 Lv.3' },
-      { id: '4', label: '💰 Lv.4' }
-    ];
+    const lvIcons = { 1: '🌱', 2: '🌿', 3: '🌳', 4: '💰', 5: '🌟', 6: '🚀', 7: '👑' };
+    const lvSet = new Set([1, 2, 3, 4, 5]);
+    if (typeof window.getAvailableLevels === 'function') {
+      (window.getAvailableLevels() || []).forEach(n => { if (Number(n) > 0) lvSet.add(Number(n)); });
+    }
+    if (Array.isArray(window.__knownLevels)) {
+      window.__knownLevels.forEach(n => { if (Number(n) > 0) lvSet.add(Number(n)); });
+    }
+    allStories.forEach(s => { if (Number(s.level) > 0) lvSet.add(Number(s.level)); });
+    const tabDefs = Array.from(lvSet).sort((a, b) => a - b).map(n => ({
+      id: String(n),
+      label: `${lvIcons[n] || '📘'} Lv.${n}`
+    }));
     tabsEl.innerHTML = tabDefs.map(t => {
       const act = String(switcherFilterLv) === t.id;
       const lvLocked = typeof window.isLevelLockedForUI === 'function' && window.isLevelLockedForUI(t.id);
@@ -1757,7 +1764,7 @@ window.renderQuickStoryList = () => {
 
   const targetLv = ['1', '2', '3', '4', '5'].includes(String(switcherFilterLv)) ? String(switcherFilterLv) : '1';
   switcherFilterLv = targetLv;
-  const lvlColors = { 1: '#10B981', 2: '#F59E0B', 3: '#8B5CF6', 4: '#EAB308' };
+  const lvlColors = { 1: '#10B981', 2: '#F59E0B', 3: '#8B5CF6', 4: '#EAB308', 5: '#3B82F6', 6: '#EC4899' };
   const levelOnly = allStories.filter(st => String(st.level || 1) === targetLv);
   const indexedStories = levelOnly.map((st, idx) => ({ st, num: idx + 1 }));
   const filtered = indexedStories.filter(({ st, num }) => {
@@ -1802,8 +1809,15 @@ async function openQuickStorySwitcher() {
   } else {
     switcherFilterLv = String((currentStory && currentStory.level) || selectedLevel || 1);
   }
-  if (!['1', '2', '3', '4'].includes(String(switcherFilterLv))) {
+  if (!(Number(switcherFilterLv) > 0)) {
     switcherFilterLv = '1';
+  }
+  if (!window.__knownLevels) {
+    fetch('./stories/levels.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).then(meta => {
+      const arr = Array.isArray(meta) ? meta : (meta && Array.isArray(meta.levels) ? meta.levels : []);
+      window.__knownLevels = arr.map(x => Number(typeof x === 'object' ? (x.level || x.id) : x)).filter(n => n > 0);
+      renderQuickStoryList();
+    }).catch(() => {});
   }
   await loadLevelStories(Number(switcherFilterLv));
 
