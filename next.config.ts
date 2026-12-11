@@ -5,7 +5,12 @@ const nextConfig: NextConfig = {
   trailingSlash: false,
   skipTrailingSlashRedirect: true,
   productionBrowserSourceMaps: false,
-
+  outputFileTracingExcludes: {
+    "/api/reading/**": [
+      "./public/reading/**",
+      "public/reading/**",
+    ],
+  },
   async rewrites() {
     return {
       beforeFiles: [
