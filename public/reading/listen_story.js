@@ -30,7 +30,8 @@ ttsAudioEl.addEventListener('playing', applyCurrentPlaybackRate);
 function updateMediaSession() {
   if (!('mediaSession' in navigator) || !currentStory) return;
   const meta = allStories.find(s => s.id === currentStory.id);
-  const coverUrl = meta && meta.cover ? new URL(meta.cover, window.location.href).href : '';
+  const resolvedCover = (meta && meta.cover) ? (window.resolveReadingAsset ? window.resolveReadingAsset('coversDir', meta.cover) : meta.cover) : '';
+  const coverUrl = resolvedCover ? new URL(resolvedCover, window.location.href).href : '';
   navigator.mediaSession.metadata = new MediaMetadata({
     title: getDisplayTitle(currentStory),
     artist: '快樂小讀者 · ' + VOICE_PREFS[voiceIdx].label.replace('🗣️ ', ''),
