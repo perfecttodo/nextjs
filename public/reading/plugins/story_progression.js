@@ -105,7 +105,8 @@ PluginManager.define('story_progression', (() => {
     const storyLvls = Array.isArray(window.allStories)
       ? window.allStories.map(s => Number(s.level || 1)).filter(n => n > 0)
       : [];
-    return storyLvls.length > 0 ? Array.from(new Set(storyLvls)).sort((a, b) => a - b) : [1, 2, 3, 4];
+    if (storyLvls.length > 0) return Array.from(new Set(storyLvls)).sort((a, b) => a - b);
+    return (typeof window.getAvailableLevels === 'function') ? window.getAvailableLevels() : [1];
   }
 
   function getLevelUnlockStatus(targetLvl, uid = getCurUid()) {

@@ -1038,7 +1038,8 @@ window.handleAddMember = async () => {
 function getAvailableLevels() {
   const tabs = Array.from(document.querySelectorAll("#level-tabs .level-tab[data-lvl]"));
   const lvls = tabs.map(b => Number(b.dataset.lvl)).filter(n => Number.isInteger(n) && n > 0);
-  return lvls.length > 0 ? lvls : [1, 2, 3, 4, 5];
+  if (lvls.length > 0) return lvls;
+  return (Array.isArray(window.__cachedLevels) && window.__cachedLevels.length > 0) ? window.__cachedLevels : [1];
 }
 window.getAvailableLevels = getAvailableLevels;
 
@@ -1049,13 +1050,7 @@ function normalizeLevel(lvl, fallback = 1) {
 }
 window.normalizeLevel = normalizeLevel;
 
-const LEVEL_LABELS = {
-  1: { en: "🌱 Lv.1 Starter", cn: "🌱 启蒙 Lv.1", hk: "🌱 啟蒙 Lv.1" },
-  2: { en: "🌿 Lv.2 Growing", cn: "🌿 进阶 Lv.2", hk: "🌿 進階 Lv.2" },
-  3: { en: "🌳 Lv.3 Explorer", cn: "🌳 挑战 Lv.3", hk: "🌳 挑戰 Lv.3" },
-  4: { en: "💰 Lv.4 Finance", cn: "💰 财商 Lv.4", hk: "💰 財商 Lv.4" },
-  5: { en: "🤝 Lv.5 Manners", cn: "🤝 礼仪 Lv.5", hk: "🤝 禮儀 Lv.5" }
-};
+const LEVEL_LABELS = {};
 
 async function loadLevelStories(lvl) {
   const validLvl = normalizeLevel(lvl, 1);
@@ -1083,6 +1078,7 @@ async function syncDynamicLevels() {
     const list = await res.json();
     if (!Array.isArray(list) || list.length === 0) return;
 
+    window.__cachedLevels = list.map(i => Number(i.level)).filter(n => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
     const tabsContainer = document.getElementById('level-tabs');
     if (tabsContainer) {
       tabsContainer.innerHTML = '';
