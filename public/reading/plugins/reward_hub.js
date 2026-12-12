@@ -307,6 +307,9 @@ PluginManager.define('reward_hub', (() => {
     overlay.id = 'reward-hub-modal';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:10080;display:flex;align-items:center;justify-content:center;padding:16px;';
 
+    if (registeredGifts.size === 0) {
+      window.dispatchEvent(new CustomEvent('reading:reward-hub-ready'));
+    }
     const giftsList = Array.from(registeredGifts.values())
       .filter(g => !g.isEnabled || g.isEnabled())
       .sort((a, b) => (a.order || 50) - (b.order || 50));
@@ -341,7 +344,7 @@ PluginManager.define('reward_hub', (() => {
                 '</div>' +
               '</div>' +
               '<button type="button" data-redeem-id="' + g.id + '" data-redeem-qty="1" ' + (canAfford ? '' : 'disabled') + ' style="flex-shrink:0;padding:8px 13px;border-radius:11px;border:none;font-size:12px;font-weight:900;cursor:' + (canAfford ? 'pointer' : 'not-allowed') + ';background:' + (canAfford ? 'linear-gradient(135deg,#F59E0B,#D97706)' : '#CBD5E1') + ';color:#FFF;box-shadow:' + (canAfford ? '0 3px 10px rgba(217,119,6,0.28)' : 'none') + ';">' +
-                '🪙 <span data-btn-cost>' + unitCost + '</span> ' + t('兌換', '兑换', 'Redeem') +
+                '<svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg> <span data-btn-cost>' + unitCost + '</span> ' + t('兌換', '兑换', 'Redeem') +
               '</button>' +
             '</div>';
           }).join('') +
@@ -359,7 +362,7 @@ PluginManager.define('reward_hub', (() => {
             const dStr = new Date(item.ts).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
             return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;font-size:12px;">' +
               '<div><div style="font-weight:700;color:#1E293B;">' + item.reason + '</div><div style="color:#94A3B8;font-size:11px;">' + dStr + '</div></div>' +
-              '<span style="font-weight:900;font-size:14px;color:' + (isPlus ? '#16A34A' : '#DC2626') + ';">' + (isPlus ? '+' : '') + item.delta + ' 🪙</span>' +
+              '<span style="font-weight:900;font-size:14px;color:' + (isPlus ? '#16A34A' : '#DC2626') + ';">' + (isPlus ? '+' : '') + item.delta + ' <svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg></span>' +
             '</div>';
           }).join('') +
         '</div>';
@@ -370,8 +373,8 @@ PluginManager.define('reward_hub', (() => {
       '<div style="background:#FFF;border-radius:20px;max-width:460px;width:100%;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 22px 55px rgba(0,0,0,0.24);">' +
         '<div style="padding:14px 18px;background:linear-gradient(135deg,#FEF3C7,#FDE68A);border-bottom:1px solid #F59E0B;display:flex;justify-content:space-between;align-items:center;">' +
           '<div>' +
-            '<strong style="font-size:16px;color:#92400E;">🪙 ' + t('獎賞與禮物兌換中心', '奖赏与礼物兑换中心', 'Reward & Gift Center') + '</strong>' +
-            '<div style="font-size:13px;font-weight:900;color:#B45309;margin-top:2px;">' + t('目前擁有金幣：', '目前拥有金币：', 'Current Coins: ') + '<span style="font-size:16px;color:#D97706;">' + coins + ' 🪙</span></div>' +
+            '<strong style="font-size:16px;color:#92400E;"><svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg> ' + t('獎賞與禮物兌換中心', '奖赏与礼物兑换中心', 'Reward & Gift Center') + '</strong>' +
+            '<div style="font-size:13px;font-weight:900;color:#B45309;margin-top:2px;">' + t('目前擁有金幣：', '目前拥有金币：', 'Current Coins: ') + '<span style="font-size:16px;color:#D97706;">' + coins + ' <svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg></span></div>' +
           '</div>' +
           '<button id="rhCloseModal" type="button" style="border:none;background:#F59E0B;color:#FFF;border-radius:9px;padding:5px 10px;font-weight:900;cursor:pointer;">✕</button>' +
         '</div>' +
@@ -438,7 +441,7 @@ PluginManager.define('reward_hub', (() => {
 
         if (!spendCoins(totalCoins, logLabel)) {
           if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
-            CustomUI.showToast(t('🪙 金幣不足，快去完成故事任務賺取金幣吧！', '🪙 金币不足，快去完成故事任务赚取金币吧！', '🪙 Not enough coins!'));
+            CustomUI.showToast(t('💰 金幣不足，快去完成故事任務賺取金幣吧！', '<svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg> 金币不足，快去完成故事任务赚取金币吧！', '<svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg> Not enough coins!'));
           }
           return;
         }
@@ -494,7 +497,7 @@ PluginManager.define('reward_hub', (() => {
       wrap.innerHTML = `
         <button type="button" id="rh-pill-expand" title="${t('展開獎賞中心', '展开奖赏中心', 'Expand Reward Hub')}" style="border:none;background:transparent;color:inherit;padding:9px 11px 9px 13px;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
           <span style="font-size:14px;opacity:0.85;">‹</span>
-          <span>🪙</span>
+          <span><svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg></span>
           <span>${coins}</span>
         </button>
       `;
@@ -506,8 +509,8 @@ PluginManager.define('reward_hub', (() => {
     } else {
       wrap.style.cssText = 'position:fixed;right:12px;bottom:76px;z-index:10050;display:inline-flex;align-items:center;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,0.2);overflow:hidden;transition:all .2s ease;' + bgStyle;
       const label = dailySummary
-        ? `🪙 ${coins} · ${dailySummary}`
-        : `🪙 ${t('獎賞中心', '奖赏中心', 'Rewards')} · ${coins} ${t('金幣', '金币', 'Coins')}`;
+        ? `<svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg> ${coins} · ${dailySummary}`
+        : `<svg viewBox="0 0 24 24" width="16" height="16" style="display:inline-block;vertical-align:-3px;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="rhCoinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#rhCoinGrad)" stroke="#D97706" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#FEF3C7" stroke-width="1" stroke-dasharray="2 1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" font-family="Arial,sans-serif" fill="#78350F">$</text></svg> ${t('獎賞中心', '奖赏中心', 'Rewards')} · ${coins} ${t('金幣', '金币', 'Coins')}`;
       wrap.innerHTML = `
         <button type="button" id="rh-pill-main" style="border:none;background:transparent;color:inherit;padding:9px 11px 9px 14px;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
           ${label}

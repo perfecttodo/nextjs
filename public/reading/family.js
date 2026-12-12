@@ -99,7 +99,8 @@ const FamilyManager = (() => {
 
   function updateActiveMemberPrefs(patch) {
     const list = getMembers();
-    const cur = getActiveMember();
+    const cur = getActiveMember() || list.at(0);
+    if (!cur) return null;
     const idx = list.findIndex(m => m.id === cur.id);
     if (idx !== -1) {
       list[idx] = { ...list[idx], ...patch };
@@ -143,7 +144,8 @@ const FamilyManager = (() => {
       list.splice(idx, 1);
       saveMembers(list);
       CustomUI.showToast(`🗑️ 已刪除成員：${cur.name}`);
-      return setActiveMember(list.at(0).id);
+      const nextMember = list.at(0) || getMembers().at(0);
+      return nextMember ? setActiveMember(nextMember.id) : null;
     }
 
     if (res.action === 'save') {

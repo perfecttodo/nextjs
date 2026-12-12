@@ -318,7 +318,7 @@ const PluginManager = (() => {
           try { localStorage.setItem('reading_gift_network_cfg_v1', JSON.stringify(raw)); } catch {}
         },
         opts: [
-          { v: '2', l: t('需1金幣', '需2金币', '2 Coins') },
+          { v: '2', l: t('需2金幣', '需2金币', '2 Coins') },
           { v: '5', l: t('需5金幣', '需5金币', '5 Coins') },
           { v: '8', l: t('需8金幣', '需8金币', '8 Coins') },
           { v: '10', l: t('需10金幣', '需10金币', '10 Coins') },

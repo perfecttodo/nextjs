@@ -17,7 +17,7 @@ PluginManager.define('gift_network_unlock', (() => {
 
   function getCfg() {
     try {
-      const raw = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+      const raw = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); if (raw._migratedDefault2 !== true) { raw.costCoins = 2; raw._migratedDefault2 = true; try { localStorage.setItem(CFG_KEY, JSON.stringify(raw)); } catch {} }
       return {
         costCoins: Math.max(1, parseInt(raw.costCoins ?? 2, 10) || 2),
         enableUrl: (typeof raw.enableUrl === 'string' && raw.enableUrl.trim())
@@ -198,8 +198,9 @@ PluginManager.define('gift_network_unlock', (() => {
   }
 
   window.addEventListener('reading:reward-hub-ready', () => {
-    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && PluginManager.isEnabled('gift_network_unlock')) {
-      mount();
+    if (typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('gift_network_unlock')) {
+      isMounted = true;
+      registerNetworkGift();
     }
   });
   window.addEventListener('reading:reward-hub-unmounted', unmount);
