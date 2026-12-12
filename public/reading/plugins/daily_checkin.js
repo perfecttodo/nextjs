@@ -34,7 +34,17 @@ PluginManager.define('daily_checkin', (() => {
     try { return JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch { return {}; }
   }
 
+  
+  function pruneOldDateKeys(dateMap, keepDays = 14) {
+    if (!dateMap || typeof dateMap !== 'object') return;
+    const keys = Object.keys(dateMap).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+    if (keys.length > keepDays) {
+      keys.slice(0, keys.length - keepDays).forEach(oldK => { delete dateMap[oldK]; });
+    }
+  }
+
   function saveAllState(st) {
+    if (st && typeof st === 'object') Object.values(st).forEach(u => pruneOldDateKeys(u, 14));
     try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch {}
   }
 

@@ -5,6 +5,29 @@ PluginManager.define('quiz_past_words', (() => {
   const CFG_KEY = 'reading_qpw_cfg_v1';
   const STATS_KEY = 'reading_past_words_stats_v1';
 
+  const _getQpwMemberId = () => (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember) ? FamilyManager.getActiveMember().id : 'kid_default';
+  function _readMemberWordStats(key) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || '{}');
+      if (!raw._byMemberV2) {
+        const uid = _getQpwMemberId();
+        const migrated = { _byMemberV2: true, [uid]: raw };
+        localStorage.setItem(key, JSON.stringify(migrated));
+        return raw;
+      }
+      return raw[_getQpwMemberId()] || {};
+    } catch { return {}; }
+  }
+  function _writeMemberWordStats(key, memberStats) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || '{}');
+      const store = raw._byMemberV2 ? raw : { _byMemberV2: true };
+      store[_getQpwMemberId()] = memberStats;
+      localStorage.setItem(key, JSON.stringify(store));
+    } catch {}
+  }
+
+
   function getCfg() {
     try { return Object.assign({ qCount: 5 }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); }
     catch (e) { return { qCount: 5 }; }
@@ -21,7 +44,7 @@ PluginManager.define('quiz_past_words', (() => {
   const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
   function getStatsMap() {
-    try { return JSON.parse(localStorage.getItem(STATS_KEY) || '{}'); } catch (e) { return {}; }
+    try { return _readMemberWordStats(STATS_KEY); } catch (e) { return {}; }
   }
   function getUserWordStats(uid = getCurUid()) {
     const all = getStatsMap();
@@ -36,7 +59,7 @@ PluginManager.define('quiz_past_words', (() => {
     if (isRight) cur.right += 1; else cur.wrong += 1;
     cur.lastAt = Date.now();
     all[uid][word] = cur;
-    try { localStorage.setItem(STATS_KEY, JSON.stringify(all)); } catch (e) {}
+    try { _writeMemberWordStats(STATS_KEY, all); } catch (e) {}
   }
 
   function getStatsSummary() {
