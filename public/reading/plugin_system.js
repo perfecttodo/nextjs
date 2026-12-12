@@ -311,7 +311,7 @@ const PluginManager = (() => {
       {
         id: 'gift_network_unlock',
         title: t('🌐 網絡開啟（禮物）', '🌐 开启网络（礼物）', '🌐 Enable Network (Gift)'),
-        getVal: () => String(getNwCfg().costCoins || 5),
+        getVal: () => String(getNwCfg().costCoins || 2),
         setVal: (v) => {
           const raw = getNwCfg();
           raw.costCoins = Math.max(1, parseInt(v, 10) || 5);

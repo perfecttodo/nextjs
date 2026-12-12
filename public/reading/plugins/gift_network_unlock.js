@@ -19,13 +19,13 @@ PluginManager.define('gift_network_unlock', (() => {
     try {
       const raw = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
       return {
-        costCoins: Math.max(1, parseInt(raw.costCoins ?? 5, 10) || 5),
+        costCoins: Math.max(1, parseInt(raw.costCoins ?? 2, 10) || 2),
         enableUrl: (typeof raw.enableUrl === 'string' && raw.enableUrl.trim())
           ? raw.enableUrl.trim()
           : DEFAULT_URL_TPL,
       };
     } catch {
-      return { costCoins: 5, enableUrl: DEFAULT_URL_TPL };
+      return { costCoins: 2, enableUrl: DEFAULT_URL_TPL };
     }
   }
 
@@ -35,9 +35,9 @@ PluginManager.define('gift_network_unlock', (() => {
     return next;
   }
 
-  function buildTargetRequestUrl() {
+  function buildTargetRequestUrl(spentCoins) {
     const cfg = getCfg();
-    const coinVal = String(cfg.costCoins);
+    const coinVal = String(Math.max(1, Number(spentCoins) || cfg.costCoins));
     let url = (cfg.enableUrl || DEFAULT_URL_TPL).trim();
     if (url.includes('{coin}')) {
       return url.replace(/\{coin\}/g, encodeURIComponent(coinVal));
@@ -67,8 +67,8 @@ PluginManager.define('gift_network_unlock', (() => {
     document.getElementById('gift-network-unlock-modal')?.remove();
   }
 
-  function sendEnableRequestViaIframe(container) {
-    const targetUrl = buildTargetRequestUrl();
+  function sendEnableRequestViaIframe(container, spentCoins) {
+    const targetUrl = buildTargetRequestUrl(spentCoins);
     const oldFrame = document.getElementById('gift-network-request-iframe');
     if (oldFrame) oldFrame.remove();
 
@@ -81,19 +81,29 @@ PluginManager.define('gift_network_unlock', (() => {
     return targetUrl;
   }
 
-  function openNetworkUnlockModal() {
+  function openNetworkUnlockModal(redeemMeta) {
     if (!isParentActive()) return;
     closeNetworkModal();
     let remainSec = 10;
+    const cfg = getCfg();
+    const qty = Math.max(1, Number(redeemMeta && redeemMeta.qty) || 1);
+    const totalCoins = Math.max(1, Number(redeemMeta && redeemMeta.totalCoins) || (qty * cfg.costCoins));
 
     const overlay = document.createElement('div');
     overlay.id = 'gift-network-unlock-modal';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.62);z-index:10090;display:flex;align-items:center;justify-content:center;padding:16px;';
 
+    const badgeSub = qty > 1
+      ? '<div style="display:inline-block;margin-bottom:10px;padding:3px 10px;border-radius:999px;background:#DBEAFE;border:1px solid #93C5FD;color:#1E40AF;font-size:12px;font-weight:900;">' +
+          t(`✨ 已一次兌換 ${qty} 份（共 ${totalCoins} 枚金幣）`, `✨ 已一次兑换 ${qty} 份（共 ${totalCoins} 枚金币）`, `✨ Redeemed ${qty}x (${totalCoins} Coins)`) +
+        '</div>'
+      : '';
+
     overlay.innerHTML =
       '<div style="background:linear-gradient(135deg,#EFF6FF,#DBEAFE);border:3px solid #3B82F6;border-radius:22px;max-width:380px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 22px 55px rgba(37,99,235,0.35);">' +
         '<div style="font-size:52px;line-height:1.1;margin-bottom:8px;">🌐✨</div>' +
         '<h3 style="margin:0 0 8px;font-size:20px;color:#1E3A8A;">' + t('兌換成功！網路特權已解鎖', '兑换成功！网络特权已解锁', 'Redeemed! Network Unlock Ready') + '</h3>' +
+        badgeSub +
         '<p style="margin:0 0 16px;font-size:13px;color:#1D4ED8;line-height:1.5;">' +
           t('請點擊下方「開啟網路」按鈕，本視窗將於 <strong id="gnw-sec">10</strong> 秒後自動關閉', '请点击下方「开启网络」按钮，本视窗将于 <strong id="gnw-sec">10</strong> 秒后自动关闭', 'Tap "Enable Network" below. Auto-closes in <strong id="gnw-sec">10</strong>s') +
         '</p>' +
@@ -113,10 +123,11 @@ PluginManager.define('gift_network_unlock', (() => {
 
     if (actionBtn) {
       actionBtn.onclick = () => {
-        const sentUrl = sendEnableRequestViaIframe(iframeSlot);
+        const sentUrl = sendEnableRequestViaIframe(iframeSlot, totalCoins);
+        actionBtn.disabled = true;
         actionBtn.style.background = 'linear-gradient(135deg,#16A34A,#15803D)';
         actionBtn.innerHTML = '✅ ' + t('網路已開啟！', '网络已开启！', 'Network Enabled!');
-        window.dispatchEvent(new CustomEvent('reading:gift-network-activated', { detail: { ts: Date.now(), url: sentUrl } }));
+        window.dispatchEvent(new CustomEvent('reading:gift-network-activated', { detail: { ts: Date.now(), qty, totalCoins, url: sentUrl } }));
         if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
           CustomUI.showToast(t('🌐 網路已開啟！', '🌐 网络已开启！', '🌐 Network enabled!'));
         }
@@ -141,6 +152,7 @@ PluginManager.define('gift_network_unlock', (() => {
       id: GIFT_ID,
       order: 10,
       icon: '🌐',
+      allowMulti: true,
       getCost: () => getCfg().costCoins,
       isEnabled: () => isMounted && isParentActive(),
       titles: {
@@ -150,10 +162,10 @@ PluginManager.define('gift_network_unlock', (() => {
         en: '🌐 Enable Network'
       },
       descs: {
-        hk: '兌換後點擊按鈕即可開啟網路（10 秒自動關閉）',
-        tw: '兌換後點擊按鈕即可開啟網路（10 秒自動關閉）',
-        cn: '兑换后点击按钮即可开启网络（10 秒自动关闭）',
-        en: 'Redeem and tap the button to enable network (auto-closes in 10s)'
+        hk: '每次至少需設定金幣，可一次兌換多份合併開啟（10 秒自動關閉）',
+        tw: '每次至少需設定金幣，可一次兌換多份合併開啟（10 秒自動關閉）',
+        cn: '每次至少需设定金币，可一次兑换多份合并开启（10 秒自动关闭）',
+        en: 'Redeem 1 or more units at once and tap to enable network (auto-closes in 10s)'
       },
       onRedeem: openNetworkUnlockModal
     });

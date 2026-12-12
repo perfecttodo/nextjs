@@ -194,20 +194,30 @@ PluginManager.define('reward_hub', (() => {
       } else {
         bodyHtml = '<div style="display:flex;flex-direction:column;gap:10px;">' +
           giftsList.map(g => {
-            const cost = Math.max(1, Number(typeof g.getCost === 'function' ? g.getCost() : 5) || 5);
-            const canAfford = coins >= cost;
+            const unitCost = Math.max(1, Number(typeof g.getCost === 'function' ? g.getCost() : 5) || 5);
+            const maxQty = g.allowMulti ? Math.max(1, Math.floor(coins / unitCost)) : 1;
+            const canAfford = coins >= unitCost;
             const gTitle = (g.titles && (g.titles[lang] || g.titles.hk || g.titles.en)) || g.id;
             const gDesc = (g.descs && (g.descs[lang] || g.descs.hk || g.descs.en)) || '';
+            const multiControlsHtml = (g.allowMulti && maxQty > 1)
+              ? '<div data-multi-box="' + g.id + '" data-unit-cost="' + unitCost + '" data-max-qty="' + maxQty + '" data-cur-qty="1" style="display:inline-flex;align-items:center;gap:4px;margin-top:6px;background:#FEF3C7;border:1px solid #F59E0B;border-radius:8px;padding:2px 6px;">' +
+                  '<button type="button" data-qty-act="dec" style="border:none;background:#F59E0B;color:#FFF;width:20px;height:20px;border-radius:5px;font-weight:900;cursor:pointer;line-height:1;">−</button>' +
+                  '<span data-qty-label style="font-size:12px;font-weight:900;color:#92400E;padding:0 5px;">1 ' + t('份', '份', 'x') + '</span>' +
+                  '<button type="button" data-qty-act="inc" style="border:none;background:#F59E0B;color:#FFF;width:20px;height:20px;border-radius:5px;font-weight:900;cursor:pointer;line-height:1;">+</button>' +
+                  '<button type="button" data-qty-act="max" style="border:none;background:#D97706;color:#FFF;padding:2px 6px;border-radius:5px;font-size:11px;font-weight:900;cursor:pointer;margin-left:2px;">' + t('最多', '最多', 'Max') + '(' + maxQty + ')</button>' +
+                '</div>'
+              : '';
             return '<div style="padding:12px;border-radius:14px;border:1.5px solid ' + (canAfford ? '#FDE68A' : '#E2E8F0') + ';background:' + (canAfford ? '#FFFBEB' : '#F8FAFC') + ';display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
               '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
                 '<div style="font-size:28px;flex-shrink:0;">' + (g.icon || '🎁') + '</div>' +
                 '<div style="min-width:0;">' +
                   '<div style="font-size:14px;font-weight:900;color:#1E293B;">' + gTitle + '</div>' +
                   '<div style="font-size:12px;color:#64748B;line-height:1.4;margin-top:2px;">' + gDesc + '</div>' +
+                  multiControlsHtml +
                 '</div>' +
               '</div>' +
-              '<button type="button" data-redeem-id="' + g.id + '" ' + (canAfford ? '' : 'disabled') + ' style="flex-shrink:0;padding:8px 13px;border-radius:11px;border:none;font-size:12px;font-weight:900;cursor:' + (canAfford ? 'pointer' : 'not-allowed') + ';background:' + (canAfford ? 'linear-gradient(135deg,#F59E0B,#D97706)' : '#CBD5E1') + ';color:#FFF;box-shadow:' + (canAfford ? '0 3px 10px rgba(217,119,6,0.28)' : 'none') + ';">' +
-                '🪙 ' + cost + ' ' + t('兌換', '兑换', 'Redeem') +
+              '<button type="button" data-redeem-id="' + g.id + '" data-redeem-qty="1" ' + (canAfford ? '' : 'disabled') + ' style="flex-shrink:0;padding:8px 13px;border-radius:11px;border:none;font-size:12px;font-weight:900;cursor:' + (canAfford ? 'pointer' : 'not-allowed') + ';background:' + (canAfford ? 'linear-gradient(135deg,#F59E0B,#D97706)' : '#CBD5E1') + ';color:#FFF;box-shadow:' + (canAfford ? '0 3px 10px rgba(217,119,6,0.28)' : 'none') + ';">' +
+                '🪙 <span data-btn-cost>' + unitCost + '</span> ' + t('兌換', '兑换', 'Redeem') +
               '</button>' +
             '</div>';
           }).join('') +
@@ -262,21 +272,54 @@ PluginManager.define('reward_hub', (() => {
       btn.addEventListener('click', () => renderHubModal(btn.dataset.rhTab));
     });
 
+    overlay.querySelectorAll('[data-multi-box]').forEach(box => {
+      const gid = box.dataset.multiBox;
+      const unitCost = Number(box.dataset.unitCost) || 1;
+      const maxQty = Number(box.dataset.maxQty) || 1;
+      const qtyLabel = box.querySelector('[data-qty-label]');
+      const redeemBtn = overlay.querySelector('[data-redeem-id="' + gid + '"]');
+      const costSpan = redeemBtn ? redeemBtn.querySelector('[data-btn-cost]') : null;
+
+      const updateQty = (nextQty) => {
+        const clamped = Math.max(1, Math.min(maxQty, nextQty));
+        box.dataset.curQty = String(clamped);
+        if (qtyLabel) qtyLabel.textContent = clamped + ' ' + t('份', '份', 'x');
+        if (redeemBtn) redeemBtn.dataset.redeemQty = String(clamped);
+        if (costSpan) costSpan.textContent = String(clamped * unitCost);
+      };
+
+      box.querySelectorAll('[data-qty-act]').forEach(actBtn => {
+        actBtn.addEventListener('click', () => {
+          const cur = Number(box.dataset.curQty) || 1;
+          const act = actBtn.dataset.qtyAct;
+          if (act === 'dec') updateQty(cur - 1);
+          else if (act === 'inc') updateQty(cur + 1);
+          else if (act === 'max') updateQty(maxQty);
+        });
+      });
+    });
+
     overlay.querySelectorAll('[data-redeem-id]').forEach(btn => {
       btn.addEventListener('click', () => {
         const gid = btn.dataset.redeemId;
         const gift = registeredGifts.get(gid);
         if (!gift) return;
-        const cost = Math.max(1, Number(typeof gift.getCost === 'function' ? gift.getCost() : 5) || 5);
+        const unitCost = Math.max(1, Number(typeof gift.getCost === 'function' ? gift.getCost() : 5) || 5);
+        const qty = gift.allowMulti ? Math.max(1, parseInt(btn.dataset.redeemQty || '1', 10) || 1) : 1;
+        const totalCoins = qty * unitCost;
         const gTitle = (gift.titles && (gift.titles[lang] || gift.titles.hk || gift.titles.en)) || gift.id;
-        if (!spendCoins(cost, t(`兌換禮物：${gTitle}`, `兑换礼物：${gTitle}`, `Redeemed: ${gTitle}`))) {
+        const logLabel = qty > 1
+          ? t(`兌換禮物：${gTitle} ×${qty}`, `兑换礼物：${gTitle} ×${qty}`, `Redeemed: ${gTitle} x${qty}`)
+          : t(`兌換禮物：${gTitle}`, `兑换礼物：${gTitle}`, `Redeemed: ${gTitle}`);
+
+        if (!spendCoins(totalCoins, logLabel)) {
           if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
             CustomUI.showToast(t('🪙 金幣不足，快去完成故事任務賺取金幣吧！', '🪙 金币不足，快去完成故事任务赚取金币吧！', '🪙 Not enough coins!'));
           }
           return;
         }
         closeHubModal();
-        if (typeof gift.onRedeem === 'function') gift.onRedeem();
+        if (typeof gift.onRedeem === 'function') gift.onRedeem({ qty, totalCoins, unitCost });
       });
     });
 
