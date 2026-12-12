@@ -2,6 +2,7 @@ const PluginManager = (() => {
 
   // ==================== 測驗母子插件一體化分組卡片（Unified Grouped Card） ====================
   function organizeQuizPluginTree() {
+    if (typeof organizeQuizPluginTreeForRewardHub === 'function') organizeQuizPluginTreeForRewardHub();
     const body = document.getElementById('adv-settings-body');
     if (!body) return;
 
@@ -165,7 +166,7 @@ const PluginManager = (() => {
         e.stopPropagation();
         const [tid, val] = b.dataset.grpOpt.split(':');
         const meta = itemsMeta.find(m => m.id === tid);
-        if (meta) { meta.setVal(val); organizeQuizPluginTree(); }
+        if (meta) { meta.setVal(val); organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }
       };
     });
 
@@ -184,7 +185,7 @@ const PluginManager = (() => {
         e.stopPropagation();
         const nextOn = localStorage.getItem('reading_quiz_bank_speak_v1') === 'false';
         localStorage.setItem('reading_quiz_bank_speak_v1', nextOn ? 'true' : 'false');
-        organizeQuizPluginTree();
+        organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub();
       };
     }
 
@@ -197,10 +198,166 @@ const PluginManager = (() => {
       };
     });
   }
+
+  function organizeQuizPluginTreeForRewardHub() {
+    const body = document.getElementById('adv-settings-body');
+    if (!body) return;
+
+    const parentBtn = body.querySelector('button[onclick*="reward_hub"]');
+    const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
+    if (!parentRow) return;
+
+    const childIds = ['daily_reward', 'gift_network_unlock'];
+    const childRows = [];
+    childIds.forEach(cid => {
+      const btn = body.querySelector('button[onclick*="' + cid + '"]');
+      const r = btn ? btn.closest('.setting-row') : null;
+      if (r) childRows.push({ id: cid, row: r, btn });
+    });
+    if (childRows.length === 0) return;
+
+    const parentOn = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('reward_hub') : true;
+    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
+    const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    const lang = (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    const t = (hk, cn, en) => lang === 'en' ? en : (lang === 'cn' ? cn : hk);
+
+    childRows.forEach(({ row }) => { row.style.display = 'none'; });
+    ['daily-reward-subopt', 'gift-network-subopt'].forEach(sid => {
+      const el = document.getElementById(sid);
+      if (el) el.style.display = 'none';
+    });
+
+    parentRow.style.marginBottom = '0';
+    parentRow.style.borderBottomLeftRadius = '0';
+    parentRow.style.borderBottomRightRadius = '0';
+    parentRow.style.borderBottom = 'none';
+
+    let groupBox = document.getElementById('reward-hub-children-tree-box');
+    if (!groupBox) {
+      groupBox = document.createElement('div');
+      groupBox.id = 'reward-hub-children-tree-box';
+      parentRow.insertAdjacentElement('afterend', groupBox);
+    }
+
+    const pStyle = getComputedStyle(parentRow);
+    const parentBg = (pStyle.backgroundColor && pStyle.backgroundColor !== 'rgba(0, 0, 0, 0)') ? pStyle.backgroundColor : '#FFFDF7';
+    const parentBorder = pStyle.borderColor || '#FDE68A';
+    groupBox.style.cssText = [
+      'margin: 0 0 12px 0',
+      'padding: 2px 14px 6px 14px',
+      'background: ' + parentBg,
+      'border: 1.5px solid ' + parentBorder,
+      'border-top: 1px dashed rgba(217, 119, 6, 0.25)',
+      'border-radius: 0 0 14px 14px',
+      'opacity: ' + (parentOn ? '1' : '0.55'),
+      'pointer-events: ' + (parentOn ? 'auto' : 'none')
+    ].join(';');
+
+    const getDrCfg = () => { try { return JSON.parse(localStorage.getItem('reading_daily_reward_cfg_v1') || '{}'); } catch { return {}; } };
+    const getNwCfg = () => { try { return JSON.parse(localStorage.getItem('reading_gift_network_cfg_v1') || '{}'); } catch { return {}; } };
+
+    const itemsMeta = [
+      {
+        id: 'daily_reward',
+        title: t('🎁 每日通關賺金幣', '🎁 每日通关赚金币', '🎁 Daily Coin Quest'),
+        getVal: () => String(getDrCfg().targetNew || 5),
+        setVal: (v) => {
+          const raw = getDrCfg();
+          raw.targetNew = Math.max(1, parseInt(v, 10) || 5);
+          try { localStorage.setItem('reading_daily_reward_cfg_v1', JSON.stringify(raw)); } catch {}
+          if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
+        },
+        opts: [
+          { v: '2', l: t('每日2關', '每日2关', '2/day') },
+          { v: '3', l: t('每日3關', '每日3关', '3/day') },
+          { v: '5', l: t('每日5關', '每日5关', '5/day') },
+          { v: '8', l: t('每日8關', '每日8关', '8/day') },
+          { v: '10', l: t('每日10關', '每日10关', '10/day') }
+        ],
+        getVal2: () => String(getDrCfg().rewardCoins || 3),
+        setVal2: (v) => {
+          const raw = getDrCfg();
+          raw.rewardCoins = Math.max(1, parseInt(v, 10) || 3);
+          try { localStorage.setItem('reading_daily_reward_cfg_v1', JSON.stringify(raw)); } catch {}
+        },
+        opts2: [
+          { v: '1', l: t('獎1金幣', '奖1金币', '+1 Coin') },
+          { v: '2', l: t('獎2金幣', '奖2金币', '+2 Coins') },
+          { v: '3', l: t('獎3金幣', '奖3金币', '+3 Coins') },
+          { v: '5', l: t('獎5金幣', '奖5金币', '+5 Coins') },
+          { v: '10', l: t('獎10金幣', '奖10金币', '+10 Coins') }
+        ]
+      },
+      {
+        id: 'gift_network_unlock',
+        title: t('🌐 網絡開啟（禮物）', '🌐 开启网络（礼物）', '🌐 Enable Network (Gift)'),
+        getVal: () => String(getNwCfg().costCoins || 5),
+        setVal: (v) => {
+          const raw = getNwCfg();
+          raw.costCoins = Math.max(1, parseInt(v, 10) || 5);
+          try { localStorage.setItem('reading_gift_network_cfg_v1', JSON.stringify(raw)); } catch {}
+        },
+        opts: [
+          { v: '3', l: t('需3金幣', '需3金币', '3 Coins') },
+          { v: '5', l: t('需5金幣', '需5金币', '5 Coins') },
+          { v: '8', l: t('需8金幣', '需8金币', '8 Coins') },
+          { v: '10', l: t('需10金幣', '需10金币', '10 Coins') },
+          { v: '15', l: t('需15金幣', '需15金币', '15 Coins') }
+        ]
+      }
+    ];
+
+    groupBox.innerHTML = itemsMeta.map((item, idx) => {
+      const enabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled(item.id) : true;
+      const curVal = item.getVal();
+      const optsHtml = item.opts.map(o => '<option value="' + o.v + '" ' + (curVal === o.v ? 'selected' : '') + '>' + o.l + '</option>').join('');
+      const opts2Html = item.opts2
+        ? '<select data-rh-subsel2="' + item.id + '" ' + (enabled && parentOn ? '' : 'disabled') + ' style="padding:2px 6px;border-radius:6px;border:1px solid #FDE68A;background:#FFF;color:#92400E;font-size:12px;font-weight:800;cursor:pointer;">' + item.opts2.map(o => '<option value="' + o.v + '" ' + (item.getVal2() === o.v ? 'selected' : '') + '>' + o.l + '</option>').join('') + '</select>'
+        : '';
+      const isLast = idx === itemsMeta.length - 1;
+      const borderB = isLast ? 'none' : '1px dashed rgba(217, 119, 6, 0.18)';
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0 7px 6px;border-bottom:' + borderB + ';">' +
+        '<div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">' +
+          '<span style="color:#D97706;font-weight:900;font-size:12px;">' + (isLast ? '└' : '├') + '</span>' +
+          '<span style="font-size:13px;font-weight:800;color:' + (enabled ? '#78350F' : '#94A3B8') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + item.title + '</span>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+          '<select data-rh-subsel="' + item.id + '" ' + (enabled && parentOn ? '' : 'disabled') + ' style="padding:2px 6px;border-radius:6px;border:1px solid #FDE68A;background:#FFF;color:#92400E;font-size:12px;font-weight:800;cursor:pointer;">' + optsHtml + '</select>' +
+          opts2Html +
+          '<button type="button" data-rh-subbtn="' + item.id + '" style="padding:4px 10px;border-radius:8px;border:none;font-size:12px;font-weight:900;cursor:pointer;background:' + (enabled ? '#16A34A' : '#E2E8F0') + ';color:' + (enabled ? '#FFF' : '#64748B') + ';">' +
+            (enabled ? t('已開啟', '已开启', 'ON') : t('已關閉', '已关闭', 'OFF')) +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    groupBox.querySelectorAll('[data-rh-subsel]').forEach(sel => {
+      sel.onchange = () => {
+        const meta = itemsMeta.find(m => m.id === sel.dataset.rhSubsel);
+        if (meta) meta.setVal(sel.value);
+      };
+    });
+
+    groupBox.querySelectorAll('[data-rh-subsel2]').forEach(sel => {
+      sel.onchange = () => {
+        const meta = itemsMeta.find(m => m.id === sel.dataset.rhSubsel2);
+        if (meta && meta.setVal2) meta.setVal2(sel.value);
+      };
+    });
+
+    groupBox.querySelectorAll('[data-rh-subbtn]').forEach(btn => {
+      btn.onclick = () => {
+        const cid = btn.dataset.rhSubbtn;
+        const found = childRows.find(c => c.id === cid);
+        if (found && found.btn) found.btn.click();
+      };
+    });
+  }
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
-  ['quiz_exam', 'story_progression', 'read_along', 'quiz_fill_blank', 'quiz_comprehension', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
+  ['quiz_exam', 'reward_hub', 'daily_reward', 'gift_network_unlock', 'story_progression', 'read_along', 'quiz_fill_blank', 'quiz_comprehension', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
     if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
       enabledMap[pid] = true;
     }
@@ -281,7 +438,7 @@ const PluginManager = (() => {
           entry.loadingPromise = null;
           enabledMap[id] = false;
           saveState();
-          renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
+          renderSettingsSection(); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
           if (!silent) getContext().showToast(`⚠️ 插件「${getTitle(entry.meta)}」載入失敗`);
           throw err;
         });
@@ -290,7 +447,7 @@ const PluginManager = (() => {
     } else if (entry.instance && typeof entry.instance.mount === 'function') {
       entry.instance.mount(getContext());
     }
-    renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
+    renderSettingsSection(); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
     if (!silent) getContext().showToast(`✅ 已啟用插件：${getTitle(entry.meta)}`);
   }
 
@@ -302,7 +459,7 @@ const PluginManager = (() => {
     if (entry.loaded && entry.instance && typeof entry.instance.unmount === 'function') {
       entry.instance.unmount(getContext());
     }
-    renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
+    renderSettingsSection(); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
     getContext().showToast(`⏹️ 已停用插件：${getTitle(entry.meta)}`);
   }
 
@@ -359,10 +516,10 @@ const PluginManager = (() => {
       hdr.onclick = () => {
         advSettingsExpanded = !advSettingsExpanded;
         localStorage.setItem('reading_adv_settings_open', advSettingsExpanded ? 'true' : 'false');
-        renderSettingsSection(); setTimeout(organizeQuizPluginTree, 10);
+        renderSettingsSection(); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
       };
     }
-    notifyHook('onSettingsRender'); setTimeout(organizeQuizPluginTree, 10);
+    notifyHook('onSettingsRender'); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
   }
 
   function notifyHook(hookName, payload) {

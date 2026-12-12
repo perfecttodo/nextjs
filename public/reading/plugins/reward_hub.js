@@ -1,0 +1,355 @@
+PluginManager.define('reward_hub', (() => {
+  'use strict';
+
+  const HUB_KEY = 'reading_reward_hub_v1';
+  const COLLAPSE_KEY = 'reading_reward_hub_collapsed_v1';
+  let isMounted = false;
+  let modalOpen = false;
+  let activeTab = 'gifts';
+  let pillCollapsed = localStorage.getItem(COLLAPSE_KEY) === 'true';
+
+  const registeredGifts = new Map();
+
+  const getBaseUid = () =>
+    (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember)
+      ? FamilyManager.getActiveMember().id
+      : 'kid_default';
+
+  const getLang = () => {
+    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
+    const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+  };
+
+  const t = (hk, cn, en) => {
+    const l = getLang();
+    return l === 'en' ? en : (l === 'cn' ? cn : hk);
+  };
+
+  function getStore() {
+    try { return JSON.parse(localStorage.getItem(HUB_KEY) || '{}'); } catch { const rhSettingsObserver = new MutationObserver(() => {
+    const body = document.getElementById('adv-settings-body');
+    if (body && body.querySelector("button[onclick*='reward_hub']")) {
+      applyHierarchyStyling();
+    }
+  });
+  if (document.body) {
+    rhSettingsObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  return {}; }
+  }
+
+  function saveStore(data) {
+    try { localStorage.setItem(HUB_KEY, JSON.stringify(data)); } catch {}
+  }
+
+  function getUserWallet(uid = getBaseUid()) {
+    const store = getStore();
+    if (!store[uid]) {
+      store[uid] = { coins: 0, logs: [], inventory: [] };
+      saveStore(store);
+    }
+    if (typeof store[uid].coins !== 'number') store[uid].coins = 0;
+    if (!Array.isArray(store[uid].logs)) store[uid].logs = [];
+    if (!Array.isArray(store[uid].inventory)) store[uid].inventory = [];
+    return { store, wallet: store[uid], uid };
+  }
+
+  function getCoins(uid = getBaseUid()) {
+    return getUserWallet(uid).wallet.coins;
+  }
+
+  function addCoins(amount, reasonText, uid = getBaseUid()) {
+    if (!isMounted) return getCoins(uid);
+    const val = Math.max(0, Math.round(Number(amount) || 0));
+    if (val <= 0) return getCoins(uid);
+    const { store, wallet } = getUserWallet(uid);
+    wallet.coins += val;
+    wallet.logs.unshift({
+      id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      delta: val,
+      reason: String(reasonText || t('獲得獎勵金幣', '获得奖励金币', 'Earned reward coins')),
+      ts: Date.now()
+    });
+    if (wallet.logs.length > 60) wallet.logs.length = 60;
+    saveStore(store);
+    renderFloatingPill();
+    if (modalOpen) renderHubModal();
+    window.dispatchEvent(new CustomEvent('reading:coins-changed', { detail: { uid, coins: wallet.coins, delta: val } }));
+    return wallet.coins;
+  }
+
+  function spendCoins(amount, reasonText, uid = getBaseUid()) {
+    if (!isMounted) return false;
+    const val = Math.max(0, Math.round(Number(amount) || 0));
+    const { store, wallet } = getUserWallet(uid);
+    if (wallet.coins < val) return false;
+    wallet.coins -= val;
+    wallet.logs.unshift({
+      id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      delta: -val,
+      reason: String(reasonText || t('兌換禮物消耗金幣', '兑换礼物消耗金币', 'Redeemed gift')),
+      ts: Date.now()
+    });
+    if (wallet.logs.length > 60) wallet.logs.length = 60;
+    saveStore(store);
+    renderFloatingPill();
+    if (modalOpen) renderHubModal();
+    window.dispatchEvent(new CustomEvent('reading:coins-changed', { detail: { uid, coins: wallet.coins, delta: -val } }));
+    return true;
+  }
+
+  function registerGift(def) {
+    if (!def || !def.id) return;
+    registeredGifts.set(def.id, Object.assign({
+      order: 50,
+      icon: '🎁',
+      getCost: () => 5,
+      isEnabled: () => true,
+      titles: { hk: def.id, cn: def.id, en: def.id },
+      descs: { hk: '', cn: '', en: '' },
+      onRedeem: null
+    }, def));
+    if (modalOpen) renderHubModal();
+  }
+
+  function unregisterGift(id) {
+    registeredGifts.delete(id);
+    if (modalOpen) renderHubModal();
+  }
+
+  function getChildSubPlugins() {
+    if (typeof PluginManager === 'undefined' || !PluginManager.registry) return [];
+    const list = [];
+    for (const [id, meta] of PluginManager.registry.entries()) {
+      if (meta && meta.parentPlugin === 'reward_hub') {
+        list.push(meta);
+      }
+    }
+    return list;
+  }
+
+  // 對齊「📝 故事綜合測驗（總控）」的層級呈現：直接為原生 .setting-row 加上樹狀縮排與父子連線
+  function applyHierarchyStyling() { window.dispatchEvent(new CustomEvent('reading:reward-hub-settings-rendered')); }
+
+  function setPillCollapsed(val) {
+    pillCollapsed = Boolean(val);
+    try { localStorage.setItem(COLLAPSE_KEY, pillCollapsed ? 'true' : 'false'); } catch {}
+    renderFloatingPill();
+  }
+
+  function closeHubModal() {
+    modalOpen = false;
+    document.getElementById('reward-hub-modal')?.remove();
+  }
+
+  function renderHubModal(defaultTab) {
+    if (!isMounted) return;
+    if (defaultTab) activeTab = defaultTab;
+    modalOpen = true;
+    document.getElementById('reward-hub-modal')?.remove();
+
+    const coins = getCoins();
+    const { wallet } = getUserWallet();
+    const lang = getLang();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'reward-hub-modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.52);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px;';
+
+    const giftsList = Array.from(registeredGifts.values())
+      .filter(g => !g.isEnabled || g.isEnabled())
+      .sort((a, b) => (a.order || 50) - (b.order || 50));
+
+    let bodyHtml = '';
+    if (activeTab === 'gifts') {
+      if (giftsList.length === 0) {
+        bodyHtml = '<div style="text-align:center;padding:24px;color:#64748B;font-size:13px;">' + t('暫無可兌換禮物，請在高級設定中啟用禮物子插件！', '暂无可兑换礼物，请在高级设定中启用礼物子插件！', 'No gifts available. Enable gift sub-plugins in Settings!') + '</div>';
+      } else {
+        bodyHtml = '<div style="display:flex;flex-direction:column;gap:10px;">' +
+          giftsList.map(g => {
+            const cost = Math.max(1, Number(typeof g.getCost === 'function' ? g.getCost() : 5) || 5);
+            const canAfford = coins >= cost;
+            const gTitle = (g.titles && (g.titles[lang] || g.titles.hk || g.titles.en)) || g.id;
+            const gDesc = (g.descs && (g.descs[lang] || g.descs.hk || g.descs.en)) || '';
+            return '<div style="padding:12px;border-radius:14px;border:1.5px solid ' + (canAfford ? '#FDE68A' : '#E2E8F0') + ';background:' + (canAfford ? '#FFFBEB' : '#F8FAFC') + ';display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
+              '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+                '<div style="font-size:28px;flex-shrink:0;">' + (g.icon || '🎁') + '</div>' +
+                '<div style="min-width:0;">' +
+                  '<div style="font-size:14px;font-weight:900;color:#1E293B;">' + gTitle + '</div>' +
+                  '<div style="font-size:12px;color:#64748B;line-height:1.4;margin-top:2px;">' + gDesc + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<button type="button" data-redeem-id="' + g.id + '" ' + (canAfford ? '' : 'disabled') + ' style="flex-shrink:0;padding:8px 13px;border-radius:11px;border:none;font-size:12px;font-weight:900;cursor:' + (canAfford ? 'pointer' : 'not-allowed') + ';background:' + (canAfford ? 'linear-gradient(135deg,#F59E0B,#D97706)' : '#CBD5E1') + ';color:#FFF;box-shadow:' + (canAfford ? '0 3px 10px rgba(217,119,6,0.28)' : 'none') + ';">' +
+                '🪙 ' + cost + ' ' + t('兌換', '兑换', 'Redeem') +
+              '</button>' +
+            '</div>';
+          }).join('') +
+        '</div>';
+      }
+    } else if (activeTab === 'quests') {
+      bodyHtml = '<div id="reward-hub-quests-slot"></div>';
+    } else {
+      if (wallet.logs.length === 0) {
+        bodyHtml = '<div style="text-align:center;padding:24px;color:#64748B;font-size:13px;">' + t('還沒有金幣收支紀錄，快去完成任務賺取金幣吧！', '还没有金币收支纪录，快去完成任务赚取金币吧！', 'No coin records yet. Complete quests to earn coins!') + '</div>';
+      } else {
+        bodyHtml = '<div style="display:flex;flex-direction:column;gap:6px;">' +
+          wallet.logs.slice(0, 25).map(item => {
+            const isPlus = item.delta > 0;
+            const dStr = new Date(item.ts).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+            return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;font-size:12px;">' +
+              '<div><div style="font-weight:700;color:#1E293B;">' + item.reason + '</div><div style="color:#94A3B8;font-size:11px;">' + dStr + '</div></div>' +
+              '<span style="font-weight:900;font-size:14px;color:' + (isPlus ? '#16A34A' : '#DC2626') + ';">' + (isPlus ? '+' : '') + item.delta + ' 🪙</span>' +
+            '</div>';
+          }).join('') +
+        '</div>';
+      }
+    }
+
+    overlay.innerHTML =
+      '<div style="background:#FFF;border-radius:20px;max-width:460px;width:100%;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 22px 55px rgba(0,0,0,0.24);">' +
+        '<div style="padding:14px 18px;background:linear-gradient(135deg,#FEF3C7,#FDE68A);border-bottom:1px solid #F59E0B;display:flex;justify-content:space-between;align-items:center;">' +
+          '<div>' +
+            '<strong style="font-size:16px;color:#92400E;">🪙 ' + t('獎賞與禮物兌換中心', '奖赏与礼物兑换中心', 'Reward & Gift Center') + '</strong>' +
+            '<div style="font-size:13px;font-weight:900;color:#B45309;margin-top:2px;">' + t('目前擁有金幣：', '目前拥有金币：', 'Current Coins: ') + '<span style="font-size:16px;color:#D97706;">' + coins + ' 🪙</span></div>' +
+          '</div>' +
+          '<button id="rhCloseModal" type="button" style="border:none;background:#F59E0B;color:#FFF;border-radius:9px;padding:5px 10px;font-weight:900;cursor:pointer;">✕</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;padding:10px 16px 0;background:#FFFBEB;border-bottom:1px solid #FDE68A;">' +
+          [
+            { id: 'gifts', label: '🎁 ' + t('禮物商店', '礼物商店', 'Gift Shop') },
+            { id: 'quests', label: '🚀 ' + t('賺金幣任務', '赚金币任务', 'Daily Quests') },
+            { id: 'logs', label: '📜 ' + t('金幣明細', '金币明细', 'Coin History') }
+          ].map(tb => {
+            const on = activeTab === tb.id;
+            return '<button type="button" data-rh-tab="' + tb.id + '" style="flex:1;padding:8px 6px;border:none;border-bottom:3px solid ' + (on ? '#D97706' : 'transparent') + ';background:transparent;color:' + (on ? '#92400E' : '#78716C') + ';font-size:13px;font-weight:900;cursor:pointer;">' + tb.label + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div style="padding:16px;overflow-y:auto;flex:1;">' + bodyHtml + '</div>' +
+      '</div>';
+
+    document.body.appendChild(overlay);
+    overlay.querySelector('#rhCloseModal')?.addEventListener('click', closeHubModal);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeHubModal(); });
+
+    overlay.querySelectorAll('[data-rh-tab]').forEach(btn => {
+      btn.addEventListener('click', () => renderHubModal(btn.dataset.rhTab));
+    });
+
+    overlay.querySelectorAll('[data-redeem-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const gid = btn.dataset.redeemId;
+        const gift = registeredGifts.get(gid);
+        if (!gift) return;
+        const cost = Math.max(1, Number(typeof gift.getCost === 'function' ? gift.getCost() : 5) || 5);
+        const gTitle = (gift.titles && (gift.titles[lang] || gift.titles.hk || gift.titles.en)) || gift.id;
+        if (!spendCoins(cost, t(`兌換禮物：${gTitle}`, `兑换礼物：${gTitle}`, `Redeemed: ${gTitle}`))) {
+          if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+            CustomUI.showToast(t('🪙 金幣不足，快去完成故事任務賺取金幣吧！', '🪙 金币不足，快去完成故事任务赚取金币吧！', '🪙 Not enough coins!'));
+          }
+          return;
+        }
+        closeHubModal();
+        if (typeof gift.onRedeem === 'function') gift.onRedeem();
+      });
+    });
+
+    if (activeTab === 'quests') {
+      const slot = overlay.querySelector('#reward-hub-quests-slot');
+      if (slot && window.DailyRewardSubPlugin && typeof window.DailyRewardSubPlugin.renderQuestSection === 'function' && (typeof PluginManager === 'undefined' || PluginManager.isEnabled('daily_reward'))) {
+        window.DailyRewardSubPlugin.renderQuestSection(slot);
+      } else if (slot) {
+        slot.innerHTML = '<div style="text-align:center;padding:20px;color:#64748B;font-size:13px;">' + t('請在高級設定中啟用「🎁 每日通關賺金幣任務」子插件', '请在高级设定中启用「🎁 每日通关赚金币任务」子插件', 'Enable Daily Pass Coin Quest sub-plugin in Settings') + '</div>';
+      }
+    }
+  }
+
+  function renderFloatingPill() {
+    let wrap = document.getElementById('reward-hub-pill');
+    if (!isMounted) {
+      if (wrap) wrap.remove();
+      return;
+    }
+    const coins = getCoins();
+    const dailyActive = (typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('daily_reward'));
+    const dailySummary = (dailyActive && window.DailyRewardSubPlugin && typeof window.DailyRewardSubPlugin.getBadgeText === 'function')
+      ? window.DailyRewardSubPlugin.getBadgeText()
+      : '';
+
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'reward-hub-pill';
+      document.body.appendChild(wrap);
+    }
+
+    const bgStyle = 'background:linear-gradient(135deg,#FFFBEB,#FEF3C7);color:#92400E;border:2px solid #F59E0B;';
+
+    if (pillCollapsed) {
+      wrap.style.cssText = 'position:fixed;right:0;bottom:22px;z-index:9990;display:inline-flex;align-items:center;border-radius:999px 0 0 999px;border-right:none !important;box-shadow:-3px 4px 14px rgba(0,0,0,0.16);overflow:hidden;transition:all .2s ease;' + bgStyle;
+      wrap.innerHTML = `
+        <button type="button" id="rh-pill-expand" title="${t('展開獎賞中心', '展开奖赏中心', 'Expand Reward Hub')}" style="border:none;background:transparent;color:inherit;padding:8px 10px 8px 12px;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+          <span style="font-size:14px;opacity:0.85;">‹</span>
+          <span>🪙</span>
+          <span>${coins}</span>
+        </button>
+      `;
+      wrap.querySelector('#rh-pill-expand').onclick = (e) => { e.stopPropagation(); setPillCollapsed(false); };
+    } else {
+      wrap.style.cssText = 'position:fixed;right:12px;bottom:22px;z-index:9990;display:inline-flex;align-items:center;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,0.16);overflow:hidden;transition:all .2s ease;' + bgStyle;
+      const label = dailySummary
+        ? `🪙 ${coins} · ${dailySummary}`
+        : `🪙 ${t('獎賞中心', '奖赏中心', 'Rewards')} · ${coins} ${t('金幣', '金币', 'Coins')}`;
+      wrap.innerHTML = `
+        <button type="button" id="rh-pill-main" style="border:none;background:transparent;color:inherit;padding:8px 10px 8px 14px;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+          ${label}
+        </button>
+        <button type="button" id="rh-pill-collapse" title="${t('收合至側邊', '收合至侧边', 'Hide to side')}" style="border:none;border-left:1px solid rgba(217,119,6,0.25);background:rgba(0,0,0,0.05);color:inherit;padding:8px 10px 8px 8px;font-size:14px;font-weight:900;cursor:pointer;line-height:1;">
+          ›
+        </button>
+      `;
+      wrap.querySelector('#rh-pill-main').onclick = () => renderHubModal();
+      wrap.querySelector('#rh-pill-collapse').onclick = (e) => { e.stopPropagation(); setPillCollapsed(true); };
+    }
+  }
+
+  window.RewardHub = {
+    isActive: () => isMounted,
+    getCoins,
+    addCoins,
+    spendCoins,
+    registerGift,
+    unregisterGift,
+    openModal: renderHubModal,
+    refreshPill: renderFloatingPill
+  };
+
+  function mount() {
+    if (isMounted) return;
+    isMounted = true;
+    window.addEventListener('reading:member-changed', renderFloatingPill);
+    renderFloatingPill();
+    applyHierarchyStyling();
+    window.dispatchEvent(new CustomEvent('reading:reward-hub-ready'));
+  }
+
+  function unmount() {
+    isMounted = false;
+    window.removeEventListener('reading:member-changed', renderFloatingPill);
+    closeHubModal();
+    document.getElementById('reward-hub-pill')?.remove();
+    applyHierarchyStyling();
+    window.dispatchEvent(new CustomEvent('reading:reward-hub-unmounted'));
+  }
+
+  return {
+    mount,
+    unmount,
+    onSettingsRender: applyHierarchyStyling,
+    onLangChange: () => {
+      renderFloatingPill();
+      applyHierarchyStyling();
+      if (modalOpen) renderHubModal();
+    }
+  };
+})());

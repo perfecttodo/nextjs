@@ -715,7 +715,53 @@ document.getElementById('btn-sound-fx')?.addEventListener('click', async () => {
 if (typeof PluginManager !== 'undefined') {
     PluginManager.registerMeta({ id: 'read_along', defaultEnabled: true, src: './plugins/read_along.js?v=1796995524', titles: { hk: '🎤 自己讀跟讀與錄音', tw: '🎤 自己讀跟讀與錄音', cn: '🎤 自己读跟读与录音', en: '🎤 Read-Along & Voice Recording' }, descs: { hk: '提供「提詞跟讀」與「語音識別跟讀」雙模式，錄音自動保存並參與闖關解鎖', tw: '提供「提詞跟讀」與「語音識別跟讀」雙模式，錄音自動保存並參與闖關解鎖', cn: '提供「提词跟读」与「语音识别跟读」双模式，录音自动保存并参与闯关解锁', en: 'Dual-mode Read Along (Prompted & Speech Match) with recording & progression' } });
   PluginManager.registerMeta({ id: 'story_progression', defaultEnabled: true, src: './plugins/story_progression.js?v=1796995524', titles: { hk: '🔒 故事順序闖關解鎖', tw: '🔒 故事順序闖關解鎖', cn: '🔒 故事顺序闯关解锁', en: '🔒 Sequential Story Unlock' }, descs: { hk: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', tw: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', cn: '完成前一个故事后才解锁下一个（支持按孩子独立记录进度）', en: 'Unlock stories sequentially after completing the previous one' } });
-    PluginManager.registerMeta({ id: 'daily_reward', src: './plugins/daily_reward.js?v=1796995524', titles: { hk: '🎁 每日通關獎勵', tw: '🎁 每日通關獎勵', cn: '🎁 每日通关奖励', en: '🎁 Daily Pass Reward' }, descs: { hk: '每日通過 N 關新故事即可獲得今日獎勵（預設 N=5）', tw: '每日通過 N 關新故事即可獲得今日獎勵（預設 N=5）', cn: '每日通过 N 关新故事即可获得今日奖励（默认 N=5）', en: 'Pass N new stories daily to unlock today\'s reward (default N=5)' } });
+  
+  PluginManager.registerMeta({ id: 'reward_hub', defaultEnabled: true, src: './plugins/reward_hub.js?v=1797044331', titles: { hk: '🪙 獎賞與禮物兌換中心（總控）', tw: '🪙 獎賞與禮物兌換中心（總控）', cn: '🪙 奖赏与礼物兑换中心（总控）', en: '🪙 Reward & Gift Hub (Master)' }, descs: { hk: '總控插件：記錄用戶獲得的獎賞金幣，並統籌所有獎賞與兌換禮物子插件', tw: '總控插件：記錄用戶獲得的獎賞金幣，並統籌所有獎賞與兌換禮物子插件', cn: '总控插件：记录用户获得的奖赏金币，并统筹所有奖赏与兑换礼物子插件', en: 'Master Plugin: tracks reward coins and manages all reward & gift sub-plugins' } });
+  PluginManager.registerMeta({ id: 'daily_reward', parentPlugin: 'reward_hub', defaultEnabled: true, src: './plugins/daily_reward.js?v=1797044331', titles: { hk: '🎁 每日通關賺金幣任務', tw: '🎁 每日通關賺金幣任務', cn: '🎁 每日通关赚金币任务', en: '🎁 Daily Pass Coin Quest' }, descs: { hk: '子插件（依賴「🪙 獎賞與禮物兌換中心」）：每日通過 N 關新故事即可獲得獎賞金幣（預設 5 關獎 3 金幣）', tw: '子插件（依賴「🪙 獎賞與禮物兌換中心」）：每日通過 N 關新故事即可獲得獎賞金幣（預設 5 關獎 3 金幣）', cn: '子插件（依赖「🪙 奖赏与礼物兑换中心」）：每日通过 N 关新故事即可获得奖赏金币（默认 5 关奖 3 金币）', en: 'Sub-plugin (Requires Reward & Gift Hub): pass N new stories daily to earn coins (default 5 stories = 3 coins)' } });
+  PluginManager.registerMeta({ id: 'gift_network_unlock', parentPlugin: 'reward_hub', defaultEnabled: true, src: './plugins/gift_network_unlock.js?v=1797044331', titles: { hk: '🌐 網絡開啟（兌換禮物）', tw: '🌐 網絡開啟（兌換禮物）', cn: '🌐 开启网络（兑换礼物）', en: '🌐 Enable Network (Gift)' }, descs: { hk: '子插件（依賴「🪙 獎賞與禮物兌換中心」）：消耗金幣兌換「開啟網路」按鈕視窗，倒數 10 秒自動關閉（預設 5 金幣）', tw: '子插件（依賴「🪙 獎賞與禮物兌換中心」）：消耗金幣兌換「開啟網路」按鈕視窗，倒數 10 秒自動關閉（預設 5 金幣）', cn: '子插件（依赖「🪙 奖赏与礼物兑换中心」）：消耗金币兑换「开启网络」按钮视窗，倒数 10 秒自动关闭（默认 5 金币）', en: 'Sub-plugin (Requires Reward & Gift Hub): spend coins to open the Enable Network window with 10s countdown (default 5 coins)' } });
+  /* REWARD_HUB_PARENT_DEPENDENCY_GUARD */
+  (() => {
+    if (typeof PluginManager === 'undefined') return;
+    const origIsEnabled = PluginManager.isEnabled ? PluginManager.isEnabled.bind(PluginManager) : null;
+    const origEnable = PluginManager.enable ? PluginManager.enable.bind(PluginManager) : null;
+    const origDisable = PluginManager.disable ? PluginManager.disable.bind(PluginManager) : null;
+
+    if (origIsEnabled) {
+      PluginManager.isEnabled = function(id) {
+        const selfOn = origIsEnabled(id);
+        if (!selfOn) return false;
+        const meta = PluginManager.registry ? PluginManager.registry.get(id) : null;
+        if (meta && meta.parentPlugin) {
+          return origIsEnabled(meta.parentPlugin);
+        }
+        return true;
+      };
+    }
+
+    if (origEnable) {
+      PluginManager.enable = async function(id) {
+        const meta = PluginManager.registry ? PluginManager.registry.get(id) : null;
+        if (meta && meta.parentPlugin && origIsEnabled && !origIsEnabled(meta.parentPlugin)) {
+          await origEnable(meta.parentPlugin);
+        }
+        return origEnable(id);
+      };
+    }
+
+    if (origDisable) {
+      PluginManager.disable = function(id) {
+        if (PluginManager.registry) {
+          for (const [childId, childMeta] of PluginManager.registry.entries()) {
+            if (childMeta && childMeta.parentPlugin === id && origIsEnabled && origIsEnabled(childId)) {
+              origDisable(childId);
+            }
+          }
+        }
+        const res = origDisable(id); if (id === 'reward_hub') { setTimeout(() => { const body = document.getElementById('adv-settings-body'); if (body) { ['daily_reward','gift_network_unlock'].forEach(cid => { const r = body.querySelector("button[onclick*='" + cid + "']")?.closest('.setting-row'); if (r) r.style.opacity = '0.68'; }); } }, 20); } return res;
+      };
+    }
+  })();
+  /* END_REWARD_HUB_PARENT_DEPENDENCY_GUARD */
   PluginManager.registerMeta({ id: 'attempt_quota', src: './plugins/attempt_quota.js?v=1796995524', titles: { hk: '🎯 學習次數上限與達標鎖定', tw: '🎯 學習次數上限與達標鎖定', cn: '🎯 学习次数上限与达标锁定', en: '🎯 Practice Attempt Limit' }, descs: { hk: '限制自己讀與測驗次數，達標後自動顯示已完成', tw: '限制自己讀與測驗次數，達標後自動顯示已完成', cn: '限制自己读与测验次数，达标后自动显示已完成', en: 'Limit Read Along & Quiz attempts and mark Done' } });
   PluginManager.registerMeta({ id: 'obs_cam_recorder', src: './plugins/obs_cam_recorder.js?v=1796995524', titles: { hk: '📹 攝像頭浮窗與 OBS 自動錄製', tw: '📹 攝像頭浮窗與 OBS 自動錄製', cn: '📹 摄像头浮窗与 OBS 自动录制', en: '📹 Camera PiP & OBS Auto-Record' }, descs: { hk: '右下角可拖放攝像頭預覽，自己讀或測驗時自動啟動 OBS 錄製並以用戶名+故事名保存', tw: '右下角可拖放攝像頭預覽，自己讀或測驗時自動啟動 OBS 錄製並以用戶名+故事名保存', cn: '右下角可拖放摄像头预览，自己读或测验时自动启动 OBS 录制并以用户名+故事名保存', en: 'Draggable PiP camera + auto OBS recording named User_Story' } });
         PluginManager.registerMeta({ id: 'quiz_comprehension', parentPlugin: 'quiz_exam', defaultEnabled: true, src: './plugins/quiz_comprehension.js?v=1796995524', titles: { hk: '🧠 故事理解與推理測驗', tw: '🧠 故事理解與推理測驗', cn: '🧠 故事理解与推理测验', en: '🧠 Story Comprehension Quiz' }, descs: { hk: '測驗子插件：透過劇情排順序、因果推理與破綻小偵探檢驗是否真正讀懂故事', tw: '測驗子插件：透過劇情排順序、因果推理與破綻小偵探檢驗是否真正讀懂故事', cn: '测验子插件：通过剧情排顺序、因果推理与破绽小侦探检验是否真正读懂故事', en: 'Quiz Sub-Plugin: test true comprehension via sequencing, cause-effect & detective checks' } });
