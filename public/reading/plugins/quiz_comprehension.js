@@ -280,7 +280,11 @@ PluginManager.define('quiz_comprehension', (() => {
           '<button type="button" id="qz-comp-retry" style="padding:7px 16px;border-radius:10px;border:none;background:#F59E0B;color:#FFF;font-weight:800;cursor:pointer;">🔄 ' + t('再挑戰一次', '再挑战一次', 'Try Again') + '</button>' +
         '</div>';
       host.querySelector('#qz-comp-retry').onclick = () => startQuiz();
-      window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total, mode: TASK_ID } }));
+      const passed = score >= 60 || rightCount >= total;
+      if (passed && window.QuizTaskRegistry && typeof window.QuizTaskRegistry.markDone === 'function') {
+        window.QuizTaskRegistry.markDone(TASK_ID);
+      }
+      window.dispatchEvent(new CustomEvent('reading:quiz-completed', { detail: { score, rightCount, total, mode: TASK_ID, passed } }));
       return;
     }
 
