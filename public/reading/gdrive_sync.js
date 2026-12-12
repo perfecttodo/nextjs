@@ -1,3 +1,65 @@
+window.ReadingBackupCodec = window.ReadingBackupCodec || {
+  SKIP_KEYS: new Set(['reading_adv_settings_open', 'reading_reward_hub_collapsed_v1']),
+  packForExport(rawMap) {
+    const cleanData = {};
+    const membersRaw = rawMap.reading_family_members_v1;
+    const memberIds = new Set();
+    try {
+      const mList = typeof membersRaw === 'string' ? JSON.parse(membersRaw) : membersRaw;
+      if (Array.isArray(mList)) mList.forEach(m => { if (m && m.id) memberIds.add(m.id); });
+    } catch {}
+    for (const [k, v] of Object.entries(rawMap || {})) {
+      if (!k.startsWith('reading_') || this.SKIP_KEYS.has(k) || v === null || v === undefined) continue;
+      let parsed = v;
+      if (typeof v === 'string' && (v.startsWith('{') || v.startsWith('['))) {
+        try { parsed = JSON.parse(v); } catch { parsed = v; }
+      }
+      if (k === 'reading_quiz_records_v1' && Array.isArray(parsed)) {
+        parsed = parsed.map(rec => {
+          if (!rec || typeof rec !== 'object') return rec;
+          const copy = Object.assign({}, rec);
+          if (copy.learnerId && memberIds.has(copy.learnerId)) delete copy.learnerName;
+          return copy;
+        });
+      }
+      cleanData[k] = parsed;
+    }
+    return {
+      _meta: { schema: 2, app: 'reading', exportedAt: new Date().toISOString() },
+      localStorage: cleanData
+    };
+  },
+  unpackForImport(payload) {
+    const src = (payload && typeof payload.localStorage === 'object') ? payload.localStorage : payload;
+    if (!src || typeof src !== 'object') return {};
+    const memberMap = new Map();
+    try {
+      const mRaw = src.reading_family_members_v1;
+      const mList = typeof mRaw === 'string' ? JSON.parse(mRaw) : mRaw;
+      if (Array.isArray(mList)) {
+        mList.forEach(m => {
+          if (m && m.id) memberMap.set(m.id, ((m.avatar || '') + ' ' + (m.name || '')).trim());
+        });
+      }
+    } catch {}
+    const flatStrings = {};
+    for (const [k, v] of Object.entries(src)) {
+      if (!k.startsWith('reading_') || v === null || v === undefined) continue;
+      let val = v;
+      if (k === 'reading_quiz_records_v1' && Array.isArray(val)) {
+        val = val.map(rec => {
+          if (rec && rec.learnerId && !rec.learnerName && memberMap.has(rec.learnerId)) {
+            return Object.assign({}, rec, { learnerName: memberMap.get(rec.learnerId) });
+          }
+          return rec;
+        });
+      }
+      flatStrings[k] = typeof val === 'string' ? val : JSON.stringify(val);
+    }
+    return flatStrings;
+  }
+};
+
 const GDriveSync = (() => {
   const STORAGE_KEY = "reading_gdrive_cfg_v2";
   const GIS_SCRIPT_URL = "https://accounts.google.com/gsi/client";

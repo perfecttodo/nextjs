@@ -30,14 +30,24 @@ PluginManager.define('data_migration', (() => {
   }
 
   function collectLocalStorageData() {
-    const kv = {};
+    const rawMap = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith('reading_')) {
-        kv[k] = localStorage.getItem(k);
-      }
+      if (k && k.startsWith('reading_')) rawMap[k] = localStorage.getItem(k);
     }
-    return kv;
+    if (window.ReadingBackupCodec && typeof window.ReadingBackupCodec.packForExport === 'function') {
+      return window.ReadingBackupCodec.packForExport(rawMap).localStorage;
+    }
+    const skipKeys = new Set(['reading_adv_settings_open', 'reading_reward_hub_collapsed_v1']);
+    const cleanData = {};
+    for (const [k, v] of Object.entries(rawMap)) {
+      if (skipKeys.has(k) || v === null || v === undefined) continue;
+      if (typeof v === 'string' && (v.startsWith('{') || v.startsWith('['))) {
+        try { cleanData[k] = JSON.parse(v); continue; } catch {}
+      }
+      cleanData[k] = v;
+    }
+    return cleanData;
   }
 
   async function handleExport(includeAudio = false) {
@@ -58,7 +68,7 @@ PluginManager.define('data_migration', (() => {
           }
         }
       }
-      const payload = { app: 'kids-story-reader', version: 1, exportedAt: new Date().toISOString(), includeAudio, localStorage: kv, recordings };
+      const payload = { app: 'kids-story-reader', version: 2, exportedAt: new Date().toISOString(), includeAudio, localStorage: kv, recordings };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -137,7 +147,23 @@ PluginManager.define('data_migration', (() => {
         if (ek && ek.startsWith('reading_')) existingReadingKeys.push(ek);
       }
       existingReadingKeys.forEach(ek => localStorage.removeItem(ek));
-      kvKeys.forEach(k => { if (k.startsWith('reading_') && data.localStorage[k] !== null) localStorage.setItem(k, data.localStorage[k]); });
+      const unpackedKv = (window.ReadingBackupCodec && typeof window.ReadingBackupCodec.unpackForImport === 'function')
+        ? window.ReadingBackupCodec.unpackForImport(data.localStorage)
+        : null;
+      if (unpackedKv) {
+        Object.entries(unpackedKv).forEach(([k, valStr]) => {
+          if (k.startsWith('reading_') && valStr !== null && valStr !== undefined) {
+            localStorage.setItem(k, valStr);
+          }
+        });
+      } else {
+        kvKeys.forEach(k => {
+          const rawVal = data.localStorage[k];
+          if (k.startsWith('reading_') && rawVal !== null && rawVal !== undefined) {
+            localStorage.setItem(k, typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal));
+          }
+        });
+      }
       if (recCount > 0) await restoreRecordingsToIndexedDB(data.recordings);
       if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('stage_clear', true);
       if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🎉 數據導入成功！即將自動刷新頁面...', '🎉 数据导入成功！即将自动刷新页面...', '🎉 Imported! Reloading...'));
