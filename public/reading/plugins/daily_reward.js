@@ -215,7 +215,7 @@ PluginManager.define('daily_reward', (() => {
           '<strong style="font-size:14px;color:#0F172A;">🚀 ' + t(`任務一：每日通過 ${cfg.targetNew} 關新故事`, `任务一：每日通过 ${cfg.targetNew} 关新故事`, `Quest 1: Pass ${cfg.targetNew} New Stories`) + '</strong>' +
           '<span style="font-size:13px;font-weight:900;color:' + (task1Done ? '#16A34A' : '#D97706') + ';">' + Math.min(newDone, cfg.targetNew) + ' / ' + cfg.targetNew + '</span>' +
         '</div>' +
-        '<div style="font-size:12px;font-weight:800;color:#B45309;margin-bottom:7px;">🎁 ' + t(`完成獎賞：${cfg.rewardCoins} 枚金幣 <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face">$</span></span>`, `完成奖赏：${cfg.rewardCoins} 枚金币 <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face">$</span></span>`, `Reward: ${cfg.rewardCoins} Coins <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face">$</span></span>`) + '</div>' +
+        '<div style="font-size:12px;font-weight:800;color:#B45309;margin-bottom:7px;">🎁 ' + t(`完成獎賞：${cfg.rewardCoins} 枚金幣 <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span>`, `完成奖赏：${cfg.rewardCoins} 枚金币 <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span>`, `Reward: ${cfg.rewardCoins} Coins <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span>`) + '</div>' +
         '<div style="height:8px;border-radius:99px;background:#E2E8F0;overflow:hidden;">' +
           '<div style="height:100%;width:' + Math.min(100, Math.round((newDone / Math.max(1, cfg.targetNew)) * 100)) + '%;background:' + (task1Done ? '#16A34A' : '#F59E0B') + ';transition:width .3s;"></div>' +
         '</div>' +
@@ -231,7 +231,7 @@ PluginManager.define('daily_reward', (() => {
           '<span style="font-size:13px;font-weight:900;color:#2563EB;">' + (task1Done ? `${curCycleMod} / ${cfg.bonusEveryN}` : t('未解鎖', '未解锁', 'Locked')) + '</span>' +
         '</div>' +
         '<div style="font-size:12px;font-weight:800;color:#1D4ED8;margin-bottom:7px;">' +
-          '<span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face">$</span></span> ' + t(`每輪獎賞：${cfg.bonusRewardCoins} 枚金幣（今日已獲 ${rec.bonusCyclesClaimed} 輪 = ${rec.bonusCyclesClaimed * cfg.bonusRewardCoins} 金幣）`, `每轮奖赏：${cfg.bonusRewardCoins} 枚金币（今日已获 ${rec.bonusCyclesClaimed} 轮 = ${rec.bonusCyclesClaimed * cfg.bonusRewardCoins} 金币）`, `+${cfg.bonusRewardCoins} Coin(s)/loop (Claimed ${rec.bonusCyclesClaimed}x)`) +
+          '<span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span> ' + t(`每輪獎賞：${cfg.bonusRewardCoins} 枚金幣（今日已獲 ${rec.bonusCyclesClaimed} 輪 = ${rec.bonusCyclesClaimed * cfg.bonusRewardCoins} 金幣）`, `每轮奖赏：${cfg.bonusRewardCoins} 枚金币（今日已获 ${rec.bonusCyclesClaimed} 轮 = ${rec.bonusCyclesClaimed * cfg.bonusRewardCoins} 金币）`, `+${cfg.bonusRewardCoins} Coin(s)/loop (Claimed ${rec.bonusCyclesClaimed}x)`) +
         '</div>' +
         '<div style="height:8px;border-radius:99px;background:#DBEAFE;overflow:hidden;">' +
           '<div style="height:100%;width:' + (task1Done ? Math.round((curCycleMod / Math.max(1, cfg.bonusEveryN)) * 100) : 0) + '%;background:#2563EB;transition:width .3s;"></div>' +

@@ -108,13 +108,13 @@ PluginManager.define('daily_checkin', (() => {
           '<div style="font-size:12px;color:#B45309;margin-top:2px;">' +
             (claimed
               ? t('今日已領取每日簽到金幣，明天記得再來喔！', '今日已领取每日签到金币，明天记得再来喔！', 'Claimed today! Come back tomorrow!')
-              : t(`每天點擊即可免費領取 ${cfg.dailyCoins} 枚金幣 <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face">$</span></span>`, `每天点击即可免费领取 ${cfg.dailyCoins} 枚金币 <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face">$</span></span>`, `Tap to claim ${cfg.dailyCoins} free Coin(s) today <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face">$</span></span>`)) +
+              : t(`每天點擊即可免費領取 ${cfg.dailyCoins} 枚金幣 <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span>`, `每天点击即可免费领取 ${cfg.dailyCoins} 枚金币 <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span>`, `Tap to claim ${cfg.dailyCoins} free Coin(s) today <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span>`)) +
           '</div>' +
         '</div>' +
         '<button type="button" id="dci-claim-btn" ' + (claimed ? 'disabled' : '') + ' style="flex-shrink:0;padding:9px 14px;border-radius:11px;border:none;font-size:13px;font-weight:900;cursor:' + (claimed ? 'default' : 'pointer') + ';background:' + (claimed ? '#DCFCE7' : 'linear-gradient(135deg,#F59E0B,#D97706)') + ';color:' + (claimed ? '#15803D' : '#FFF') + ';box-shadow:' + (claimed ? 'none' : '0 3px 10px rgba(217,119,6,0.3)') + ';">' +
           (claimed
             ? '✅ ' + t('已領取', '已领取', 'Claimed')
-            : '<span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face">$</span></span> ' + t(`領取 ${cfg.dailyCoins} 金幣`, `领取 ${cfg.dailyCoins} 金币`, `Claim ${cfg.dailyCoins}`)) +
+            : '<span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span> ' + t(`領取 ${cfg.dailyCoins} 金幣`, `领取 ${cfg.dailyCoins} 金币`, `Claim ${cfg.dailyCoins}`)) +
         '</button>' +
       '</div>';
 
