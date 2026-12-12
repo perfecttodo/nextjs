@@ -3,6 +3,130 @@ PluginManager.define('reward_hub', (() => {
 
   const HUB_KEY = 'reading_reward_hub_v1';
   const COLLAPSE_KEY = 'reading_reward_hub_collapsed_v1';
+  const POS_KEY = 'reading_reward_hub_pos_v1';
+  let isDraggingPill = false;
+  let justDraggedPill = false;
+
+  function getSavedPillPos() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+      if (raw && typeof raw.left === 'number' && typeof raw.top === 'number') return raw;
+    } catch {}
+    return null;
+  }
+
+  function savePillPos(left, top) {
+    try { localStorage.setItem(POS_KEY, JSON.stringify({ left: Math.round(left), top: Math.round(top) })); } catch {}
+  }
+
+  function clampPillPos(wrap, left, top) {
+    const rect = wrap.getBoundingClientRect();
+    const w = rect.width || 160;
+    const h = rect.height || 40;
+    const maxL = Math.max(4, window.innerWidth - w - 4);
+    const maxT = Math.max(4, window.innerHeight - h - 4);
+    return {
+      left: Math.max(4, Math.min(maxL, left)),
+      top: Math.max(4, Math.min(maxT, top))
+    };
+  }
+
+  function applyPillPosition(wrap) {
+    const saved = getSavedPillPos();
+    if (pillCollapsed) {
+      const topVal = saved ? Math.max(8, Math.min(window.innerHeight - 48, saved.top)) : Math.max(8, window.innerHeight - 116);
+      wrap.style.left = 'auto';
+      wrap.style.right = '0px';
+      wrap.style.bottom = 'auto';
+      wrap.style.top = topVal + 'px';
+      return;
+    }
+    if (saved) {
+      const clamped = clampPillPos(wrap, saved.left, saved.top);
+      wrap.style.right = 'auto';
+      wrap.style.bottom = 'auto';
+      wrap.style.left = clamped.left + 'px';
+      wrap.style.top = clamped.top + 'px';
+    } else {
+      wrap.style.left = 'auto';
+      wrap.style.top = 'auto';
+      wrap.style.right = '12px';
+      wrap.style.bottom = '76px';
+    }
+  }
+
+  function bindPillDrag(wrap) {
+    if (wrap.dataset.dragBound === '1') return;
+    wrap.dataset.dragBound = '1';
+
+    let startX = 0, startY = 0, origLeft = 0, origTop = 0, moved = false;
+
+    const onDown = (clientX, clientY) => {
+      const rect = wrap.getBoundingClientRect();
+      startX = clientX;
+      startY = clientY;
+      origLeft = rect.left;
+      origTop = rect.top;
+      moved = false;
+      isDraggingPill = true;
+    };
+
+    const onMove = (clientX, clientY, e) => {
+      if (!isDraggingPill) return;
+      const dx = clientX - startX;
+      const dy = clientY - startY;
+      if (!moved && Math.hypot(dx, dy) < 6) return;
+      moved = true;
+      justDraggedPill = true;
+      if (e && e.cancelable) e.preventDefault();
+
+      if (pillCollapsed) {
+        // 收合狀態下僅允許上下調整高度並保持靠右邊緣
+        const nextTop = Math.max(4, Math.min(window.innerHeight - 44, origTop + dy));
+        wrap.style.right = '0px';
+        wrap.style.left = 'auto';
+        wrap.style.bottom = 'auto';
+        wrap.style.top = nextTop + 'px';
+      } else {
+        const clamped = clampPillPos(wrap, origLeft + dx, origTop + dy);
+        wrap.style.right = 'auto';
+        wrap.style.bottom = 'auto';
+        wrap.style.left = clamped.left + 'px';
+        wrap.style.top = clamped.top + 'px';
+      }
+    };
+
+    const onUp = () => {
+      if (!isDraggingPill) return;
+      isDraggingPill = false;
+      if (moved) {
+        const rect = wrap.getBoundingClientRect();
+        const prev = getSavedPillPos();
+        savePillPos(pillCollapsed ? (prev ? prev.left : window.innerWidth - 190) : rect.left, rect.top);
+        setTimeout(() => { justDraggedPill = false; }, 120);
+      } else {
+        justDraggedPill = false;
+      }
+    };
+
+    wrap.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      onDown(e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY, e));
+    window.addEventListener('mouseup', onUp);
+
+    wrap.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      onDown(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (!isDraggingPill || !e.touches || e.touches.length !== 1) return;
+      onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+    }, { passive: false });
+    window.addEventListener('touchend', onUp);
+    window.addEventListener('resize', () => applyPillPosition(wrap));
+  }
   let isMounted = false;
   let modalOpen = false;
   let activeTab = 'gifts';
@@ -41,7 +165,7 @@ PluginManager.define('reward_hub', (() => {
     window.__rhGlobalCaptureBound = true;
     document.addEventListener('click', (e) => {
       const pill = e.target && e.target.closest ? e.target.closest('#reward-hub-pill') : null;
-      if (!pill) return;
+      if (!pill || justDraggedPill) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.target.closest('#rh-pill-collapse')) {
@@ -363,7 +487,7 @@ PluginManager.define('reward_hub', (() => {
       document.body.appendChild(wrap);
     }
 
-    const bgStyle = 'background:linear-gradient(135deg,#FFFBEB,#FEF3C7);color:#92400E;border:2px solid #F59E0B;pointer-events:auto;';
+    const bgStyle = 'background:linear-gradient(135deg,#FFFBEB,#FEF3C7);color:#92400E;border:2px solid #F59E0B;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;';
 
     if (pillCollapsed) {
       wrap.style.cssText = 'position:fixed;right:0;bottom:76px;z-index:10050;display:inline-flex;align-items:center;border-radius:999px 0 0 999px;border-right:none !important;box-shadow:-3px 4px 14px rgba(0,0,0,0.2);overflow:hidden;transition:all .2s ease;' + bgStyle;
@@ -376,6 +500,7 @@ PluginManager.define('reward_hub', (() => {
       `;
       wrap.onclick = (e) => {
         e.stopPropagation();
+        if (justDraggedPill) return;
         setPillCollapsed(false);
       };
     } else {
@@ -393,6 +518,7 @@ PluginManager.define('reward_hub', (() => {
       `;
       wrap.onclick = (e) => {
         e.stopPropagation();
+        if (justDraggedPill) return;
         if (e.target && e.target.closest && e.target.closest('#rh-pill-collapse')) {
           setPillCollapsed(true);
         } else {
@@ -400,6 +526,8 @@ PluginManager.define('reward_hub', (() => {
         }
       };
     }
+    bindPillDrag(wrap);
+    applyPillPosition(wrap);
   }
 
   window.RewardHub = {
