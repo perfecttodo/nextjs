@@ -30,22 +30,53 @@ PluginManager.define('data_migration', (() => {
   }
 
   function collectLocalStorageData() {
+    const skipKeys = new Set(['reading_adv_settings_open', 'reading_reward_hub_collapsed_v1']);
     const rawMap = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith('reading_')) rawMap[k] = localStorage.getItem(k);
+      if (k && k.startsWith('reading_') && !skipKeys.has(k)) {
+        rawMap[k] = localStorage.getItem(k);
+      }
     }
-    if (window.ReadingBackupCodec && typeof window.ReadingBackupCodec.packForExport === 'function') {
-      return window.ReadingBackupCodec.packForExport(rawMap).localStorage;
-    }
-    const skipKeys = new Set(['reading_adv_settings_open', 'reading_reward_hub_collapsed_v1']);
+
+    const memberIds = new Set();
+    try {
+      const mList = JSON.parse(rawMap.reading_family_members_v1 || '[]');
+      if (Array.isArray(mList)) mList.forEach(m => { if (m && m.id) memberIds.add(m.id); });
+    } catch {}
+
+    const storyIds = new Set(Array.isArray(window.allStories) ? window.allStories.map(s => s && s.id).filter(Boolean) : []);
+
     const cleanData = {};
     for (const [k, v] of Object.entries(rawMap)) {
-      if (skipKeys.has(k) || v === null || v === undefined) continue;
+      if (v === null || v === undefined) continue;
+      let parsed = v;
       if (typeof v === 'string' && (v.startsWith('{') || v.startsWith('['))) {
-        try { cleanData[k] = JSON.parse(v); continue; } catch {}
+        try { parsed = JSON.parse(v); } catch { parsed = v; }
       }
-      cleanData[k] = v;
+      if (k === 'reading_quiz_records_v1' && Array.isArray(parsed)) {
+        parsed = parsed.map(rec => {
+          if (!rec || typeof rec !== 'object') return rec;
+          const copy = Object.assign({}, rec);
+          // 1. 清理重複頭像（如 "👦 👦 王文" -> "👦 王文"）；若成員在名單內或名為預設結構則省略 learnerName
+          if (typeof copy.learnerName === 'string') {
+            copy.learnerName = copy.learnerName.replace(/^(\S+)\s+\1\s+/, '$1 ');
+          }
+          if (copy.learnerId && memberIds.has(copy.learnerId)) {
+            delete copy.learnerName;
+          }
+          // 2. 若 storyId 存在於故事庫中，省略重複的 storyTitle（匯入時自動補回）
+          if (copy.storyId && (storyIds.size === 0 || storyIds.has(copy.storyId))) {
+            delete copy.storyTitle;
+          }
+          // 3. 若 id 已包含時間戳，省略重複的 createdAt
+          if (typeof copy.id === 'string' && copy.id.startsWith('qz_') && Number(copy.id.slice(3)) === copy.createdAt) {
+            delete copy.createdAt;
+          }
+          return copy;
+        });
+      }
+      cleanData[k] = parsed;
     }
     return cleanData;
   }
@@ -69,7 +100,15 @@ PluginManager.define('data_migration', (() => {
         }
       }
       const payload = { app: 'kids-story-reader', version: 2, exportedAt: new Date().toISOString(), includeAudio, localStorage: kv, recordings };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      let jsonStr = JSON.stringify(payload, null, 2);
+      jsonStr = jsonStr.replace(/"reading_quiz_records_v1":\s*\[([\s\S]*?)\n\s*\]/, (m, inner) => {
+        try {
+          const arr = JSON.parse('[' + inner + ']');
+          if (!Array.isArray(arr) || arr.length === 0) return '"reading_quiz_records_v1": []';
+          return '"reading_quiz_records_v1": [\n      ' + arr.map(item => JSON.stringify(item)).join(',\n      ') + '\n    ]';
+        } catch { return m; }
+      });
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -147,23 +186,57 @@ PluginManager.define('data_migration', (() => {
         if (ek && ek.startsWith('reading_')) existingReadingKeys.push(ek);
       }
       existingReadingKeys.forEach(ek => localStorage.removeItem(ek));
-      const unpackedKv = (window.ReadingBackupCodec && typeof window.ReadingBackupCodec.unpackForImport === 'function')
-        ? window.ReadingBackupCodec.unpackForImport(data.localStorage)
-        : null;
-      if (unpackedKv) {
-        Object.entries(unpackedKv).forEach(([k, valStr]) => {
-          if (k.startsWith('reading_') && valStr !== null && valStr !== undefined) {
-            localStorage.setItem(k, valStr);
-          }
-        });
-      } else {
-        kvKeys.forEach(k => {
-          const rawVal = data.localStorage[k];
-          if (k.startsWith('reading_') && rawVal !== null && rawVal !== undefined) {
-            localStorage.setItem(k, typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal));
+      const memberMap = new Map();
+      try {
+        const mRaw = data.localStorage.reading_family_members_v1;
+        const mList = typeof mRaw === 'string' ? JSON.parse(mRaw) : mRaw;
+        if (Array.isArray(mList)) {
+          mList.forEach(m => {
+            if (m && m.id) {
+              const av = (m.avatar || '').trim();
+              const nm = (m.name || '').trim();
+              const full = (av && !nm.startsWith(av)) ? (av + ' ' + nm) : (nm || av);
+              memberMap.set(m.id, full.trim());
+            }
+          });
+        }
+      } catch {}
+
+      const storyTitleMap = new Map();
+      if (Array.isArray(window.allStories)) {
+        window.allStories.forEach(s => {
+          if (s && s.id) {
+            const title = (s.titles && (s.titles.hk || s.titles.tw || s.titles.cn || s.titles.en)) || s.title || s.id;
+            storyTitleMap.set(s.id, title);
           }
         });
       }
+
+      kvKeys.forEach(k => {
+        let rawVal = data.localStorage[k];
+        if (!k.startsWith('reading_') || rawVal === null || rawVal === undefined) return;
+        if (k === 'reading_quiz_records_v1' && Array.isArray(rawVal)) {
+          rawVal = rawVal.map(rec => {
+            if (!rec || typeof rec !== 'object') return rec;
+            const restored = Object.assign({}, rec);
+            if (typeof restored.learnerName === 'string') {
+              restored.learnerName = restored.learnerName.replace(/^(\S+)\s+\1\s+/, '$1 ');
+            }
+            if (restored.learnerId && !restored.learnerName && memberMap.has(restored.learnerId)) {
+              restored.learnerName = memberMap.get(restored.learnerId);
+            }
+            if (restored.storyId && !restored.storyTitle) {
+              restored.storyTitle = storyTitleMap.get(restored.storyId) || restored.storyId;
+            }
+            if (!restored.createdAt && typeof restored.id === 'string' && restored.id.startsWith('qz_')) {
+              const ts = Number(restored.id.slice(3));
+              if (Number.isFinite(ts) && ts > 0) restored.createdAt = ts;
+            }
+            return restored;
+          });
+        }
+        localStorage.setItem(k, typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal));
+      });
       if (recCount > 0) await restoreRecordingsToIndexedDB(data.recordings);
       if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('stage_clear', true);
       if (typeof CustomUI !== 'undefined') CustomUI.showToast(t('🎉 數據導入成功！即將自動刷新頁面...', '🎉 数据导入成功！即将自动刷新页面...', '🎉 Imported! Reloading...'));
