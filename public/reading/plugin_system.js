@@ -1,3 +1,84 @@
+
+  // 統一的已練字詞儲存管理器（合併碎片鍵 + 按家庭成員隔離 + 過濾無意義虛詞）
+  window.QuizSeenStore = window.QuizSeenStore || (() => {
+    const V2_KEY = 'reading_quiz_seen_history_v2';
+    const STOP_WORDS = new Set(['的', '了', '和', '也', '時', '时', '就', '在', '是', '有', '這', '这', '那', '著', '着', '過', '过', '呢', '吧', '嗎', '吗', '啊', '呀', '與', '与', '及']);
+
+    const getUid = () => (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember)
+      ? FamilyManager.getActiveMember().id
+      : 'kid_default';
+
+    function loadAll() {
+      try { return JSON.parse(localStorage.getItem(V2_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveAll(data) {
+      try { localStorage.setItem(V2_KEY, JSON.stringify(data)); } catch {}
+    }
+
+    // 自動將舊版零散 reading_qam_seen_* 與 reading_hw_seen_* 遷移至目前成員名下並清理舊鍵
+    function migrateLegacyKeys() {
+      try {
+        const keysToRemove = [];
+        const all = loadAll();
+        const uid = getUid();
+        if (!all[uid]) all[uid] = { qam: {}, hw: {} };
+
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k) continue;
+          if (k.startsWith('reading_qam_seen_')) {
+            const subKey = k.replace('reading_qam_seen_', '');
+            const arr = JSON.parse(localStorage.getItem(k) || '[]');
+            if (Array.isArray(arr)) {
+              const cleaned = arr.filter(w => w && !STOP_WORDS.has(String(w).trim()));
+              all[uid].qam[subKey] = Array.from(new Set([...(all[uid].qam[subKey] || []), ...cleaned]));
+            }
+            keysToRemove.push(k);
+          } else if (k.startsWith('reading_hw_seen_')) {
+            const subKey = k.replace('reading_hw_seen_', '');
+            const arr = JSON.parse(localStorage.getItem(k) || '[]');
+            if (Array.isArray(arr)) {
+              const cleaned = arr.filter(w => w && !STOP_WORDS.has(String(w).trim()));
+              all[uid].hw[subKey] = Array.from(new Set([...(all[uid].hw[subKey] || []), ...cleaned]));
+            }
+            keysToRemove.push(k);
+          }
+        }
+        if (keysToRemove.length > 0) {
+          saveAll(all);
+          keysToRemove.forEach(k => localStorage.removeItem(k));
+        }
+      } catch {}
+    }
+
+    migrateLegacyKeys();
+
+    return {
+      getSeen(category, subKey) {
+        const all = loadAll();
+        const uid = getUid();
+        return (all[uid] && all[uid][category] && Array.isArray(all[uid][category][subKey]))
+          ? all[uid][category][subKey]
+          : [];
+      },
+      setSeen(category, subKey, list) {
+        const all = loadAll();
+        const uid = getUid();
+        if (!all[uid]) all[uid] = { qam: {}, hw: {} };
+        if (!all[uid][category]) all[uid][category] = {};
+        const filtered = (Array.isArray(list) ? list : []).filter(w => w && !STOP_WORDS.has(String(w).trim()));
+        all[uid][category][subKey] = Array.from(new Set(filtered));
+        saveAll(all);
+      },
+      clearMemberSeen(uid = getUid()) {
+        const all = loadAll();
+        delete all[uid];
+        saveAll(all);
+      },
+      isStopWord: (w) => STOP_WORDS.has(String(w || '').trim())
+    };
+  })();
+
 const PluginManager = (() => {
 
   // ==================== 測驗母子插件一體化分組卡片（Unified Grouped Card） ====================
