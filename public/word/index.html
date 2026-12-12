@@ -5,77 +5,72 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>漢字筆順手寫練習</title>
   <style>
+    :root { --accent: #2563eb; --accent-soft: #eff6ff; --accent-border: #bfdbfe; --page-bg: transparent; }
     html, body {
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Segoe UI", Roboto, sans-serif;
-      margin: 0; padding: 8px 12px; box-sizing: border-box;
-      display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
-      background-color: #f4f5f7; color: #222;
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      overflow: hidden; overscroll-behavior: none; touch-action: none;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Segoe UI", Roboto, sans-serif;
-      margin: 0; padding: 12px; box-sizing: border-box;
-      display: flex; flex-direction: column; justify-content: center; align-items: center;
-      background-color: #f4f5f7; color: #222;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", sans-serif;
+      margin: 0; padding: 6px 10px; box-sizing: border-box;
+      display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+      background: var(--page-bg); color: #111827;
     }
     .container {
-      width: 100%; max-width: 420px; margin: 0 auto;
+      width: 100%; max-width: 380px; margin: 0 auto;
       display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 8px;
     }
     .word-input-bar { display: flex; gap: 6px; width: 100%; }
     .word-input-bar.hidden { display: none; }
-    .word-input-bar input { flex: 1; padding: 7px 12px; font-size: 16px; border: 1px solid #dcdfe6; border-radius: 8px; background: #fff; }
-    .word-input-bar button { padding: 7px 14px; font-size: 14px; font-weight: 600; background: #2c3e50; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+    .word-input-bar input { flex: 1; padding: 7px 12px; font-size: 16px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #111827; outline: none; }
+    .word-input-bar button { padding: 7px 14px; font-size: 14px; font-weight: 600; background: var(--accent); color: #fff; border: none; border-radius: 10px; cursor: pointer; }
 
-    #group-bar:empty { display: none; } #group-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
-    .nav-step-btn { padding: 6px 12px; font-size: 13px; font-weight: 500; border-radius: 8px; border: 1px solid #e0e0e0; background: #fff; color: #444; cursor: pointer; }
+    #group-bar:empty { display: none; }
+    #group-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+    .nav-step-btn { padding: 5px 11px; font-size: 13px; font-weight: 500; border-radius: 8px; border: 1px solid #e5e7eb; background: #fff; color: #4b5563; cursor: pointer; }
     .nav-step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-    .group-status-pill { padding: 6px 14px; font-size: 13px; font-weight: 600; border-radius: 20px; background: #2c3e50; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 6px rgba(44,62,80,0.18); }
+    .group-status-pill { padding: 5px 14px; font-size: 13px; font-weight: 600; border-radius: 99px; background: #f3f4f6; color: #1f2937; cursor: pointer; display: flex; align-items: center; gap: 5px; border: 1px solid #e5e7eb; }
 
-    #word-display { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 2px 0; }
-    #word-display span { padding: 4px 14px; font-size: 22px; font-weight: 700; border-radius: 10px; border: 2px solid #e4e7ed; background: #fff; color: #333; cursor: pointer; transition: all 0.2s; }
-    #word-display span.active { border-color: #ff5722; color: #ff5722; background: #fff8f6; transform: scale(1.06); box-shadow: 0 2px 8px rgba(255,87,34,0.2); }
-    #word-display span.done { color: #2e7d32; background: #edf7ed; border-color: #a5d6a7; }
+    #word-display { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    #word-display span { padding: 4px 14px; font-size: 22px; font-weight: 700; border-radius: 10px; border: 1.5px solid #e5e7eb; background: #fff; color: #6b7280; cursor: pointer; transition: all 0.18s; }
+    #word-display span.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    #word-display span.done { color: #059669; background: #ecfdf5; border-color: #a7f3d0; }
 
     #stroke-svg {
-      cursor: crosshair; width: min(78vw, 52vh, 300px); height: min(78vw, 52vh, 300px);
-      background-color: #e8e6e1; touch-action: none; user-select: none;
-      border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+      cursor: crosshair; width: min(78vw, 52vh, 290px); height: min(78vw, 52vh, 290px);
+      background-color: #ffffff; touch-action: none; user-select: none;
+      border-radius: 14px; border: 1.5px solid #e5e7eb;
     }
 
-    .toolbar {
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; margin-top: 2px;
-    }
+    .toolbar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; }
     .btn-item {
-      cursor: pointer; color: #444; user-select: none; font-size: 12px; font-weight: 500;
+      cursor: pointer; color: #4b5563; user-select: none; font-size: 12px; font-weight: 500;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-      padding: 8px 4px; background: #fff; border: 1px solid #e4e7ed; border-radius: 10px;
-      transition: all 0.15s; box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      padding: 8px 4px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+      transition: all 0.15s;
     }
-    .btn-item:active { transform: scale(0.95); }
-    .btn-item i { font-size: 15px; color: #555; }
-    .btn-item.selected { color: #e53935; border-color: #ffcdd2; background: #ffebee; font-weight: 600; }
-    .btn-item.selected i { color: #e53935; }
+    .btn-item:active { transform: scale(0.95); background: #f9fafb; }
+    .btn-item i { font-size: 14px; color: #6b7280; }
+    .btn-item.selected { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); font-weight: 600; }
+    .btn-item.selected i { color: var(--accent); }
 
-    .footer-info { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 38px; }
-    #stroke-progress { font-size: 13px; color: #666; font-weight: 500; }
-    #status-msg { font-size: 13px; color: #2e7d32; font-weight: 500; text-align: center; }
-    #status-msg.warn { color: #d32f2f; }
+    .footer-info { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 34px; }
+    #stroke-progress { font-size: 12px; color: #9ca3af; font-weight: 500; }
+    #status-msg { font-size: 13px; color: #059669; font-weight: 500; text-align: center; }
+    #status-msg.warn { color: #dc2626; }
 
-    @keyframes pulse-dot { 0%, 100% { r: 3.5; opacity: 0.95; } 50% { r: 6; opacity: 0.35; } }
-    .start-hint { animation: pulse-dot 1.4s infinite ease-in-out; pointer-events: none; }
-    @keyframes tip-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.85; } }
-    .tip-stroke-anim { animation: tip-pulse 1.2s infinite ease-in-out; }
     @keyframes shake-err { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-    #stroke-svg.error-flash { animation: shake-err 0.3s ease-in-out; box-shadow: 0 0 0 3px #e53935 !important; }
+    #stroke-svg.error-flash { animation: shake-err 0.3s ease-in-out; border-color: #ef4444 !important; }
 
-    #group-drawer { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 999; justify-content: center; align-items: center; padding: 16px; }
+    #group-drawer { display: none; position: fixed; inset: 0; background: rgba(17,24,39,0.4); z-index: 999; justify-content: center; align-items: center; padding: 16px; }
     #group-drawer.open { display: flex; }
-    .drawer-box { background: #fff; border-radius: 14px; width: 100%; max-width: 400px; max-height: 75vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,0.2); }
-    .drawer-header { padding: 14px 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; }
-    .drawer-grid { padding: 14px; overflow-y: auto; touch-action: pan-y; display: flex; flex-wrap: wrap; gap: 8px; }
-    .group-chip { padding: 6px 12px; font-size: 14px; border-radius: 8px; border: 1px solid #ddd; background: #f9f9f9; color: #333; cursor: pointer; }
-    .group-chip.active { background: #ff5722; color: #fff; border-color: #ff5722; font-weight: bold; }
-    .group-chip.done { background: #e8f5e9; color: #2e7d32; border-color: #81c784; }
+    .drawer-box { background: #fff; border-radius: 14px; width: 100%; max-width: 380px; max-height: 75vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.15); }
+    .drawer-header { padding: 12px 16px; border-bottom: 1px solid #f3f4f6; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; }
+    .drawer-grid { padding: 12px; overflow-y: auto; touch-action: pan-y; display: flex; flex-wrap: wrap; gap: 8px; }
+    .group-chip { padding: 6px 12px; font-size: 14px; border-radius: 8px; border: 1px solid #e5e7eb; background: #f9fafb; color: #374151; cursor: pointer; }
+    .group-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    .group-chip.done { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
   </style>
 </head>
 <body>
@@ -87,7 +82,7 @@
     <div id="group-bar"></div><div id="word-display"></div><svg id="stroke-svg" viewBox="0 0 100 100">
       <defs><mask id="stroke-mask"></mask></defs>
       <g id="layer-grid"></g><g id="layer-white"></g><g id="layer-played"></g>
-      <g id="layer-tip"></g><g id="layer-drawing" mask="url(#stroke-mask)"><g id="layer-ink-dots"></g><polyline id="live-ink-line" fill="none" stroke="#111" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></g><g id="layer-track"></g><circle id="pen-cursor" r="3.2" fill="#111" stroke="#fff" stroke-width="1.2" opacity="0" pointer-events="none"/>
+      <g id="layer-tip"></g><g id="layer-drawing" mask="url(#stroke-mask)"><g id="layer-ink-dots"></g><polyline id="live-ink-line" fill="none" stroke="#111827" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></g><g id="layer-track"></g><circle id="pen-cursor" r="3.2" fill="#111" stroke="#fff" stroke-width="1.2" opacity="0" pointer-events="none"/>
     </svg>
     <div class="toolbar">
       <div class="btn-item" id="btn-play"><i class="fas fa-play"></i><span>演示</span></div>
@@ -504,7 +499,12 @@
       if (curCh) {
         for (let i = curCh.begin; i < curCh.end; i++) {
           const s = word.stroke[i];
-          layerWhite.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#FFF", "stroke-width": 1, fill: s.nf ? "none" : "#FFF", "stroke-linejoin": "round" }));
+          layerWhite.appendChild(createSvgElement("path", {
+            d: s.d, transform: s.transform,
+            stroke: "#cbd5e1", "stroke-width": 0.6,
+            fill: s.nf ? "none" : "#e2e8f0",
+            "stroke-linejoin": "round"
+          }));
         }
       }
       layerPlayed.innerHTML = "";
@@ -512,14 +512,14 @@
         for (let idx = curCh.begin; idx < curCh.end; idx++) {
           if (state.playedIndex >= idx) {
             const s = word.stroke[idx];
-            layerPlayed.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#111", "stroke-width": 2, fill: s.nf ? "none" : "#111", "stroke-linejoin": "round" }));
+            layerPlayed.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#0f172a", "stroke-width": 2, fill: s.nf ? "none" : "#0f172a", "stroke-linejoin": "round" }));
           }
         }
       }
       layerTip.innerHTML = "";
       if (curCh && state.tipIndex >= curCh.begin && state.tipIndex < curCh.end) {
         const s = word.stroke[state.tipIndex];
-        layerTip.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#93c5fd", "stroke-width": 1.2, fill: s.nf ? "none" : "#dbeafe", "stroke-linejoin": "round" }));
+        layerTip.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#eab308", "stroke-width": 1.2, fill: s.nf ? "none" : "#fef08a", "stroke-linejoin": "round" }));
       }
       maskEl.innerHTML = "";
       if (curCh && state.playedIndex + 1 >= curCh.begin && state.playedIndex + 1 < curCh.end) {
@@ -527,7 +527,7 @@
         maskEl.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "white", "stroke-width": 2, fill: s.nf ? "none" : "#FFF" }));
       }
       layerDrawing.innerHTML = "";
-      state.points.forEach((pt) => layerDrawing.appendChild(createSvgElement("circle", { cx: pt.x, cy: pt.y, r: pt.r * 1.15, fill: "#111" })));
+      state.points.forEach((pt) => layerDrawing.appendChild(createSvgElement("circle", { cx: pt.x, cy: pt.y, r: pt.r * 1.15, fill: "#111827" })));
       
       const totalStrokes = curCh ? (curCh.end - curCh.begin) : 0;
       const doneStrokes = curCh ? Math.max(0, Math.min(totalStrokes, state.playedIndex + 1 - curCh.begin)) : 0;
@@ -537,14 +537,14 @@
       if (state.autoTips && nextStroke && nextStroke.t && !state.playingId) {
         layerTrack.appendChild(createSvgElement("path", {
           d: nextStroke.t, transform: nextStroke.transform, fill: "none",
-          stroke: "#2563eb", "stroke-width": 1.2, "stroke-dasharray": "2.5, 2.5",
+          stroke: "var(--accent)", "stroke-width": 1.2, "stroke-dasharray": "2.5, 2.5",
           "stroke-linecap": "round", opacity: 0.75, "pointer-events": "none"
         }));
       }
       if (nextStroke && nextStroke.track.length > 0 && state.points.length === 0 && !state.playingId) {
         const p0 = nextStroke.track[0];
         layerTrack.appendChild(createSvgElement("circle", {
-          cx: p0.x, cy: p0.y, r: 3.6, fill: "#2563eb", stroke: "#ffffff", "stroke-width": 1.3, "pointer-events": "none"
+          cx: p0.x, cy: p0.y, r: 3.6, fill: "var(--accent)", stroke: "#ffffff", "stroke-width": 1.3, "pointer-events": "none"
         }));
       }
       if (liveInkLine) { const strokeCnt = curCh ? (curCh.end - curCh.begin) : 6; liveInkLine.setAttribute("stroke-width", strokeCnt > 12 ? "15" : "19"); liveInkLine.setAttribute("points", liveInkPts.map(pt => pt.x + "," + pt.y).join(" ")); } if (penCursor) { if (state.isDrawing && lastMovePt) { penCursor.setAttribute("cx", lastMovePt.x); penCursor.setAttribute("cy", lastMovePt.y); penCursor.setAttribute("opacity", "0.9"); } else { penCursor.setAttribute("opacity", "0"); } }
@@ -778,7 +778,14 @@
     document.getElementById("btn-play").addEventListener("click", playAllStrokes);
     document.getElementById("btn-sound").addEventListener("click", playAllSounds);
     
-    const params = new URLSearchParams(window.location.search); const urlWord = params.get("w"); if (params.get("hideInput") === "1" || (urlWord && params.get("edit") !== "1")) document.querySelector(".word-input-bar").classList.add("hidden");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("color")) {
+      const c = params.get("color").startsWith("#") ? params.get("color") : "#" + params.get("color");
+      document.documentElement.style.setProperty("--accent", c);
+      document.documentElement.style.setProperty("--accent-soft", c + "14");
+      document.documentElement.style.setProperty("--accent-border", c + "44");
+    }
+    if (params.get("bg")) document.documentElement.style.setProperty("--page-bg", params.get("bg")); const urlWord = params.get("w"); if (params.get("hideInput") === "1" || (urlWord && params.get("edit") !== "1")) document.querySelector(".word-input-bar").classList.add("hidden");
     const initWord = urlWord ? urlWord.trim() : document.getElementById("word-input").value;
     document.getElementById("word-input").value = initWord;
     window.addEventListener("message", (e) => {
