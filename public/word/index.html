@@ -165,6 +165,26 @@
 
     
     
+    const sharedAudio = new Audio();
+    sharedAudio.setAttribute("playsinline", "");
+    let iosAudioUnlocked = false;
+    function unlockIosAudio() {
+      if (iosAudioUnlocked) return;
+      iosAudioUnlocked = true;
+      try {
+        sharedAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+        sharedAudio.play().then(() => { sharedAudio.pause(); sharedAudio.currentTime = 0; }).catch(() => {});
+      } catch {}
+      try {
+        if ("speechSynthesis" in window) {
+          const u = new SpeechSynthesisUtterance("");
+          u.volume = 0;
+          window.speechSynthesis.speak(u);
+        }
+      } catch {}
+    }
+    window.addEventListener("pointerdown", unlockIosAudio, { passive: true });
+    window.addEventListener("touchstart", unlockIosAudio, { passive: true });
     const SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
     const state = { word: null, playedIndex: -1, activeCharIdx: 0, wordGroups: [], activeGroupIdx: 0, completedGroups: new Set(), customAudioMap: {}, audioBase: "", audioMode: "auto", speechLang: "zh-HK", soundFolder: "Cantonese", tipIndex: -1, autoTips: true, points: [], trackPoints: [], isDrawing: false, drawPoints: [], playingId: 0, currentAudio: null };
     const svgEl = document.getElementById("stroke-svg"), layerGrid = document.getElementById("layer-grid"), layerWhite = document.getElementById("layer-white"), layerPlayed = document.getElementById("layer-played"), layerTip = document.getElementById("layer-tip"), maskEl = document.getElementById("stroke-mask"), layerDrawing = document.getElementById("layer-ink-dots"), liveInkLine = document.getElementById("live-ink-line"), penCursor = document.getElementById("pen-cursor"), layerTrack = document.getElementById("layer-track"), wordDisplay = document.getElementById("word-display"), groupBar = document.getElementById("group-bar"), statusMsg = document.getElementById("status-msg"), progressEl = document.getElementById("stroke-progress"); let wrongMoveDist = 0, lastMovePt = null, liveInkPts = [], totalDrawnLen = 0;
@@ -248,20 +268,25 @@
     }
 
     function playAudio(targetText, onComplete) {
-      if (state.currentAudio) { state.currentAudio.pause(); state.currentAudio.onended = null; }
+      sharedAudio.pause();
+      sharedAudio.onended = null;
+      sharedAudio.onerror = null;
       const curGroup = state.wordGroups[state.activeGroupIdx];
       let customUrl = state.customAudioMap[targetText];
       if (!customUrl && targetText === curGroup && state.audioBase) {
         customUrl = resolveAudioUrl(encodeURIComponent(curGroup) + ".mp3");
       }
       const url = customUrl || ("/word/data/sound/" + state.soundFolder + "/" + encodeURIComponent(targetText) + ".mp3");
-      const audio = new Audio(url);
-      state.currentAudio = audio;
       let finished = false;
       const done = () => { if (!finished) { finished = true; if (onComplete) onComplete(); } };
-      audio.onended = done;
-      audio.onerror = () => { speakCantoneseFallback(targetText); setTimeout(done, 900); };
-      audio.play().catch(() => { speakCantoneseFallback(targetText); setTimeout(done, 900); });
+      sharedAudio.onended = done;
+      sharedAudio.onerror = () => { speakCantoneseFallback(targetText); setTimeout(done, 900); };
+      sharedAudio.src = url;
+      sharedAudio.load();
+      const p = sharedAudio.play();
+      if (p && p.catch) {
+        p.catch(() => { speakCantoneseFallback(targetText); setTimeout(done, 900); });
+      }
     }
 
     async function fetchOpenSourceStrokeData(ch) {
@@ -647,7 +672,7 @@
           if (isLastCharOfGrp) {
             state.completedGroups.add(state.activeGroupIdx);
             renderGroupBar();
-            const goNextGroup = () => {
+            const afterAudioDone = () => {
               if (state.activeGroupIdx + 1 < state.wordGroups.length) {
                 setTimeout(() => switchGroup(state.activeGroupIdx + 1), 400);
               }
@@ -660,11 +685,11 @@
             }
 
             if (mode === "both" && hasGroupAudio) {
-              playAudio(completedChar.ch, () => setTimeout(() => playAudio(curGrp, goNextGroup), 250));
+              playAudio(completedChar.ch, () => setTimeout(() => playAudio(curGrp, afterAudioDone), 250));
             } else if ((mode === "group" || (mode === "auto" && hasGroupAudio)) && hasGroupAudio) {
-              playAudio(curGrp, goNextGroup);
+              playAudio(curGrp, afterAudioDone);
             } else {
-              playAudio(completedChar.ch, goNextGroup);
+              playAudio(completedChar.ch, afterAudioDone);
             }
           } else {
             const goNextChar = () => {
