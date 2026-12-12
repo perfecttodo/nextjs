@@ -279,7 +279,7 @@ const PluginManager = (() => {
       },
       {
         id: 'daily_reward',
-        title: t('🎁 每日通關賺金幣', '🎁 每日通关赚金币', '🎁 Daily Coin Quest'),
+        title: t('🎁 任務一：每日首通', '🎁 任务一：每日首通', '🎁 Quest 1: Daily Goal'),
         getVal: () => String(getDrCfg().targetNew || 5),
         setVal: (v) => {
           const raw = getDrCfg();
@@ -318,7 +318,7 @@ const PluginManager = (() => {
           try { localStorage.setItem('reading_gift_network_cfg_v1', JSON.stringify(raw)); } catch {}
         },
         opts: [
-          { v: '1', l: t('需1金幣', '需3金币', '1 Coins') },
+          { v: '2', l: t('需1金幣', '需2金币', '2 Coins') },
           { v: '5', l: t('需5金幣', '需5金币', '5 Coins') },
           { v: '8', l: t('需8金幣', '需8金币', '8 Coins') },
           { v: '10', l: t('需10金幣', '需10金币', '10 Coins') },
@@ -366,6 +366,45 @@ const PluginManager = (() => {
     });
 
     
+    
+    const drCfg = getDrCfg();
+    const drEnabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('daily_reward') : true;
+    const curBonusN = String(drCfg.bonusEveryN || 3);
+    const curBonusM = String(drCfg.bonusRewardCoins || 1);
+    const task2RowDiv = document.createElement('div');
+    task2RowDiv.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0 6px 20px;border-bottom:1px dashed rgba(217, 119, 6, 0.18);opacity:' + (drEnabled && parentOn ? '1' : '0.5') + ';';
+    task2RowDiv.innerHTML =
+      '<span style="font-size:12px;font-weight:800;color:#1D4ED8;white-space:nowrap;">🔁 ' + t('任務二（達標後循環）：', '任务二（达标后循环）：', 'Quest 2 (Loop):') + '</span>' +
+      '<div style="display:flex;align-items:center;gap:6px;">' +
+        '<select id="rh-dr-bonus-n" ' + (drEnabled && parentOn ? '' : 'disabled') + ' style="padding:2px 6px;border-radius:6px;border:1px solid #93C5FD;background:#FFF;color:#1E3A8A;font-size:12px;font-weight:800;cursor:pointer;">' +
+          [1, 2, 3, 5, 8, 10].map(n => '<option value="' + n + '" ' + (curBonusN === String(n) ? 'selected' : '') + '>' + t('每過' + n + '關', '每过' + n + '关', 'Every ' + n) + '</option>').join('') +
+        '</select>' +
+        '<select id="rh-dr-bonus-m" ' + (drEnabled && parentOn ? '' : 'disabled') + ' style="padding:2px 6px;border-radius:6px;border:1px solid #93C5FD;background:#FFF;color:#1E3A8A;font-size:12px;font-weight:800;cursor:pointer;">' +
+          [1, 2, 3, 5, 10].map(m => '<option value="' + m + '" ' + (curBonusM === String(m) ? 'selected' : '') + '>' + t('獎' + m + '金幣', '奖' + m + '金币', '+' + m + ' Coin') + '</option>').join('') +
+        '</select>' +
+      '</div>';
+    groupBox.appendChild(task2RowDiv);
+
+    const selBonusN = task2RowDiv.querySelector('#rh-dr-bonus-n');
+    const selBonusM = task2RowDiv.querySelector('#rh-dr-bonus-m');
+    if (selBonusN) {
+      selBonusN.onchange = () => {
+        const raw = getDrCfg();
+        raw.bonusEveryN = Math.max(1, parseInt(selBonusN.value, 10) || 3);
+        try { localStorage.setItem('reading_daily_reward_cfg_v1', JSON.stringify(raw)); } catch {}
+        if (window.DailyRewardSubPlugin && window.DailyRewardSubPlugin.syncNow) window.DailyRewardSubPlugin.syncNow();
+        if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
+      };
+    }
+    if (selBonusM) {
+      selBonusM.onchange = () => {
+        const raw = getDrCfg();
+        raw.bonusRewardCoins = Math.max(1, parseInt(selBonusM.value, 10) || 1);
+        try { localStorage.setItem('reading_daily_reward_cfg_v1', JSON.stringify(raw)); } catch {}
+        if (window.DailyRewardSubPlugin && window.DailyRewardSubPlugin.syncNow) window.DailyRewardSubPlugin.syncNow();
+      };
+    }
+
     const nwCfg = getNwCfg();
     const curNwUrl = (typeof nwCfg.enableUrl === 'string' && nwCfg.enableUrl.trim()) ? nwCfg.enableUrl.trim() : 'http://localhost:5001/enable?coin={coin}';
     const nwEnabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('gift_network_unlock') : true;
