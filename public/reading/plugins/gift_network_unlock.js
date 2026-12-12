@@ -3,8 +3,8 @@ PluginManager.define('gift_network_unlock', (() => {
 
   const PARENT_ID = 'reward_hub';
   const CFG_KEY = 'reading_gift_network_cfg_v1';
-  const SUB_OPT_ID = 'gift-network-subopt';
   const GIFT_ID = 'network_unlock';
+  const DEFAULT_URL_TPL = 'http://localhost:5001/enable?coin={coin}';
   let isMounted = false;
   let countdownTimer = null;
 
@@ -20,9 +20,12 @@ PluginManager.define('gift_network_unlock', (() => {
       const raw = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
       return {
         costCoins: Math.max(1, parseInt(raw.costCoins ?? 5, 10) || 5),
+        enableUrl: (typeof raw.enableUrl === 'string' && raw.enableUrl.trim())
+          ? raw.enableUrl.trim()
+          : DEFAULT_URL_TPL,
       };
     } catch {
-      return { costCoins: 5 };
+      return { costCoins: 5, enableUrl: DEFAULT_URL_TPL };
     }
   }
 
@@ -30,6 +33,19 @@ PluginManager.define('gift_network_unlock', (() => {
     const next = Object.assign(getCfg(), patch);
     try { localStorage.setItem(CFG_KEY, JSON.stringify(next)); } catch {}
     return next;
+  }
+
+  function buildTargetRequestUrl() {
+    const cfg = getCfg();
+    const coinVal = String(cfg.costCoins);
+    let url = (cfg.enableUrl || DEFAULT_URL_TPL).trim();
+    if (url.includes('{coin}')) {
+      return url.replace(/\{coin\}/g, encodeURIComponent(coinVal));
+    }
+    if (/[?&]coin=/.test(url)) {
+      return url.replace(/([?&]coin=)[^&]*/, '$1' + encodeURIComponent(coinVal));
+    }
+    return url + (url.includes('?') ? '&' : '?') + 'coin=' + encodeURIComponent(coinVal);
   }
 
   const getLang = () => {
@@ -51,6 +67,20 @@ PluginManager.define('gift_network_unlock', (() => {
     document.getElementById('gift-network-unlock-modal')?.remove();
   }
 
+  function sendEnableRequestViaIframe(container) {
+    const targetUrl = buildTargetRequestUrl();
+    const oldFrame = document.getElementById('gift-network-request-iframe');
+    if (oldFrame) oldFrame.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'gift-network-request-iframe';
+    iframe.src = targetUrl;
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.cssText = 'display:none;width:0;height:0;border:0;position:absolute;left:-9999px;';
+    (container || document.body).appendChild(iframe);
+    return targetUrl;
+  }
+
   function openNetworkUnlockModal() {
     if (!isParentActive()) return;
     closeNetworkModal();
@@ -58,7 +88,7 @@ PluginManager.define('gift_network_unlock', (() => {
 
     const overlay = document.createElement('div');
     overlay.id = 'gift-network-unlock-modal';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.62);z-index:10005;display:flex;align-items:center;justify-content:center;padding:16px;';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.62);z-index:10090;display:flex;align-items:center;justify-content:center;padding:16px;';
 
     overlay.innerHTML =
       '<div style="background:linear-gradient(135deg,#EFF6FF,#DBEAFE);border:3px solid #3B82F6;border-radius:22px;max-width:380px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 22px 55px rgba(37,99,235,0.35);">' +
@@ -70,6 +100,7 @@ PluginManager.define('gift_network_unlock', (() => {
         '<button type="button" id="gnw-action-btn" style="width:100%;padding:14px 20px;border-radius:14px;border:none;background:linear-gradient(135deg,#2563EB,#1D4ED8);color:#FFF;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(37,99,235,0.38);margin-bottom:12px;">' +
           '🌐 ' + t('開啟網路', '开启网络', 'Enable Network') +
         '</button>' +
+        '<div id="gnw-iframe-slot" style="display:none;"></div>' +
         '<div style="font-size:12px;font-weight:800;color:#64748B;">⏱️ ' +
           t('倒數計時：<span id="gnw-countdown">10</span> 秒後自動關閉', '倒数计时：<span id="gnw-countdown">10</span> 秒后自动关闭', 'Closing in <span id="gnw-countdown">10</span>s') +
         '</div>' +
@@ -78,13 +109,16 @@ PluginManager.define('gift_network_unlock', (() => {
     document.body.appendChild(overlay);
 
     const actionBtn = overlay.querySelector('#gnw-action-btn');
+    const iframeSlot = overlay.querySelector('#gnw-iframe-slot');
+
     if (actionBtn) {
       actionBtn.onclick = () => {
+        const sentUrl = sendEnableRequestViaIframe(iframeSlot);
         actionBtn.style.background = 'linear-gradient(135deg,#16A34A,#15803D)';
         actionBtn.innerHTML = '✅ ' + t('網路已開啟！', '网络已开启！', 'Network Enabled!');
-        window.dispatchEvent(new CustomEvent('reading:gift-network-activated', { detail: { ts: Date.now() } }));
+        window.dispatchEvent(new CustomEvent('reading:gift-network-activated', { detail: { ts: Date.now(), url: sentUrl } }));
         if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
-          CustomUI.showToast(t('🌐 已開啟網路特權！', '🌐 已开启网络特权！', '🌐 Network unlocked!'));
+          CustomUI.showToast(t('🌐 網路已開啟！', '🌐 网络已开启！', '🌐 Network enabled!'));
         }
       };
     }
@@ -116,44 +150,21 @@ PluginManager.define('gift_network_unlock', (() => {
         en: '🌐 Enable Network'
       },
       descs: {
-        hk: '兌換後打開「開啟網路」按鈕視窗（倒數 10 秒自動關閉）',
-        tw: '兌換後打開「開啟網路」按鈕視窗（倒數 10 秒自動關閉）',
-        cn: '兑换后打开「开启网络」按钮視窗（倒数 10 秒自动关闭）',
-        en: 'Redeem to open the "Enable Network" window (auto-closes in 10s)'
+        hk: '兌換後點擊按鈕即可開啟網路（10 秒自動關閉）',
+        tw: '兌換後點擊按鈕即可開啟網路（10 秒自動關閉）',
+        cn: '兑换后点击按钮即可开启网络（10 秒自动关闭）',
+        en: 'Redeem and tap the button to enable network (auto-closes in 10s)'
       },
       onRedeem: openNetworkUnlockModal
     });
   }
 
-  function injectSettingsUI() {
-    const body = document.getElementById('adv-settings-body');
-    if (!body) return;
-    document.getElementById(SUB_OPT_ID)?.remove();
-    if (!isMounted || !isParentActive()) return;
-    if (typeof PluginManager !== 'undefined' && PluginManager.isEnabled && !PluginManager.isEnabled('gift_network_unlock')) return;
-
-    const btn = body.querySelector("button[onclick*='gift_network_unlock']");
-    const row = btn ? btn.closest('.setting-row') : null;
-    if (!row) return;
-
-    const cfg = getCfg();
-    const sub = document.createElement('div');
-    sub.id = SUB_OPT_ID;
-    sub.style.cssText = 'margin:2px 0 8px 34px;padding:8px 10px;border-radius:10px;background:#EFF6FF;border:1px solid #BFDBFE;display:flex;align-items:center;justify-content:space-between;gap:8px;';
-    sub.innerHTML =
-      '<span style="font-size:12px;font-weight:700;color:#1E3A8A;">🪙 ' + t('兌換所需金幣數量（預設 5）：', '兑换所需金币数量（默认 5）：', 'Coins Required to Redeem (Default 5):') + '</span>' +
-      '<input type="number" min="1" max="500" value="' + cfg.costCoins + '" style="width:64px;padding:3px 6px;border-radius:6px;border:1px solid #3B82F6;text-align:center;font-weight:800;">';
-
-    row.insertAdjacentElement('afterend', sub);
-    const inp = sub.querySelector('input');
-    if (inp) {
-      inp.onchange = () => {
-        const val = Math.max(1, parseInt(inp.value || '5', 10) || 5);
-        inp.value = String(val);
-        saveCfg({ costCoins: val });
-      };
-    }
-  }
+  window.GiftNetworkUnlockPlugin = {
+    getCfg,
+    saveCfg,
+    buildTargetRequestUrl,
+    openModal: openNetworkUnlockModal
+  };
 
   function mount() {
     if (isMounted) return;
@@ -164,13 +175,11 @@ PluginManager.define('gift_network_unlock', (() => {
     }
     isMounted = true;
     registerNetworkGift();
-    injectSettingsUI();
   }
 
   function unmount() {
     isMounted = false;
     closeNetworkModal();
-    document.getElementById(SUB_OPT_ID)?.remove();
     if (window.RewardHub && typeof window.RewardHub.unregisterGift === 'function') {
       window.RewardHub.unregisterGift(GIFT_ID);
     }
@@ -181,13 +190,10 @@ PluginManager.define('gift_network_unlock', (() => {
       mount();
     }
   });
-  window.addEventListener('reading:reward-hub-settings-rendered', injectSettingsUI);
   window.addEventListener('reading:reward-hub-unmounted', unmount);
 
   return {
     mount,
-    unmount,
-    onSettingsRender: injectSettingsUI,
-    onLangChange: injectSettingsUI
+    unmount
   };
 })());

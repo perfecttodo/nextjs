@@ -318,7 +318,7 @@ const PluginManager = (() => {
           try { localStorage.setItem('reading_gift_network_cfg_v1', JSON.stringify(raw)); } catch {}
         },
         opts: [
-          { v: '3', l: t('需3金幣', '需3金币', '3 Coins') },
+          { v: '1', l: t('需1金幣', '需3金币', '1 Coins') },
           { v: '5', l: t('需5金幣', '需5金币', '5 Coins') },
           { v: '8', l: t('需8金幣', '需8金币', '8 Coins') },
           { v: '10', l: t('需10金幣', '需10金币', '10 Coins') },
@@ -364,6 +364,30 @@ const PluginManager = (() => {
         if (meta && meta.setVal2) meta.setVal2(sel.value);
       };
     });
+
+    
+    const nwCfg = getNwCfg();
+    const curNwUrl = (typeof nwCfg.enableUrl === 'string' && nwCfg.enableUrl.trim()) ? nwCfg.enableUrl.trim() : 'http://localhost:5001/enable?coin={coin}';
+    const nwEnabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('gift_network_unlock') : true;
+    const urlRowDiv = document.createElement('div');
+    urlRowDiv.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 0 6px 20px;opacity:' + (nwEnabled && parentOn ? '1' : '0.5') + ';';
+    urlRowDiv.innerHTML =
+      '<span style="font-size:11px;font-weight:800;color:#92400E;white-space:nowrap;">🔗 ' + t('請求URL：', '请求URL：', 'Request URL:') + '</span>' +
+      '<input type="text" id="rh-nw-url-input" value="' + curNwUrl.replace(/"/g, '&quot;') + '" ' + (nwEnabled && parentOn ? '' : 'disabled') + ' placeholder="http://localhost:5001/enable?coin={coin}" style="flex:1;min-width:0;padding:3px 7px;border-radius:6px;border:1px solid #F59E0B;background:#FFF;color:#1E293B;font-size:11px;font-family:monospace;">';
+    groupBox.appendChild(urlRowDiv);
+    const urlInp = urlRowDiv.querySelector('#rh-nw-url-input');
+    if (urlInp) {
+      urlInp.onchange = () => {
+        const val = urlInp.value.trim() || 'http://localhost:5001/enable?coin={coin}';
+        urlInp.value = val;
+        const raw = getNwCfg();
+        raw.enableUrl = val;
+        try { localStorage.setItem('reading_gift_network_cfg_v1', JSON.stringify(raw)); } catch {}
+        if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+          CustomUI.showToast(t('✅ 已儲存網路開啟請求 URL', '✅ 已储存网络开启请求 URL', '✅ Saved network enable URL'));
+        }
+      };
+    }
 
     groupBox.querySelectorAll('[data-rh-subbtn]').forEach(btn => {
       btn.onclick = () => {
