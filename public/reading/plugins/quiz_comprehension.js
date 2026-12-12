@@ -2,6 +2,132 @@ PluginManager.define('quiz_comprehension', (() => {
   'use strict';
 
   const TASK_ID = 'comprehension';
+
+  const FONT_SCALE_KEY = 'reading_qcomp_font_scale_v1';
+  function getCompFontScale() {
+    const v = parseFloat(localStorage.getItem(FONT_SCALE_KEY) || '1.35');
+    return (v >= 0.9 && v <= 1.8) ? v : 1.35;
+  }
+  function setCompFontScale(v) {
+    const clamped = Math.max(0.9, Math.min(1.8, Math.round(v * 100) / 100));
+    try { localStorage.setItem(FONT_SCALE_KEY, String(clamped)); } catch {}
+    applyCompBigFontStyle();
+    const badge = document.getElementById('qz-comp-font-pct');
+    if (badge) badge.textContent = Math.round(clamped * 100) + '%';
+  }
+  function applyCompBigFontStyle() {
+    const scale = getCompFontScale();
+    const qSize = Math.round(20 * scale);     // 預設 1.35 -> 27px 超清晰題幹（「想一想，在故事裡...」）
+    const optSize = Math.round(15 * scale);   // 預設 1.35 -> 20px 選項卡片
+    const metaSize = Math.round(11 * scale);  // 預設 1.35 -> 15px 輔助提示
+    let st = document.getElementById('qz-comp-bigfont-style');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'qz-comp-bigfont-style';
+      document.head.appendChild(st);
+    }
+    st.textContent = `
+      #quiz-subtask-body[data-qz-comp-active="1"] {
+        font-size: ${optSize}px !important;
+        line-height: 1.65 !important;
+      }
+      /* 強制放大所有題幹文字（含「想一想，在故事裡...」及內部所有子標籤） */
+      #quiz-subtask-body[data-qz-comp-active="1"] .qz-comp-prompt,
+      #quiz-subtask-body[data-qz-comp-active="1"] .qz-comp-prompt *,
+      #quiz-subtask-body[data-qz-comp-active="1"] > div:not(#qz-comp-font-bar) > div:not([id]):not(:has(button)),
+      #quiz-subtask-body[data-qz-comp-active="1"] > div:not(#qz-comp-font-bar) > div:not([id]):not(:has(button)) * {
+        font-size: ${qSize}px !important;
+        line-height: 1.65 !important;
+        font-weight: 900 !important;
+      }
+      /* 題號與次要提示保持清爽副標大小 */
+      #quiz-subtask-body[data-qz-comp-active="1"] [style*="color:#64748B"],
+      #quiz-subtask-body[data-qz-comp-active="1"] [style*="color: #64748B"] {
+        font-size: ${metaSize}px !important;
+        font-weight: 700 !important;
+      }
+      /* 放大所有選項按鈕與排序卡片 */
+      #quiz-subtask-body[data-qz-comp-active="1"] button:not(#qz-comp-font-dec):not(#qz-comp-font-inc),
+      #quiz-subtask-body[data-qz-comp-active="1"] button:not(#qz-comp-font-dec):not(#qz-comp-font-inc) * {
+        font-size: ${optSize}px !important;
+        line-height: 1.55 !important;
+      }
+      #quiz-subtask-body[data-qz-comp-active="1"] button:not(#qz-comp-font-dec):not(#qz-comp-font-inc) {
+        padding: 13px 16px !important;
+        min-height: 50px !important;
+      }
+    `;
+  }
+  function ensureCompFontToolbar(host) {
+    if (!host) return;
+    host.setAttribute('data-qz-comp-active', '1');
+    applyCompBigFontStyle();
+    if (document.getElementById('qz-comp-font-bar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'qz-comp-font-bar';
+    bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:6px 10px;margin-bottom:10px;border-radius:10px;background:#F1F5F9;border:1px solid #CBD5E1;';
+    bar.innerHTML =
+      '<span style="font-size:13px;font-weight:800;color:#334155;">🔤 題目字體大小：<strong id="qz-comp-font-pct" style="color:#2563EB;">' + Math.round(getCompFontScale() * 100) + '%</strong></span>' +
+      '<div style="display:inline-flex;align-items:center;gap:6px;">' +
+        '<button type="button" id="qz-comp-font-dec" style="border:1.5px solid #94A3B8;background:#FFF;color:#1E293B;border-radius:8px;padding:4px 12px;font-size:14px;font-weight:900;cursor:pointer;">A−</button>' +
+        '<button type="button" id="qz-comp-font-inc" style="border:1.5px solid #2563EB;background:#EFF6FF;color:#1D4ED8;border-radius:8px;padding:4px 12px;font-size:15px;font-weight:900;cursor:pointer;">A+</button>' +
+      '</div>';
+    host.prepend(bar);
+  }
+
+
+  if (!window.__qzCompFontDelegated) {
+    window.__qzCompFontDelegated = true;
+    document.addEventListener('click', (e) => {
+      const target = e.target && e.target.closest ? e.target.closest('#qz-comp-font-dec, #qz-comp-font-inc') : null;
+      if (!target) return;
+      if (target.id === 'qz-comp-font-dec') setCompFontScale(getCompFontScale() - 0.1);
+      else if (target.id === 'qz-comp-font-inc') setCompFontScale(getCompFontScale() + 0.1);
+    });
+  }
+
+
+  
+  function applyCompBigFontStyle() {
+    const scale = getCompFontScale();
+    let st = document.getElementById('qz-comp-bigfont-style');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'qz-comp-bigfont-style';
+      document.head.appendChild(st);
+    }
+    st.textContent = `
+      #quiz-subtask-body .qz-comp-root {
+        font-size: ${Math.round(16 * scale)}px !important;
+        line-height: 1.6 !important;
+      }
+      #quiz-subtask-body .qz-comp-root div,
+      #quiz-subtask-body .qz-comp-root span,
+      #quiz-subtask-body .qz-comp-root p {
+        line-height: 1.55;
+      }
+      #quiz-subtask-body .qz-comp-prompt {
+        font-size: ${Math.round(17 * scale)}px !important;
+        font-weight: 900 !important;
+        line-height: 1.6 !important;
+        padding: 12px 14px !important;
+      }
+      #quiz-subtask-body .qz-comp-opt,
+      #quiz-subtask-body button[data-opt-idx],
+      #quiz-subtask-body button[data-seq-idx],
+      #quiz-subtask-body button[data-slot-idx] {
+        font-size: ${Math.round(15 * scale)}px !important;
+        line-height: 1.5 !important;
+        padding: 12px 14px !important;
+        min-height: 46px !important;
+      }
+      #quiz-subtask-body #qz-comp-next {
+        font-size: ${Math.round(14 * scale)}px !important;
+        padding: 8px 16px !important;
+      }
+    `;
+  }
+
   let active = false;
   let questions = [];
   let qIdx = 0;
@@ -264,19 +390,24 @@ PluginManager.define('quiz_comprehension', (() => {
   function renderView() {
     const host = document.getElementById('quiz-subtask-body');
     if (!host) return;
+    setTimeout(() => ensureCompFontToolbar(document.getElementById('quiz-subtask-body')), 0);
 
     if (!Array.isArray(questions) || questions.length === 0) {
-      host.innerHTML = '<div style="text-align:center;padding:16px;color:#64748B;font-size:13px;">📖 ' + t('請先打開一篇故事後再開始故事理解測驗喔！', '请先打开一篇故事后再开始故事理解测验喔！', 'Please open a story first to start Story Sense quiz!') + '</div>';
+      host.innerHTML = '<div style="text-align:center;padding:16px;color:#64748B;font-size:16px;">📖 ' + t('請先打開一篇故事後再開始故事理解測驗喔！', '请先打开一篇故事后再开始故事理解测验喔！', 'Please open a story first to start Story Sense quiz!') + '</div>';
       return;
     }
     if (qIdx >= questions.length) {
       const total = questions.length;
       const score = total > 0 ? Math.round((rightCount / total) * 100) : 100;
-      host.innerHTML =
-        '<div style="text-align:center;padding:10px 6px;">' +
+      host.innerHTML = '<div class="qz-comp-root" style="text-align:center;padding:10px 6px;">' +
+      '<div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-bottom:6px;">' +
+        '<span style="font-size:14px;color:#64748B;font-weight:700;">字體：</span>' +
+        '<button type="button" id="qz-comp-font-dec" style="border:1px solid #CBD5E1;background:#FFF;color:#334155;border-radius:7px;padding:2px 8px;font-size:12px;font-weight:900;cursor:pointer;">A−</button>' +
+        '<button type="button" id="qz-comp-font-inc" style="border:1px solid #CBD5E1;background:#FFF;color:#334155;border-radius:7px;padding:2px 8px;font-size:16px;font-weight:900;cursor:pointer;">A+</button>' +
+      '</div>' +
           '<div style="font-size:36px;margin-bottom:6px;">🧠🏆</div>' +
           '<div style="font-size:16px;font-weight:900;color:#15803D;margin-bottom:4px;">' + t('太棒了！你真正讀懂了這個故事！', '太棒了！你真正读懂了这个故事！', 'Awesome! You truly understood the story!') + '</div>' +
-          '<div style="font-size:13px;color:#475569;margin-bottom:12px;">' + t(`理解推理得分：${score} 分（答對 ${rightCount}/${total} 題）`, `理解推理得分：${score} 分（答对 ${rightCount}/${total} 题）`, `Comprehension Score: ${score}% (${rightCount}/${total})`) + '</div>' +
+          '<div style="font-size:16px;color:#475569;margin-bottom:12px;">' + t(`理解推理得分：${score} 分（答對 ${rightCount}/${total} 題）`, `理解推理得分：${score} 分（答对 ${rightCount}/${total} 题）`, `Comprehension Score: ${score}% (${rightCount}/${total})`) + '</div>' +
           '<button type="button" id="qz-comp-retry" style="padding:7px 16px;border-radius:10px;border:none;background:#F59E0B;color:#FFF;font-weight:800;cursor:pointer;">🔄 ' + t('再挑戰一次', '再挑战一次', 'Try Again') + '</button>' +
         '</div>';
       host.querySelector('#qz-comp-retry').onclick = () => startQuiz();
@@ -299,7 +430,7 @@ PluginManager.define('quiz_comprehension', (() => {
           '<span style="font-size:12px;font-weight:800;color:#64748B;">' + (qIdx + 1) + ' / ' + questions.length + '</span>' +
         '</div>' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
-          '<div style="font-size:14px;font-weight:800;color:#1E293B;">' + q.prompt + '</div>' +
+          '<div style="font-size:14px;font-weight:800;color:#1E293B;"><span class="qz-comp-prompt">' + q.prompt + '</span></div>' +
           '<button type="button" id="qz-comp-speak" style="flex-shrink:0;padding:4px 9px;border-radius:8px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:12px;font-weight:800;cursor:pointer;">🔊</button>' +
         '</div>' +
         '<div id="qz-seq-slots" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;"></div>' +
@@ -313,7 +444,7 @@ PluginManager.define('quiz_comprehension', (() => {
         const poolEl = host.querySelector('#qz-seq-pool');
         slotsEl.innerHTML = q.correctOrder.map((_, idx) => {
           const picked = seqPicked[idx];
-          return '<div style="padding:7px 10px;border-radius:9px;border:1.5px dashed ' + (picked ? '#3B82F6' : '#CBD5E1') + ';background:' + (picked ? '#EFF6FF' : '#F8FAFC') + ';font-size:13px;font-weight:700;color:#1E3A8A;display:flex;align-items:center;gap:6px;">' +
+          return '<div style="padding:7px 10px;border-radius:9px;border:1.5px dashed ' + (picked ? '#3B82F6' : '#CBD5E1') + ';background:' + (picked ? '#EFF6FF' : '#F8FAFC') + ';font-size:16px;font-weight:700;color:#1E3A8A;display:flex;align-items:center;gap:6px;">' +
             '<span style="width:20px;height:20px;border-radius:99px;background:#3B82F6;color:#FFF;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' + (idx + 1) + '</span>' +
             '<span>' + (picked ? picked.text : t('點擊下方句子填入第 ' + (idx + 1) + ' 步...', '点击下方句子填入第 ' + (idx + 1) + ' 步...', 'Tap a sentence for step ' + (idx + 1) + '...')) + '</span>' +
           '</div>';
@@ -323,7 +454,7 @@ PluginManager.define('quiz_comprehension', (() => {
           const used = seqPicked.some(p => p.id === item.id);
           if (used) return '';
           return '<div style="display:flex;gap:6px;align-items:center;">' +
-            '<button type="button" data-seq-id="' + item.id + '" style="flex:1;text-align:left;padding:8px 11px;border-radius:10px;border:1.5px solid #FDE68A;background:#FFF;color:#1E293B;font-size:13px;font-weight:700;cursor:pointer;">' + item.text + '</button>' +
+            '<button type="button" data-seq-id="' + item.id + '" style="flex:1;text-align:left;padding:8px 11px;border-radius:10px;border:1.5px solid #FDE68A;background:#FFF;color:#1E293B;font-size:16px;font-weight:700;cursor:pointer;">' + item.text + '</button>' +
             '<button type="button" data-seq-say="' + item.id + '" style="padding:7px 9px;border-radius:9px;border:1px solid #E2E8F0;background:#F8FAFC;cursor:pointer;font-size:12px;">🔊</button>' +
           '</div>';
         }).join('');
@@ -348,9 +479,9 @@ PluginManager.define('quiz_comprehension', (() => {
               const fb = host.querySelector('#qz-comp-feedback');
               if (allOk) {
                 rightCount++;
-                fb.innerHTML = '<div style="padding:8px 10px;border-radius:10px;background:#DCFCE7;color:#15803D;font-size:13px;font-weight:800;display:flex;justify-content:space-between;align-items:center;"><span>✅ ' + q.explain + '</span><button type="button" id="qz-comp-next" style="padding:5px 12px;border-radius:8px;border:none;background:#16A34A;color:#FFF;font-weight:800;cursor:pointer;">' + t('下一題 →', '下一题 →', 'Next →') + '</button></div>';
+                fb.innerHTML = '<div style="padding:8px 10px;border-radius:10px;background:#DCFCE7;color:#15803D;font-size:16px;font-weight:800;display:flex;justify-content:space-between;align-items:center;"><span>✅ ' + q.explain + '</span><button type="button" id="qz-comp-next" style="padding:5px 12px;border-radius:8px;border:none;background:#16A34A;color:#FFF;font-weight:800;cursor:pointer;">' + t('下一題 →', '下一题 →', 'Next →') + '</button></div>';
               } else {
-                fb.innerHTML = '<div style="padding:8px 10px;border-radius:10px;background:#FEF2F2;color:#B91C1C;font-size:13px;font-weight:800;display:flex;justify-content:space-between;align-items:center;"><span>💡 ' + t('順序還差一點點，再試排一次吧！', '顺序还差一点点，再试排一次吧！', 'Not quite the right order, try again!') + '</span><button type="button" id="qz-seq-reset" style="padding:5px 12px;border-radius:8px;border:none;background:#DC2626;color:#FFF;font-weight:800;cursor:pointer;">' + t('重排', '重排', 'Reset') + '</button></div>';
+                fb.innerHTML = '<div style="padding:8px 10px;border-radius:10px;background:#FEF2F2;color:#B91C1C;font-size:16px;font-weight:800;display:flex;justify-content:space-between;align-items:center;"><span>💡 ' + t('順序還差一點點，再試排一次吧！', '顺序还差一点点，再试排一次吧！', 'Not quite the right order, try again!') + '</span><button type="button" id="qz-seq-reset" style="padding:5px 12px;border-radius:8px;border:none;background:#DC2626;color:#FFF;font-weight:800;cursor:pointer;">' + t('重排', '重排', 'Reset') + '</button></div>';
                 fb.querySelector('#qz-seq-reset').onclick = () => { answeredCur = false; seqPicked = []; fb.innerHTML = ''; renderSeqState(); };
               }
               const nextBtn = fb.querySelector('#qz-comp-next');
@@ -371,13 +502,13 @@ PluginManager.define('quiz_comprehension', (() => {
         '<span style="font-size:12px;font-weight:800;color:#64748B;">' + (qIdx + 1) + ' / ' + questions.length + '</span>' +
       '</div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
-        '<div style="font-size:14px;font-weight:800;color:#1E293B;">' + q.prompt + '</div>' +
+        '<div style="font-size:14px;font-weight:800;color:#1E293B;"><span class="qz-comp-prompt">' + q.prompt + '</span></div>' +
         '<button type="button" id="qz-comp-speak" style="flex-shrink:0;padding:4px 9px;border-radius:8px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;font-size:12px;font-weight:800;cursor:pointer;">🔊</button>' +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:7px;">' +
         q.options.map((opt, idx) =>
           '<div style="display:flex;gap:6px;align-items:center;">' +
-            '<button type="button" data-opt-idx="' + idx + '" style="flex:1;text-align:left;padding:9px 12px;border-radius:10px;border:1.5px solid #E2E8F0;background:#FFF;color:#1E293B;font-size:13px;font-weight:700;cursor:pointer;">' + opt.text + '</button>' +
+            '<button type="button" data-opt-idx="' + idx + '" style="flex:1;text-align:left;padding:9px 12px;border-radius:10px;border:1.5px solid #E2E8F0;background:#FFF;color:#1E293B;font-size:16px;font-weight:700;cursor:pointer;">' + opt.text + '</button>' +
             '<button type="button" data-opt-say="' + idx + '" style="padding:8px 9px;border-radius:9px;border:1px solid #E2E8F0;background:#F8FAFC;cursor:pointer;font-size:12px;">🔊</button>' +
           '</div>'
         ).join('') +
@@ -404,7 +535,7 @@ PluginManager.define('quiz_comprehension', (() => {
           btn.style.borderColor = '#16A34A';
           btn.style.background = '#DCFCE7';
           btn.style.color = '#15803D';
-          fb.innerHTML = '<div style="padding:8px 10px;border-radius:10px;background:#DCFCE7;color:#15803D;font-size:13px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px;"><span>🎉 ' + q.explain + '</span><button type="button" id="qz-comp-next" style="flex-shrink:0;padding:5px 12px;border-radius:8px;border:none;background:#16A34A;color:#FFF;font-weight:800;cursor:pointer;">' + t('下一題 →', '下一题 →', 'Next →') + '</button></div>';
+          fb.innerHTML = '<div style="padding:8px 10px;border-radius:10px;background:#DCFCE7;color:#15803D;font-size:16px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px;"><span>🎉 ' + q.explain + '</span><button type="button" id="qz-comp-next" style="flex-shrink:0;padding:5px 12px;border-radius:8px;border:none;background:#16A34A;color:#FFF;font-weight:800;cursor:pointer;">' + t('下一題 →', '下一题 →', 'Next →') + '</button></div>';
           fb.querySelector('#qz-comp-next').onclick = () => { qIdx++; renderView(); };
         } else {
           btn.style.borderColor = '#DC2626';
@@ -415,8 +546,7 @@ PluginManager.define('quiz_comprehension', (() => {
       };
     });
   }
-
-  function startQuiz() {
+function startQuiz() {
     const st = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
     if (!st) return;
     active = true;
@@ -429,6 +559,9 @@ PluginManager.define('quiz_comprehension', (() => {
   }
 
   function stopQuiz() {
+    const h = document.getElementById('quiz-subtask-body');
+    if (h) h.removeAttribute('data-qz-comp-active');
+    document.getElementById('qz-comp-font-bar')?.remove();
     active = false;
     questions = [];
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
