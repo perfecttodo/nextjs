@@ -37,6 +37,23 @@ PluginManager.define('reward_hub', (() => {
     rhSettingsObserver.observe(document.body, { childList: true, subtree: true });
   }
 
+  if (!window.__rhGlobalCaptureBound) {
+    window.__rhGlobalCaptureBound = true;
+    document.addEventListener('click', (e) => {
+      const pill = e.target && e.target.closest ? e.target.closest('#reward-hub-pill') : null;
+      if (!pill) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.target.closest('#rh-pill-collapse')) {
+        setPillCollapsed(true);
+      } else if (e.target.closest('#rh-pill-expand')) {
+        setPillCollapsed(false);
+      } else {
+        renderHubModal();
+      }
+    }, true);
+  }
+
   return {}; }
   }
 
@@ -146,7 +163,15 @@ PluginManager.define('reward_hub', (() => {
 
   function renderHubModal(defaultTab) {
     if (!isMounted) return;
+    const canClaimCheckin = Boolean(
+      window.DailyCheckinSubPlugin &&
+      window.DailyCheckinSubPlugin.isActive &&
+      window.DailyCheckinSubPlugin.isActive() &&
+      !window.DailyCheckinSubPlugin.isClaimedToday()
+    );
     if (defaultTab) activeTab = defaultTab;
+    else if (canClaimCheckin) activeTab = 'quests';
+
     modalOpen = true;
     document.getElementById('reward-hub-modal')?.remove();
 
@@ -156,7 +181,7 @@ PluginManager.define('reward_hub', (() => {
 
     const overlay = document.createElement('div');
     overlay.id = 'reward-hub-modal';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.52);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px;';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:10080;display:flex;align-items:center;justify-content:center;padding:16px;';
 
     const giftsList = Array.from(registeredGifts.values())
       .filter(g => !g.isEnabled || g.isEnabled())
@@ -257,10 +282,19 @@ PluginManager.define('reward_hub', (() => {
 
     if (activeTab === 'quests') {
       const slot = overlay.querySelector('#reward-hub-quests-slot');
-      if (slot && window.DailyRewardSubPlugin && typeof window.DailyRewardSubPlugin.renderQuestSection === 'function' && (typeof PluginManager === 'undefined' || PluginManager.isEnabled('daily_reward'))) {
-        window.DailyRewardSubPlugin.renderQuestSection(slot);
-      } else if (slot) {
-        slot.innerHTML = '<div style="text-align:center;padding:20px;color:#64748B;font-size:13px;">' + t('請在高級設定中啟用「🎁 每日通關賺金幣任務」子插件', '请在高级设定中启用「🎁 每日通关赚金币任务」子插件', 'Enable Daily Pass Coin Quest sub-plugin in Settings') + '</div>';
+      if (slot) {
+        const checkinOn = Boolean(window.DailyCheckinSubPlugin && window.DailyCheckinSubPlugin.isActive && window.DailyCheckinSubPlugin.isActive());
+        const dailyOn = Boolean(window.DailyRewardSubPlugin && typeof window.DailyRewardSubPlugin.renderQuestSection === 'function' && (typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('daily_reward')));
+        slot.innerHTML = '<div id="rh-checkin-slot"></div><div id="rh-daily-quest-slot"></div>';
+        if (checkinOn) {
+          window.DailyCheckinSubPlugin.renderCheckinSection(slot.querySelector('#rh-checkin-slot'));
+        }
+        if (dailyOn) {
+          window.DailyRewardSubPlugin.renderQuestSection(slot.querySelector('#rh-daily-quest-slot'));
+        }
+        if (!checkinOn && !dailyOn) {
+          slot.innerHTML = '<div style="text-align:center;padding:20px;color:#64748B;font-size:13px;">' + t('請在高級設定中啟用「📅 每日簽到領金幣」或「🎁 每日通關賺金幣任務」子插件', '请在高级设定中启用「📅 每日签到领金币」或「🎁 每日通关赚金币任务」子插件', 'Enable Daily Check-in or Daily Quest sub-plugin in Settings') + '</div>';
+        }
       }
     }
   }
@@ -273,9 +307,12 @@ PluginManager.define('reward_hub', (() => {
     }
     const coins = getCoins();
     const dailyActive = (typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('daily_reward'));
-    const dailySummary = (dailyActive && window.DailyRewardSubPlugin && typeof window.DailyRewardSubPlugin.getBadgeText === 'function')
-      ? window.DailyRewardSubPlugin.getBadgeText()
-      : '';
+    const checkinCanClaim = Boolean(window.DailyCheckinSubPlugin && window.DailyCheckinSubPlugin.isActive && window.DailyCheckinSubPlugin.isActive() && !window.DailyCheckinSubPlugin.isClaimedToday());
+    const dailySummary = checkinCanClaim
+      ? t('可領每日金幣!', '可领每日金币!', 'Claim Daily!')
+      : ((dailyActive && window.DailyRewardSubPlugin && typeof window.DailyRewardSubPlugin.getBadgeText === 'function')
+        ? window.DailyRewardSubPlugin.getBadgeText()
+        : '');
 
     if (!wrap) {
       wrap = document.createElement('div');
@@ -283,33 +320,42 @@ PluginManager.define('reward_hub', (() => {
       document.body.appendChild(wrap);
     }
 
-    const bgStyle = 'background:linear-gradient(135deg,#FFFBEB,#FEF3C7);color:#92400E;border:2px solid #F59E0B;';
+    const bgStyle = 'background:linear-gradient(135deg,#FFFBEB,#FEF3C7);color:#92400E;border:2px solid #F59E0B;pointer-events:auto;';
 
     if (pillCollapsed) {
-      wrap.style.cssText = 'position:fixed;right:0;bottom:22px;z-index:9990;display:inline-flex;align-items:center;border-radius:999px 0 0 999px;border-right:none !important;box-shadow:-3px 4px 14px rgba(0,0,0,0.16);overflow:hidden;transition:all .2s ease;' + bgStyle;
+      wrap.style.cssText = 'position:fixed;right:0;bottom:76px;z-index:10050;display:inline-flex;align-items:center;border-radius:999px 0 0 999px;border-right:none !important;box-shadow:-3px 4px 14px rgba(0,0,0,0.2);overflow:hidden;transition:all .2s ease;' + bgStyle;
       wrap.innerHTML = `
-        <button type="button" id="rh-pill-expand" title="${t('展開獎賞中心', '展开奖赏中心', 'Expand Reward Hub')}" style="border:none;background:transparent;color:inherit;padding:8px 10px 8px 12px;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+        <button type="button" id="rh-pill-expand" title="${t('展開獎賞中心', '展开奖赏中心', 'Expand Reward Hub')}" style="border:none;background:transparent;color:inherit;padding:9px 11px 9px 13px;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
           <span style="font-size:14px;opacity:0.85;">‹</span>
           <span>🪙</span>
           <span>${coins}</span>
         </button>
       `;
-      wrap.querySelector('#rh-pill-expand').onclick = (e) => { e.stopPropagation(); setPillCollapsed(false); };
+      wrap.onclick = (e) => {
+        e.stopPropagation();
+        setPillCollapsed(false);
+      };
     } else {
-      wrap.style.cssText = 'position:fixed;right:12px;bottom:22px;z-index:9990;display:inline-flex;align-items:center;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,0.16);overflow:hidden;transition:all .2s ease;' + bgStyle;
+      wrap.style.cssText = 'position:fixed;right:12px;bottom:76px;z-index:10050;display:inline-flex;align-items:center;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,0.2);overflow:hidden;transition:all .2s ease;' + bgStyle;
       const label = dailySummary
         ? `🪙 ${coins} · ${dailySummary}`
         : `🪙 ${t('獎賞中心', '奖赏中心', 'Rewards')} · ${coins} ${t('金幣', '金币', 'Coins')}`;
       wrap.innerHTML = `
-        <button type="button" id="rh-pill-main" style="border:none;background:transparent;color:inherit;padding:8px 10px 8px 14px;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+        <button type="button" id="rh-pill-main" style="border:none;background:transparent;color:inherit;padding:9px 11px 9px 14px;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
           ${label}
         </button>
-        <button type="button" id="rh-pill-collapse" title="${t('收合至側邊', '收合至侧边', 'Hide to side')}" style="border:none;border-left:1px solid rgba(217,119,6,0.25);background:rgba(0,0,0,0.05);color:inherit;padding:8px 10px 8px 8px;font-size:14px;font-weight:900;cursor:pointer;line-height:1;">
+        <button type="button" id="rh-pill-collapse" title="${t('收合至側邊', '收合至侧边', 'Hide to side')}" style="border:none;border-left:1px solid rgba(217,119,6,0.25);background:rgba(0,0,0,0.06);color:inherit;padding:9px 11px 9px 9px;font-size:14px;font-weight:900;cursor:pointer;line-height:1;">
           ›
         </button>
       `;
-      wrap.querySelector('#rh-pill-main').onclick = () => renderHubModal();
-      wrap.querySelector('#rh-pill-collapse').onclick = (e) => { e.stopPropagation(); setPillCollapsed(true); };
+      wrap.onclick = (e) => {
+        e.stopPropagation();
+        if (e.target && e.target.closest && e.target.closest('#rh-pill-collapse')) {
+          setPillCollapsed(true);
+        } else {
+          renderHubModal(checkinCanClaim ? 'quests' : undefined);
+        }
+      };
     }
   }
 

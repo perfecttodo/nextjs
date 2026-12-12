@@ -207,7 +207,7 @@ const PluginManager = (() => {
     const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
     if (!parentRow) return;
 
-    const childIds = ['daily_reward', 'gift_network_unlock'];
+    const childIds = ['daily_checkin', 'daily_reward', 'gift_network_unlock'];
     const childRows = [];
     childIds.forEach(cid => {
       const btn = body.querySelector('button[onclick*="' + cid + '"]');
@@ -254,10 +254,29 @@ const PluginManager = (() => {
       'pointer-events: ' + (parentOn ? 'auto' : 'none')
     ].join(';');
 
+    const getCiCfg = () => { try { return JSON.parse(localStorage.getItem('reading_daily_checkin_cfg_v1') || '{}'); } catch { return {}; } };
     const getDrCfg = () => { try { return JSON.parse(localStorage.getItem('reading_daily_reward_cfg_v1') || '{}'); } catch { return {}; } };
     const getNwCfg = () => { try { return JSON.parse(localStorage.getItem('reading_gift_network_cfg_v1') || '{}'); } catch { return {}; } };
 
     const itemsMeta = [
+      {
+        id: 'daily_checkin',
+        title: t('📅 每日簽到領金幣', '📅 每日签到领金币', '📅 Daily Check-in Coin'),
+        getVal: () => String(getCiCfg().dailyCoins || 1),
+        setVal: (v) => {
+          const raw = getCiCfg();
+          raw.dailyCoins = Math.max(1, parseInt(v, 10) || 1);
+          try { localStorage.setItem('reading_daily_checkin_cfg_v1', JSON.stringify(raw)); } catch {}
+          if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
+        },
+        opts: [
+          { v: '1', l: t('領1金幣', '领1金币', '1 Coin') },
+          { v: '2', l: t('領2金幣', '领2金币', '2 Coins') },
+          { v: '3', l: t('領3金幣', '领3金币', '3 Coins') },
+          { v: '5', l: t('領5金幣', '领5金币', '5 Coins') },
+          { v: '10', l: t('領10金幣', '领10金币', '10 Coins') }
+        ]
+      },
       {
         id: 'daily_reward',
         title: t('🎁 每日通關賺金幣', '🎁 每日通关赚金币', '🎁 Daily Coin Quest'),
@@ -357,7 +376,7 @@ const PluginManager = (() => {
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
-  ['quiz_exam', 'reward_hub', 'daily_reward', 'gift_network_unlock', 'story_progression', 'read_along', 'quiz_fill_blank', 'quiz_comprehension', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
+  ['quiz_exam', 'reward_hub', 'daily_checkin', 'daily_reward', 'gift_network_unlock', 'story_progression', 'read_along', 'quiz_fill_blank', 'quiz_comprehension', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
     if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
       enabledMap[pid] = true;
     }
