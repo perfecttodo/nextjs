@@ -87,7 +87,7 @@
     <div id="group-bar"></div><div id="word-display"></div><svg id="stroke-svg" viewBox="0 0 100 100">
       <defs><mask id="stroke-mask"></mask></defs>
       <g id="layer-grid"></g><g id="layer-white"></g><g id="layer-played"></g>
-      <g id="layer-tip"></g><g id="layer-drawing" mask="url(#stroke-mask)"><g id="layer-ink-dots"></g><polyline id="live-ink-line" fill="none" stroke="#111" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></g><g id="layer-track"></g><circle id="pen-cursor" r="3.5" fill="#e53935" opacity="0" pointer-events="none"/>
+      <g id="layer-tip"></g><g id="layer-drawing" mask="url(#stroke-mask)"><g id="layer-ink-dots"></g><polyline id="live-ink-line" fill="none" stroke="#111" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></g><g id="layer-track"></g><circle id="pen-cursor" r="3.2" fill="#111" stroke="#fff" stroke-width="1.2" opacity="0" pointer-events="none"/>
     </svg>
     <div class="toolbar">
       <div class="btn-item" id="btn-play"><i class="fas fa-play"></i><span>演示</span></div>
@@ -199,7 +199,7 @@
       const pts = [], nums = (pathD.match(/-?\d+(\.\d+)?/g) || []).map(Number), raw = [];
       for (let i = 0; i + 1 < nums.length; i += 2) raw.push({ x: nums[i], y: nums[i + 1] });
       if (!raw.length) return pts;
-      const step = Math.max(radius * 0.6, 2);
+      const step = 1.5;
       for (let i = 0; i < raw.length - 1; i++) {
         const p1 = raw[i], p2 = raw[i + 1], dist = Math.hypot((p2.x - p1.x) * scale, (p2.y - p1.y) * scale), n = Math.max(1, Math.ceil(dist / step));
         for (let k = 0; k < n; k++) { const t = k / n; pts.push({ x: (p1.x + (p2.x - p1.x) * t) * scale + tranX, y: (p1.y + (p2.y - p1.y) * t) * scale, r: radius }); }
@@ -217,6 +217,13 @@
     }
 
     function setStatus(txt, isWarn = false) { statusMsg.textContent = txt; statusMsg.classList.toggle("warn", isWarn); } function getDistance(p1, p2) { return Math.hypot(p1.x - p2.x, p1.y - p2.y); }
+    function distToSegment(p, v, w) {
+      const l2 = (v.x - w.x) ** 2 + (v.y - w.y) ** 2;
+      if (l2 === 0) return getDistance(p, v);
+      let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return getDistance(p, { x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y) });
+    }
 
     function resolveLanguageSetting(rawLang) {
       if (!rawLang) { uiLocale = "zh-Hant"; return { lang: "zh-HK", folder: "Cantonese" }; }
@@ -279,13 +286,13 @@
       const url = customUrl || ("/word/data/sound/" + state.soundFolder + "/" + encodeURIComponent(targetText) + ".mp3");
       let finished = false;
       const done = () => { if (!finished) { finished = true; if (onComplete) onComplete(); } };
-      sharedAudio.onended = done;
-      sharedAudio.onerror = () => { speakCantoneseFallback(targetText); setTimeout(done, 900); };
+      const safetyTimer = setTimeout(done, 4500); const safeDone = () => { clearTimeout(safetyTimer); done(); }; sharedAudio.onended = safeDone;
+      sharedAudio.onerror = () => { speakCantoneseFallback(targetText); setTimeout(safeDone, 900); };
       sharedAudio.src = url;
       sharedAudio.load();
       const p = sharedAudio.play();
       if (p && p.catch) {
-        p.catch(() => { speakCantoneseFallback(targetText); setTimeout(done, 900); });
+        p.catch(() => { speakCantoneseFallback(targetText); setTimeout(safeDone, 900); });
       }
     }
 
@@ -339,6 +346,30 @@
       return { w: 100, h: 100, r: 7.5, stroke: strokes };
     }
 
+    function getStorageKey() {
+      return "word_prog_" + encodeURIComponent(state.wordGroups.join(","));
+    }
+    function saveProgress() {
+      try {
+        if (state.wordGroups.length <= 1) return;
+        localStorage.setItem(getStorageKey(), JSON.stringify({
+          completed: Array.from(state.completedGroups),
+          activeIdx: state.activeGroupIdx
+        }));
+      } catch {}
+    }
+    function restoreProgress() {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        if (sp.get("reset") === "1") { localStorage.removeItem(getStorageKey()); return 0; }
+        const raw = localStorage.getItem(getStorageKey());
+        if (!raw) return 0;
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.completed)) state.completedGroups = new Set(data.completed);
+        if (typeof data.activeIdx === "number" && data.activeIdx < state.wordGroups.length) return data.activeIdx;
+      } catch {}
+      return 0;
+    }
     function renderGroupBar() {
       if (!groupBar) return;
       groupBar.innerHTML = "";
@@ -383,7 +414,7 @@
 
     async function switchGroup(idx) {
       if (idx < 0 || idx >= state.wordGroups.length) return;
-      state.activeGroupIdx = idx;
+      state.activeGroupIdx = idx; saveProgress();
       renderGroupBar();
       await loadSingleWord(state.wordGroups[idx]);
     }
@@ -398,7 +429,11 @@
       state.completedGroups = new Set();
       renderGroupBar();
       parseCustomAudioParam();
-      await loadSingleWord(groups[0]);
+      parseCustomAudioParam();
+      const savedIdx = restoreProgress();
+      state.activeGroupIdx = savedIdx;
+      renderGroupBar();
+      await loadSingleWord(groups[savedIdx]);
     }
 
     async function loadSingleWord(str) {
@@ -421,7 +456,7 @@
           const chData = { ch: c, begin: word.stroke.length, startX: 0, tranX: 100, w: 100 };
           cdata.stroke.forEach((s) => {
             const r = scale * (s.r || cdata.r || 8);
-            word.stroke.push({ d: s.d, nf: s.nf, transform: "scale(" + scale + ")", track: extractPointsOnPath(s.t || s.d, r, scale, 0) });
+            word.stroke.push({ d: s.d, t: s.t || s.d, nf: s.nf, transform: "scale(" + scale + ")", track: extractPointsOnPath(s.t || s.d, r, scale, 0) });
           });
           chData.end = word.stroke.length;
           word.chs.push(chData);
@@ -484,7 +519,7 @@
       layerTip.innerHTML = "";
       if (curCh && state.tipIndex >= curCh.begin && state.tipIndex < curCh.end) {
         const s = word.stroke[state.tipIndex];
-        layerTip.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#e53935", "stroke-width": 2, fill: s.nf ? "none" : "#e53935", opacity: 0.75, class: "tip-stroke-anim" }));
+        layerTip.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "#93c5fd", "stroke-width": 1.2, fill: s.nf ? "none" : "#dbeafe", "stroke-linejoin": "round" }));
       }
       maskEl.innerHTML = "";
       if (curCh && state.playedIndex + 1 >= curCh.begin && state.playedIndex + 1 < curCh.end) {
@@ -492,26 +527,34 @@
         maskEl.appendChild(createSvgElement("path", { d: s.d, transform: s.transform, stroke: "white", "stroke-width": 2, fill: s.nf ? "none" : "#FFF" }));
       }
       layerDrawing.innerHTML = "";
-      state.points.forEach((pt) => layerDrawing.appendChild(createSvgElement("circle", { cx: pt.x, cy: pt.y, r: pt.r, fill: "#111" })));
+      state.points.forEach((pt) => layerDrawing.appendChild(createSvgElement("circle", { cx: pt.x, cy: pt.y, r: pt.r * 1.15, fill: "#111" })));
       
       const totalStrokes = curCh ? (curCh.end - curCh.begin) : 0;
       const doneStrokes = curCh ? Math.max(0, Math.min(totalStrokes, state.playedIndex + 1 - curCh.begin)) : 0;
       progressEl.textContent = totalStrokes > 0 ? t("progress", { done: doneStrokes, tot: totalStrokes }) : "";
       layerTrack.innerHTML = "";
       const nextStroke = word.stroke[state.playedIndex + 1];
-      if (nextStroke && nextStroke.track.length > 0 && state.points.length === 0 && !state.playingId) {
-        const p0 = nextStroke.track[0], p1 = nextStroke.track[1] || p0;
-        const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI;
-        layerTrack.appendChild(createSvgElement("circle", { cx: p0.x, cy: p0.y, r: 4, fill: "#ff5722", class: "start-hint" }));
-        if (nextStroke.track.length > 1) {
-          layerTrack.appendChild(createSvgElement("polygon", {
-            points: "-2,-2.5 3.5,0 -2,2.5", fill: "#ff5722",
-            transform: "translate(" + (p0.x + Math.cos(angle * Math.PI / 180) * 6.5) + "," + (p0.y + Math.sin(angle * Math.PI / 180) * 6.5) + ") rotate(" + angle + ")"
-          }));
-        }
+      if (state.autoTips && nextStroke && nextStroke.t && !state.playingId) {
+        layerTrack.appendChild(createSvgElement("path", {
+          d: nextStroke.t, transform: nextStroke.transform, fill: "none",
+          stroke: "#2563eb", "stroke-width": 1.2, "stroke-dasharray": "2.5, 2.5",
+          "stroke-linecap": "round", opacity: 0.75, "pointer-events": "none"
+        }));
       }
-      if (liveInkLine) liveInkLine.setAttribute("points", liveInkPts.map(pt => pt.x + "," + pt.y).join(" ")); if (penCursor) { if (state.isDrawing && lastMovePt) { penCursor.setAttribute("cx", lastMovePt.x); penCursor.setAttribute("cy", lastMovePt.y); penCursor.setAttribute("opacity", "0.9"); } else { penCursor.setAttribute("opacity", "0"); } }
-      if (state.autoTips) state.trackPoints.forEach((pt, idx) => layerTrack.appendChild(createSvgElement("circle", { cx: pt.x, cy: pt.y, r: 1.2, fill: idx <= state.points.length - 1 ? "#4caf50" : "#ffeb3b" })));
+      if (nextStroke && nextStroke.track.length > 0 && state.points.length === 0 && !state.playingId) {
+        const p0 = nextStroke.track[0];
+        layerTrack.appendChild(createSvgElement("circle", {
+          cx: p0.x, cy: p0.y, r: 3.6, fill: "#2563eb", stroke: "#ffffff", "stroke-width": 1.3, "pointer-events": "none"
+        }));
+      }
+      if (liveInkLine) { const strokeCnt = curCh ? (curCh.end - curCh.begin) : 6; liveInkLine.setAttribute("stroke-width", strokeCnt > 12 ? "15" : "19"); liveInkLine.setAttribute("points", liveInkPts.map(pt => pt.x + "," + pt.y).join(" ")); } if (penCursor) { if (state.isDrawing && lastMovePt) { penCursor.setAttribute("cx", lastMovePt.x); penCursor.setAttribute("cy", lastMovePt.y); penCursor.setAttribute("opacity", "0.9"); } else { penCursor.setAttribute("opacity", "0"); } }
+      if (state.autoTips && nextStroke && nextStroke.t) {
+        layerTrack.appendChild(createSvgElement("path", {
+          d: nextStroke.t, transform: nextStroke.transform, fill: "none",
+          stroke: "#ff5722", "stroke-width": 1.3, "stroke-dasharray": "2.5, 2.5",
+          "stroke-linecap": "round", opacity: 0.7, "pointer-events": "none"
+        }));
+      }
     }
 
     async function playStroke(stroke, curTime) {
@@ -523,17 +566,19 @@
     }
 
     async function playAllStrokes() {
-      if (!state.word?.stroke) return;
-      const curTime = Date.now(); state.playingId = curTime; state.playedIndex = -1; state.points = []; state.drawPoints = []; state.trackPoints = [];
-      setStatus("正在示範筆順...", false); renderDynamicLayers();
-      for (let cIdx = 0; cIdx < state.word.chs.length; cIdx++) { const w = state.word.chs[cIdx]; state.activeCharIdx = cIdx;
-        for (let i = w.begin; i < w.end; i++) {
-          state.points = []; renderDynamicLayers(); await playStroke(state.word.stroke[i], curTime);
-          if (curTime !== state.playingId) return;
-          state.playedIndex = i; updateTipIndex(); renderDynamicLayers();
-        }
-        playAudio(w.ch); await new Promise((r) => setTimeout(r, 900)); if (curTime !== state.playingId) return;
+      if (!state.word?.chs) return;
+      const w = state.word.chs[state.activeCharIdx] || state.word.chs[0];
+      if (!w) return;
+      const curTime = Date.now(); state.playingId = curTime;
+      state.playedIndex = w.begin - 1; state.points = []; state.drawPoints = []; state.trackPoints = []; liveInkPts = [];
+      setStatus(t("demoing"), false); renderDynamicLayers();
+      for (let i = w.begin; i < w.end; i++) {
+        state.points = []; renderDynamicLayers();
+        await playStroke(state.word.stroke[i], curTime);
+        if (curTime !== state.playingId) return;
+        state.playedIndex = i; updateTipIndex(); renderDynamicLayers();
       }
+      playAudio(w.ch);
       state.playingId = 0; setStatus(t("demoDone"), false); renderDynamicLayers();
     }
 
@@ -628,9 +673,9 @@
       const curLen = state.drawPoints.length;
       if (curLen < spoints.length) {
         let matchedIdx = -1;
-        const lookAhead = Math.min(spoints.length - 1, curLen + 3);
+        const lookAhead = Math.min(spoints.length - 1, curLen + 6);
         for (let idx = curLen; idx <= lookAhead; idx++) {
-          if (getDistance(newPoint, spoints[idx]) <= spoints[idx].r * 1.8) { matchedIdx = idx; break; }
+          if ((lastMovePt ? distToSegment(spoints[idx], lastMovePt, newPoint) : getDistance(newPoint, spoints[idx])) <= 5.8) { matchedIdx = idx; break; }
         }
         if (matchedIdx !== -1) {
           for (let k = curLen; k <= matchedIdx; k++) { state.points.push(spoints[k]); state.drawPoints.push(newPoint); }
@@ -658,7 +703,7 @@
       const nextIdx = state.playedIndex + 1;
       if (nextIdx >= state.word.stroke.length) { renderDynamicLayers(); return; }
       const trackLen = state.word.stroke[nextIdx].track.length;
-      if (state.drawPoints.length >= Math.max(1, Math.ceil(trackLen * 0.92))) {
+      if (state.drawPoints.length >= Math.max(1, trackLen - 1)) {
         state.playedIndex = nextIdx; state.points = []; state.drawPoints = [];
         const completedChar = state.word.chs.find((c) => c.end === state.playedIndex + 1);
         if (completedChar) {
@@ -670,7 +715,7 @@
           const mode = state.audioMode;
 
           if (isLastCharOfGrp) {
-            state.completedGroups.add(state.activeGroupIdx);
+            state.completedGroups.add(state.activeGroupIdx); saveProgress();
             renderGroupBar();
             const afterAudioDone = () => {
               if (state.activeGroupIdx + 1 < state.wordGroups.length) {
