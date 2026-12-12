@@ -161,11 +161,11 @@ PluginManager.define('gift_network_unlock', (() => {
         cn: '🌐 开启网络',
         en: '🌐 Enable Network'
       },
-      descs: {
-        hk: '每次至少需設定金幣，可一次兌換多份合併開啟（10 秒自動關閉）',
-        tw: '每次至少需設定金幣，可一次兌換多份合併開啟（10 秒自動關閉）',
-        cn: '每次至少需设定金币，可一次兑换多份合并开启（10 秒自动关闭）',
-        en: 'Redeem 1 or more units at once and tap to enable network (auto-closes in 10s)'
+      getDesc: (lang) => {
+        const c = getCfg().costCoins;
+        if (lang === 'en') return `Requires at least ${c} Coin(s) each, redeem multiple at once (auto-closes in 10s)`;
+        if (lang === 'cn') return `每次至少需${c}金币，可一次兑换多份合并开启（10 秒自动关闭）`;
+        return `每次至少需${c}金幣，可一次兌換多份合併開啟（10 秒自動關閉）`;
       },
       onRedeem: openNetworkUnlockModal
     });

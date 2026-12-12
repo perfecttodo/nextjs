@@ -198,7 +198,7 @@ PluginManager.define('reward_hub', (() => {
             const maxQty = g.allowMulti ? Math.max(1, Math.floor(coins / unitCost)) : 1;
             const canAfford = coins >= unitCost;
             const gTitle = (g.titles && (g.titles[lang] || g.titles.hk || g.titles.en)) || g.id;
-            const gDesc = (g.descs && (g.descs[lang] || g.descs.hk || g.descs.en)) || '';
+            const gDesc = typeof g.getDesc === 'function' ? g.getDesc(lang) : ((g.descs && (g.descs[lang] || g.descs.hk || g.descs.en)) || '');
             const multiControlsHtml = (g.allowMulti && maxQty > 1)
               ? '<div data-multi-box="' + g.id + '" data-unit-cost="' + unitCost + '" data-max-qty="' + maxQty + '" data-cur-qty="1" style="display:inline-flex;align-items:center;gap:4px;margin-top:6px;background:#FEF3C7;border:1px solid #F59E0B;border-radius:8px;padding:2px 6px;">' +
                   '<button type="button" data-qty-act="dec" style="border:none;background:#F59E0B;color:#FFF;width:20px;height:20px;border-radius:5px;font-weight:900;cursor:pointer;line-height:1;">−</button>' +
