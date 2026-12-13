@@ -2,17 +2,77 @@
   // 統一的已練字詞儲存管理器（合併碎片鍵 + 按家庭成員隔離 + 過濾無意義虛詞）
   window.QuizSeenStore = window.QuizSeenStore || (() => {
     const V2_KEY = 'reading_quiz_seen_history_v2';
-    const STOP_WORDS = new Set(['的', '了', '和', '也', '時', '时', '就', '在', '是', '有', '這', '这', '那', '著', '着', '過', '过', '呢', '吧', '嗎', '吗', '啊', '呀', '與', '与', '及']);
+    const STOP_WORDS = new Set(['的', '了', '和', '也', '時', '时', '就', '在', '是', '有', '這', '这', '那', '著', '着', '過', '过', '呢', '吧', '嗎', '吗', '啊', '呀', '與', '与', '及', '裡', '里', '能', '會', '会', '都', '很', '太', '去', '來', '来', '說', '说', '看', '到', '把', '被', '給', '给', '對', '对', '從', '从', '向', '為', '为', '都會', '都会', '水']);
 
     const getUid = () => (typeof FamilyManager !== 'undefined' && FamilyManager.getActiveMember)
       ? FamilyManager.getActiveMember().id
       : 'kid_default';
 
-    function loadAll() {
-      try { return JSON.parse(localStorage.getItem(V2_KEY) || '{}'); } catch { return {}; }
+    const normSubKey = (k) => String(k || '').replace(/^story_/, '');
+
+    function sanitizeStore(data) {
+      if (!data || typeof data !== 'object') return {};
+      let validMembers = null;
+      try {
+        const mList = JSON.parse(localStorage.getItem('reading_family_members_v1') || '[]');
+        if (Array.isArray(mList) && mList.length > 0) {
+          validMembers = new Set(mList.map(m => m && m.id).filter(Boolean));
+        }
+      } catch {}
+
+      let doneRaw = {};
+      try { doneRaw = JSON.parse(localStorage.getItem('reading_story_prog_done_v1') || '{}'); } catch {}
+
+      const out = {};
+      for (const [uid, cats] of Object.entries(data)) {
+        if (!cats || typeof cats !== 'object') continue;
+        if (validMembers && !validMembers.has(uid)) continue; // 清理已刪除家庭成員的孤兒紀錄
+
+        const passedSet = new Set();
+        for (const [dk, dv] of Object.entries(doneRaw)) {
+          if ((dk === uid || dk.startsWith(uid + '__')) && dv && Array.isArray(dv.passed)) {
+            dv.passed.forEach(sid => passedSet.add(sid));
+          }
+        }
+
+        const cleanCats = {};
+        for (const cat of ['qam', 'hw']) {
+          if (!cats[cat] || typeof cats[cat] !== 'object') continue;
+          const cleanSub = {};
+          for (const [rawSubKey, words] of Object.entries(cats[cat])) {
+            const shortKey = normSubKey(rawSubKey);
+            const storyNumMatch = shortKey.match(/^(\d+)/);
+            const fullStoryId = storyNumMatch ? ('story_' + storyNumMatch[1]) : rawSubKey;
+            if (passedSet.has(fullStoryId)) continue; // 已通關故事不需保留臨時抽題紀錄
+
+            if (Array.isArray(words)) {
+              const filtered = Array.from(new Set(words.filter(w => w && !STOP_WORDS.has(String(w).trim())))).slice(-15);
+              if (filtered.length > 0) cleanSub[shortKey] = filtered;
+            }
+          }
+          if (Object.keys(cleanSub).length > 0) cleanCats[cat] = cleanSub;
+        }
+        if (Object.keys(cleanCats).length > 0) out[uid] = cleanCats;
+      }
+      return out;
     }
+
+    function loadAll() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(V2_KEY) || '{}');
+        const cleaned = sanitizeStore(raw);
+        if (JSON.stringify(raw) !== JSON.stringify(cleaned)) {
+          localStorage.setItem(V2_KEY, JSON.stringify(cleaned));
+        }
+        return cleaned;
+      } catch { return {}; }
+    }
+
     function saveAll(data) {
-      try { localStorage.setItem(V2_KEY, JSON.stringify(data)); } catch {}
+      try {
+        const cleaned = sanitizeStore(data);
+        localStorage.setItem(V2_KEY, JSON.stringify(cleaned));
+      } catch {}
     }
 
     // 自動將舊版零散 reading_qam_seen_* 與 reading_hw_seen_* 遷移至目前成員名下並清理舊鍵
@@ -57,8 +117,9 @@
       getSeen(category, subKey) {
         const all = loadAll();
         const uid = getUid();
-        return (all[uid] && all[uid][category] && Array.isArray(all[uid][category][subKey]))
-          ? all[uid][category][subKey]
+        const sk = normSubKey(subKey);
+        return (all[uid] && all[uid][category] && Array.isArray(all[uid][category][sk]))
+          ? all[uid][category][sk]
           : [];
       },
       setSeen(category, subKey, list) {
@@ -67,7 +128,7 @@
         if (!all[uid]) all[uid] = { qam: {}, hw: {} };
         if (!all[uid][category]) all[uid][category] = {};
         const filtered = (Array.isArray(list) ? list : []).filter(w => w && !STOP_WORDS.has(String(w).trim()));
-        all[uid][category][subKey] = Array.from(new Set(filtered));
+        all[uid][category][normSubKey(subKey)] = Array.from(new Set(filtered));
         saveAll(all);
       },
       clearMemberSeen(uid = getUid()) {

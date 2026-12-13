@@ -108,6 +108,11 @@ PluginManager.define('data_migration', (() => {
           return '"reading_quiz_records_v1": [\n      ' + arr.map(item => JSON.stringify(item)).join(',\n      ') + '\n    ]';
         } catch { return m; }
       });
+      // 將字串陣列（如 ["裡","單車","貼紙"]）格式化為單行緊湊陣列，大幅減少匯出檔案行數
+      jsonStr = jsonStr.replace(/\[\n\s+("(?:[^"\\]|\\.)*"(?:,\n\s+"(?:[^"\\]|\\.)*")*)\n\s+\]/g, (m, inner) => {
+        const items = inner.split(/,\n\s+/).map(s => s.trim());
+        return '[' + items.join(', ') + ']';
+      });
       const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
