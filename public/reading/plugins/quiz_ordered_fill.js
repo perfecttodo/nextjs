@@ -13,7 +13,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
     }
   } catch {}
 
-  const STOP_WORDS = new Set(['的', '地', '得', '了', '和', '也', '時', '时', '就', '在', '是', '有', '這', '这', '那', '著', '着', '過', '过', '呢', '吧', '嗎', '吗', '啊', '呀', '與', '与', '及', '裡', '里', '能', '會', '会', '都', '很', '太', '去', '來', '来', '說', '说', '看', '到', '把', '被', '給', '给', '對', '对', '從', '从', '向', '為', '为']);
+  const STOP_WORDS = new Set();
 
   let active = false;
   let submitted = false;
@@ -25,7 +25,96 @@ PluginManager.define('quiz_ordered_fill', (() => {
   let bankItems = [];
   let ctxCallbacks = {};
   let autoTimerId = null;
-  let qofAudioEl = null;
+let qofAudioEl = null;
+  let qofSentAudio = null;
+  let qofSentStopTimer = null;
+  let isPlayingSentence = false;
+
+  function stopSentenceAudio(shouldRender = false) {
+    if (qofSentStopTimer) { clearTimeout(qofSentStopTimer); qofSentStopTimer = null; }
+    if (qofSentAudio) {
+      try { qofSentAudio.pause(); } catch {}
+      qofSentAudio = null;
+    }
+    if (isPlayingSentence) {
+      isPlayingSentence = false;
+      if (shouldRender && active) renderUI();
+    }
+  }
+
+  function playCurrentRoundSentence() {
+    if (isPlayingSentence) {
+      stopSentenceAudio(true);
+      return;
+    }
+    if (qofAudioEl) { try { qofAudioEl.pause(); } catch {} }
+
+    const rData = rounds[currentRoundIdx];
+    const tr = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : null;
+    if (!rData || !Array.isArray(rData.tokenObjs)) return;
+
+    // 計算本輪句子在主軌道中的起訖毫秒區間
+    let startMs = null;
+    let endMs = null;
+    rData.tokenObjs.forEach(item => {
+      const tk = item && item.tkObj;
+      if (!tk || typeof tk !== 'object') return;
+      const s = Number(tk.startMs ?? tk.start ?? tk.t1 ?? NaN);
+      const e = Number(tk.endMs ?? tk.end ?? tk.t2 ?? NaN);
+      if (!Number.isNaN(s) && s >= 0) {
+        if (startMs === null || s < startMs) startMs = s;
+      }
+      if (!Number.isNaN(e) && e > 0) {
+        if (endMs === null || e > endMs) endMs = e;
+      }
+    });
+
+    const audioSrc = tr && (tr.audioUrl || tr.naturalAudioUrl);
+    if (audioSrc && startMs !== null && endMs !== null && endMs > startMs) {
+      try {
+        stopSentenceAudio(false);
+        const audio = new Audio(audioSrc);
+        qofSentAudio = audio;
+        isPlayingSentence = true;
+        renderUI();
+
+        const beginSec = Math.max(0, (startMs - 60) / 1000);
+        const durMs = Math.max(400, (endMs - startMs) + 180);
+
+        audio.addEventListener('loadedmetadata', () => {
+          try { audio.currentTime = beginSec; } catch {}
+          audio.play().catch(() => stopSentenceAudio(true));
+          qofSentStopTimer = setTimeout(() => stopSentenceAudio(true), durMs);
+        }, { once: true });
+
+        audio.addEventListener('ended', () => stopSentenceAudio(true), { once: true });
+        audio.addEventListener('error', () => stopSentenceAudio(true), { once: true });
+        return;
+      } catch {
+        stopSentenceAudio(true);
+      }
+    }
+
+    // 備援：若該軌道無時間戳，依序連播本輪詞組單詞音頻
+    const wordTks = rData.tokenObjs.map(x => x.tkObj).filter(tk => tk && tk.wordAudio);
+    if (wordTks.length > 0) {
+      isPlayingSentence = true;
+      renderUI();
+      let idx = 0;
+      const playNext = () => {
+        if (!isPlayingSentence || idx >= wordTks.length) {
+          stopSentenceAudio(true);
+          return;
+        }
+        const a = new Audio(wordTks[idx++].wordAudio);
+        qofSentAudio = a;
+        a.onended = playNext;
+        a.onerror = playNext;
+        a.play().catch(playNext);
+      };
+      playNext();
+    }
+  }
 
   function clearAutoTimer() {
     if (autoTimerId) { clearTimeout(autoTimerId); autoTimerId = null; }
@@ -134,7 +223,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
         seenTitleChars += cleanW.replace(/[\s\n。！？!?：:]/g, '');
         const pos = fullTokens.length;
         fullTokens.push({ text: w, isBreak: false, tkObj: tk });
-        if (!isPunct && cleanW && !STOP_WORDS.has(cleanW)) {
+        if (!isPunct && cleanW) {
           const isValid = isEn ? /^[A-Za-z0-9'-]{2,16}$/.test(cleanW) : /^[\u4e00-\u9fa5]{1,6}$/.test(cleanW);
           if (isValid) validWordPositions.push({ pos, word: cleanW, tkObj: tk, isTitle: true });
         }
@@ -147,7 +236,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
 
       const pos = fullTokens.length;
       fullTokens.push({ text: w, isBreak: false, tkObj: tk });
-      if (!isPunct && cleanW && !STOP_WORDS.has(cleanW)) {
+      if (!isPunct && cleanW) {
         const isValid = isEn ? /^[A-Za-z0-9'-]{2,16}$/.test(cleanW) : /^[\u4e00-\u9fa5]{1,6}$/.test(cleanW);
         if (isValid) validWordPositions.push({ pos, word: cleanW, tkObj: tk, isTitle: false });
       }
@@ -159,8 +248,24 @@ PluginManager.define('quiz_ordered_fill', (() => {
     const PER_ROUND = 3;
 
     const pushChunks = (wordList, isTitleFlag) => {
-      for (let i = 0; i < wordList.length; i += PER_ROUND) {
-        const chunk = wordList.slice(i, i + PER_ROUND);
+      // 按順序分組，每輪最多 PER_ROUND 個詞，且保證同一輪內絕不出現重複字面的目標詞（消除順序歧義）
+      const groupedChunks = [];
+      let curChunk = [];
+      let curWordSet = new Set();
+      for (const item of wordList) {
+        const norm = item.word.toLowerCase();
+        if (curChunk.length >= PER_ROUND || curWordSet.has(norm)) {
+          if (curChunk.length > 0) groupedChunks.push(curChunk);
+          curChunk = [item];
+          curWordSet = new Set([norm]);
+        } else {
+          curChunk.push(item);
+          curWordSet.add(norm);
+        }
+      }
+      if (curChunk.length > 0) groupedChunks.push(curChunk);
+
+      for (const chunk of groupedChunks) {
         const firstPos = chunk[0].pos;
         const lastPos = chunk[chunk.length - 1].pos;
 
@@ -203,17 +308,18 @@ PluginManager.define('quiz_ordered_fill', (() => {
   function collectStoryDistractorObjects(excludeWordSet) {
     const rawTokens = getParsedStoryTokens();
     const isEn = getLang() === 'en';
-    const seen = new Set(excludeWordSet);
+    const seen = new Set(Array.from(excludeWordSet).map(x => String(x || '').trim().toLowerCase()));
     const candidates = [];
 
     rawTokens.forEach((tk) => {
       if (!tk || tk.isBreak || tk === 0) return;
       const w = getTokenDisplayWord(tk).trim();
       const isPunct = Boolean(tk.isPunct) || /^[，。！？、；：.,!?「」『』（）《》\s]+$/.test(w);
-      if (isPunct || !w || seen.has(w) || STOP_WORDS.has(w)) return;
+      const normW = w.toLowerCase();
+      if (isPunct || !w || seen.has(normW) || STOP_WORDS.has(w)) return;
       const isValid = isEn ? /^[A-Za-z0-9'-]{2,16}$/.test(w) : /^[\u4e00-\u9fa5]{1,6}$/.test(w);
       if (isValid) {
-        seen.add(w);
+        seen.add(normW);
         candidates.push({ word: w, tkObj: tk });
       }
     });
@@ -223,6 +329,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
 
   function loadRound(rIdx) {
     clearAutoTimer();
+    stopSentenceAudio(false);
     currentRoundIdx = Math.max(0, Math.min(rIdx, rounds.length - 1));
     submitted = false;
     segments = [];
@@ -328,7 +435,10 @@ PluginManager.define('quiz_ordered_fill', (() => {
         <p style="font-weight:900;color:#78350F;margin-bottom:14px;">⚠️ ${t('本篇故事暫無可順序填空的已分詞內容', '本篇故事暂无可顺序填空的已分词内容', 'No tokenized words found in this story')}</p>
         <button type="button" id="of-btn-close" class="qz-hdr-btn" style="padding:8px 18px;border-radius:10px;border:none;background:#F59E0B;color:#FFF;font-weight:900;cursor:pointer;">${t('關閉', '关闭', 'Close')}</button>
       </div>`;
-      modal.querySelector('#of-btn-close').onclick = () => { stopQuiz(); if (ctxCallbacks.onCancel) ctxCallbacks.onCancel(); };
+      const listenSentBtn = modal.querySelector('#of-btn-listen-sent');
+    if (listenSentBtn) listenSentBtn.onclick = () => playCurrentRoundSentence();
+
+    modal.querySelector('#of-btn-close').onclick = () => { stopQuiz(); if (ctxCallbacks.onCancel) ctxCallbacks.onCancel(); };
       return;
     }
 
@@ -374,9 +484,11 @@ PluginManager.define('quiz_ordered_fill', (() => {
       statusBanner = `<div style="background:#FEF2F2;border:2px solid #EF4444;border-radius:12px;padding:10px;margin-bottom:10px;font-size:14px;font-weight:900;color:#B91C1C;text-align:center;">❌ ${t('挑戰失敗！沒有全部填對，請點擊下方按鈕重新測試！', '挑战失败！没有全部填对，请点击下方按钮重新测试！', 'Failed! Not all blanks are correct. Please retry!')}</div>`;
     }
 
+    const listenBtnHtml = `<button type="button" id="of-btn-listen-sent" class="qz-hdr-btn" style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px !important;min-height:auto !important;border-radius:99px;border:1.5px solid ${isPlayingSentence ? '#DC2626' : '#F59E0B'};background:${isPlayingSentence ? '#FEE2E2' : '#FFFFFF'};color:${isPlayingSentence ? '#B91C1C' : '#B45309'};font-size:12px !important;font-weight:900;cursor:pointer;white-space:nowrap;flex-shrink:0;">${isPlayingSentence ? t('⏹️ 停止朗讀', '⏹️ 停止朗读', '⏹️ Stop') : t('🔊 朗讀本輪完整句子', '🔊 朗读本轮完整句子', '🔊 Listen Sentence')}</button>`;
+
     const headerBanner = rounds[currentRoundIdx]?.isTitleRound
-      ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#DBEAFE,#BFDBFE);color:#1E3A8A;font-size:13px !important;font-weight:900;">🏷️ ${t('故事標題順序挑戰（先考標題字詞）', '故事标题顺序挑战（先考标题字词）', 'Story Title Challenge')}</div>`
-      : (getStoryTitleOnly() ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#78350F;font-size:14px !important;font-weight:900;">📖 《${getStoryTitleOnly()}》</div>` : '');
+      ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#DBEAFE,#BFDBFE);color:#1E3A8A;font-size:13px !important;font-weight:900;"><span>🏷️ ${t('故事標題順序挑戰', '故事标题顺序挑战', 'Title Challenge')}</span>${listenBtnHtml}</div>`
+      : `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#78350F;font-size:13px !important;font-weight:900;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${getStoryTitleOnly() ? '📖 《' + getStoryTitleOnly() + '》' : '📖 ' + t('故事正文句子', '故事正文句子', 'Story Sentence')}</span>${listenBtnHtml}</div>`;
 
     modal.innerHTML = `
       <div class="modal-card" style="background:#FFFDF7;border:2px solid #FDE68A;border-radius:20px;max-width:450px;width:100%;max-height:88vh;overflow-y:auto;padding:16px;box-shadow:0 20px 45px rgba(0,0,0,0.28);">
@@ -530,6 +642,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
 
   function stopQuiz() {
     clearAutoTimer();
+    stopSentenceAudio(false);
     active = false;
     window.QuizBigFontHelper?.detach(document.getElementById(MODAL_ID));
     const m = document.getElementById(MODAL_ID);
