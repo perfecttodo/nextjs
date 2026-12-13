@@ -131,7 +131,9 @@ ${effectiveContent}`;
     if (!trimmed) return;
 
     if (trimmed.includes('|')) {
-      for (const rawChunk of trimmed.split('|')) {
+      const isEnTitleOrLine = /^[A-Za-z0-9\s.,!?'"()\-—…:;]+$/.test(trimmed);
+    const splitPattern = isEnTitleOrLine ? /\|/ : /[\|\s]+/;
+    for (const rawChunk of trimmed.split(splitPattern)) {
         for (const sub of rawChunk.split(/([，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…]+)/)) {
           const t = sub.trim();
           if (!t) continue;
@@ -258,7 +260,7 @@ export async function POST(req: Request) {
         const isZh = ['hk', 'tw', 'cn'].includes(langKey);
 
         // 1. 生成整篇自然流暢朗讀 MP3（對齊參考腳本 rate = -12%，即 0.88）
-        let cleanFullText = rawContent.replace(/\|/g, langKey === 'en' ? ' ' : '').trim();
+        let cleanFullText = (langKey === 'en' ? rawContent.replace(/\|/g, ' ').replace(/ {2,}/g, ' ') : rawContent.replace(/[\| ]+/g, '')).trim();
         const cleanTitle = String(loc.title || '').replace(/\|/g, '').trim();
         if (cleanTitle && cleanFullText) {
           const firstLine = cleanFullText.split(/\r?\n/)[0].replace(/[，。！？,.!?\s]/g, '');
