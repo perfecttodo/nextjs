@@ -25,12 +25,16 @@ PluginManager.define('quiz_ordered_fill', (() => {
   let bankItems = [];
   let ctxCallbacks = {};
   let autoTimerId = null;
-let qofAudioEl = null;
+  let qofAudioEl = null;
   let qofSentAudio = null;
   let qofSentStopTimer = null;
   let isPlayingSentence = false;
 
-  function stopSentenceAudio(shouldRender = false) {
+  function clearAutoTimer() {
+    if (autoTimerId) { clearTimeout(autoTimerId); autoTimerId = null; }
+  }
+
+  function stopSentenceAudio(updateBtnOnly = false) {
     if (qofSentStopTimer) { clearTimeout(qofSentStopTimer); qofSentStopTimer = null; }
     if (qofSentAudio) {
       try { qofSentAudio.pause(); } catch {}
@@ -38,86 +42,8 @@ let qofAudioEl = null;
     }
     if (isPlayingSentence) {
       isPlayingSentence = false;
-      if (shouldRender && active) renderUI();
+      if (updateBtnOnly) updateListenButtonState();
     }
-  }
-
-  function playCurrentRoundSentence() {
-    if (isPlayingSentence) {
-      stopSentenceAudio(true);
-      return;
-    }
-    if (qofAudioEl) { try { qofAudioEl.pause(); } catch {} }
-
-    const rData = rounds[currentRoundIdx];
-    const tr = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : null;
-    if (!rData || !Array.isArray(rData.tokenObjs)) return;
-
-    // 計算本輪句子在主軌道中的起訖毫秒區間
-    let startMs = null;
-    let endMs = null;
-    rData.tokenObjs.forEach(item => {
-      const tk = item && item.tkObj;
-      if (!tk || typeof tk !== 'object') return;
-      const s = Number(tk.startMs ?? tk.start ?? tk.t1 ?? NaN);
-      const e = Number(tk.endMs ?? tk.end ?? tk.t2 ?? NaN);
-      if (!Number.isNaN(s) && s >= 0) {
-        if (startMs === null || s < startMs) startMs = s;
-      }
-      if (!Number.isNaN(e) && e > 0) {
-        if (endMs === null || e > endMs) endMs = e;
-      }
-    });
-
-    const audioSrc = tr && (tr.audioUrl || tr.naturalAudioUrl);
-    if (audioSrc && startMs !== null && endMs !== null && endMs > startMs) {
-      try {
-        stopSentenceAudio(false);
-        const audio = new Audio(audioSrc);
-        qofSentAudio = audio;
-        isPlayingSentence = true;
-        renderUI();
-
-        const beginSec = Math.max(0, (startMs - 60) / 1000);
-        const durMs = Math.max(400, (endMs - startMs) + 180);
-
-        audio.addEventListener('loadedmetadata', () => {
-          try { audio.currentTime = beginSec; } catch {}
-          audio.play().catch(() => stopSentenceAudio(true));
-          qofSentStopTimer = setTimeout(() => stopSentenceAudio(true), durMs);
-        }, { once: true });
-
-        audio.addEventListener('ended', () => stopSentenceAudio(true), { once: true });
-        audio.addEventListener('error', () => stopSentenceAudio(true), { once: true });
-        return;
-      } catch {
-        stopSentenceAudio(true);
-      }
-    }
-
-    // 備援：若該軌道無時間戳，依序連播本輪詞組單詞音頻
-    const wordTks = rData.tokenObjs.map(x => x.tkObj).filter(tk => tk && tk.wordAudio);
-    if (wordTks.length > 0) {
-      isPlayingSentence = true;
-      renderUI();
-      let idx = 0;
-      const playNext = () => {
-        if (!isPlayingSentence || idx >= wordTks.length) {
-          stopSentenceAudio(true);
-          return;
-        }
-        const a = new Audio(wordTks[idx++].wordAudio);
-        qofSentAudio = a;
-        a.onended = playNext;
-        a.onerror = playNext;
-        a.play().catch(playNext);
-      };
-      playNext();
-    }
-  }
-
-  function clearAutoTimer() {
-    if (autoTimerId) { clearTimeout(autoTimerId); autoTimerId = null; }
   }
 
   function getLang() {
@@ -157,7 +83,6 @@ let qofAudioEl = null;
     return String(st.title || '').trim();
   }
 
-  // 取得與主畫面完全一致的單詞顯示字形（嚴格跟隨選定字體）
   function getTokenDisplayWord(tk) {
     if (!tk) return '';
     if (typeof tk === 'string') return tk;
@@ -168,7 +93,6 @@ let qofAudioEl = null;
     return String(tk.text_hk || tk.text || '');
   }
 
-  // 100% 沿用主閱讀器與「詞彙填空」的真實單詞音頻播放邏輯（tk.wordAudio / speakSingleTokenTTS）
   function playTokenAudio(tk, fallbackWord) {
     if (localStorage.getItem('reading_quiz_bank_speak_v1') === 'false') return;
     if (tk && tk.wordAudio) {
@@ -187,7 +111,85 @@ let qofAudioEl = null;
     }
   }
 
-  // 直接從 getCurrentTrack().tokens 提取工作台已劃分好的全部詞組物件，絕不重新切詞
+  function updateListenButtonState() {
+    const btn = document.getElementById('of-btn-listen-sent');
+    if (!btn) return;
+    btn.style.borderColor = isPlayingSentence ? '#DC2626' : '#F59E0B';
+    btn.style.background = isPlayingSentence ? '#FEE2E2' : '#FFFFFF';
+    btn.style.color = isPlayingSentence ? '#B91C1C' : '#B45309';
+    btn.textContent = isPlayingSentence
+      ? t('⏹️ 停止朗讀', '⏹️ 停止朗读', '⏹️ Stop')
+      : t('🔊 朗讀本輪完整句子', '🔊 朗读本轮完整句子', '🔊 Listen Sentence');
+  }
+
+  function playCurrentRoundSentence() {
+    if (isPlayingSentence) {
+      stopSentenceAudio(true);
+      return;
+    }
+    if (qofAudioEl) { try { qofAudioEl.pause(); } catch {} }
+
+    const rData = rounds[currentRoundIdx];
+    const tr = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : null;
+    if (!rData || !Array.isArray(rData.tokenObjs)) return;
+
+    let startMs = null;
+    let endMs = null;
+    rData.tokenObjs.forEach(item => {
+      const tk = item && item.tkObj;
+      if (!tk || typeof tk !== 'object') return;
+      const s = Number(tk.startMs ?? tk.start ?? tk.t1 ?? NaN);
+      const e = Number(tk.endMs ?? tk.end ?? tk.t2 ?? NaN);
+      if (!Number.isNaN(s) && s >= 0 && (startMs === null || s < startMs)) startMs = s;
+      if (!Number.isNaN(e) && e > 0 && (endMs === null || e > endMs)) endMs = e;
+    });
+
+    const audioSrc = tr && (tr.audioUrl || tr.naturalAudioUrl);
+    if (audioSrc && startMs !== null && endMs !== null && endMs > startMs) {
+      try {
+        stopSentenceAudio(false);
+        const audio = new Audio(audioSrc);
+        qofSentAudio = audio;
+        isPlayingSentence = true;
+        updateListenButtonState();
+
+        const beginSec = Math.max(0, (startMs - 50) / 1000);
+        const durMs = Math.max(400, (endMs - startMs) + 160);
+
+        audio.addEventListener('loadedmetadata', () => {
+          try { audio.currentTime = beginSec; } catch {}
+          audio.play().catch(() => stopSentenceAudio(true));
+          qofSentStopTimer = setTimeout(() => stopSentenceAudio(true), durMs);
+        }, { once: true });
+
+        audio.addEventListener('ended', () => stopSentenceAudio(true), { once: true });
+        audio.addEventListener('error', () => stopSentenceAudio(true), { once: true });
+        return;
+      } catch {
+        stopSentenceAudio(true);
+      }
+    }
+
+    const wordTks = rData.tokenObjs.map(x => x.tkObj).filter(tk => tk && tk.wordAudio);
+    if (wordTks.length > 0) {
+      isPlayingSentence = true;
+      updateListenButtonState();
+      let idx = 0;
+      const playNext = () => {
+        if (!isPlayingSentence || idx >= wordTks.length) {
+          stopSentenceAudio(true);
+          return;
+        }
+        const a = new Audio(wordTks[idx++].wordAudio);
+        qofSentAudio = a;
+        a.onended = playNext;
+        a.onerror = playNext;
+        a.play().catch(playNext);
+      };
+      playNext();
+    }
+  }
+
   function getParsedStoryTokens() {
     const tr = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : null;
     if (!tr || !Array.isArray(tr.tokens)) return [];
@@ -203,8 +205,8 @@ let qofAudioEl = null;
     totalTargetWords = 0;
 
     const titleClean = titleText.replace(/[\s\n。！？!?：:]/g, '');
-    const fullTokens = [];      // [{ text, isBreak, tkObj }]
-    const validWordPositions = []; // [{ pos, word, tkObj, isTitle }]
+    const fullTokens = [];
+    const validWordPositions = [];
     let seenTitleChars = '';
     let passedTitle = !titleClean;
 
@@ -245,10 +247,12 @@ let qofAudioEl = null;
     totalTargetWords = validWordPositions.length;
     const titleWords = validWordPositions.filter(x => x.isTitle);
     const bodyWords = validWordPositions.filter(x => !x.isTitle);
-    const PER_ROUND = 3;
+
+    // 提速核心：每輪最多 5 個不重複目標詞（依候選池大小動態對齊，減少近一半的翻頁等待）
+    const cfgBank = Math.max(5, Math.min(7, Number(getCfg().bankSize) || 6));
+    const PER_ROUND = Math.min(5, Math.max(4, cfgBank - 1));
 
     const pushChunks = (wordList, isTitleFlag) => {
-      // 按順序分組，每輪最多 PER_ROUND 個詞，且保證同一輪內絕不出現重複字面的目標詞（消除順序歧義）
       const groupedChunks = [];
       let curChunk = [];
       let curWordSet = new Set();
@@ -279,7 +283,6 @@ let qofAudioEl = null;
         }
 
         const sliceObjs = fullTokens.slice(startTok, endTok + 1).filter(x => !x.isBreak);
-        // 重新映射 chunk 在 sliceObjs 裡的相對索引
         const rawSlice = fullTokens.slice(startTok, endTok + 1);
         const targetRelPositions = [];
         let cleanIdx = 0;
@@ -304,7 +307,6 @@ let qofAudioEl = null;
     if (bodyWords.length > 0) pushChunks(bodyWords, false);
   }
 
-  // 100% 從本篇故事已劃分好的詞組物件中隨機抽取干擾詞，保留原始 tkObj 以播放真實音頻
   function collectStoryDistractorObjects(excludeWordSet) {
     const rawTokens = getParsedStoryTokens();
     const isEn = getLang() === 'en';
@@ -316,7 +318,7 @@ let qofAudioEl = null;
       const w = getTokenDisplayWord(tk).trim();
       const isPunct = Boolean(tk.isPunct) || /^[，。！？、；：.,!?「」『』（）《》\s]+$/.test(w);
       const normW = w.toLowerCase();
-      if (isPunct || !w || seen.has(normW) || STOP_WORDS.has(w)) return;
+      if (isPunct || !w || seen.has(normW)) return;
       const isValid = isEn ? /^[A-Za-z0-9'-]{2,16}$/.test(w) : /^[\u4e00-\u9fa5]{1,6}$/.test(w);
       if (isValid) {
         seen.add(normW);
@@ -361,7 +363,7 @@ let qofAudioEl = null;
     });
 
     const bankSize = Math.max(5, Math.min(7, Number(getCfg().bankSize) || 6));
-    const distractorNeed = Math.max(2, bankSize - slots.length);
+    const distractorNeed = Math.max(1, bankSize - slots.length);
     const distractors = collectStoryDistractorObjects(targetWordSet).slice(0, distractorNeed);
 
     const combined = [
@@ -381,6 +383,135 @@ let qofAudioEl = null;
     return slots.find(s => !s.filledItem) || null;
   }
 
+  // 零閃爍局部 DOM 同步：不重建整個彈窗與工具列，支援孩子高速無擾連點
+  function syncInteractiveStateOnly() {
+    const modal = document.getElementById(MODAL_ID);
+    if (!modal) return;
+
+    const nextSlot = getNextEmptySlot();
+    const allFilled = !nextSlot;
+    const allCorrect = submitted && slots.every(s => s.filledItem && s.filledItem.word === s.targetWord);
+    const isLastRound = currentRoundIdx >= rounds.length - 1;
+
+    let prevCompletedWords = 0;
+    for (let i = 0; i < currentRoundIdx; i++) prevCompletedWords += rounds[i].targetPositions.length;
+    const doneWordsNow = prevCompletedWords + (allCorrect ? slots.length : 0);
+
+    // 1. 局部更新進度徽章
+    const progBadge = modal.querySelector('#of-progress-badge');
+    if (progBadge) {
+      progBadge.textContent = t(
+        `第 ${currentRoundIdx + 1}/${rounds.length} 輪 · 已填 ${doneWordsNow}/${totalTargetWords}詞`,
+        `第 ${currentRoundIdx + 1}/${rounds.length} 轮 · 已填 ${doneWordsNow}/${totalTargetWords}词`,
+        `R${currentRoundIdx + 1}/${rounds.length} · ${doneWordsNow}/${totalTargetWords}W`
+      );
+    }
+
+    // 2. 局部更新每個空格樣式與文字
+    slots.forEach((seg) => {
+      const el = modal.querySelector(`[data-of-slot="${seg.idx}"]`);
+      if (!el) return;
+      const isCurrent = !submitted && nextSlot && nextSlot.idx === seg.idx;
+      const isFilled = !!seg.filledItem;
+      const isRight = submitted && isFilled && seg.filledItem.word === seg.targetWord;
+      const isWrong = submitted && (!isFilled || seg.filledItem.word !== seg.targetWord);
+
+      const globalNum = prevCompletedWords + seg.idx + 1;
+      el.textContent = isFilled ? `${seg.filledItem.word}${isRight ? ' ✓' : (isWrong ? ' ✗' : '')}` : `(${globalNum})`;
+
+      if (isRight) {
+        el.style.background = '#DCFCE7'; el.style.border = '2px solid #16A34A'; el.style.color = '#15803D'; el.style.boxShadow = 'none'; el.style.cursor = 'default';
+      } else if (isWrong) {
+        el.style.background = '#FEE2E2'; el.style.border = '2px solid #DC2626'; el.style.color = '#B91C1C'; el.style.boxShadow = 'none'; el.style.cursor = 'default';
+      } else if (isCurrent) {
+        el.style.background = '#FEF3C7'; el.style.border = '2.5px dashed #D97706'; el.style.color = '#B45309'; el.style.boxShadow = '0 0 0 3px rgba(245,158,11,0.22)'; el.style.cursor = 'default';
+      } else if (isFilled) {
+        el.style.background = '#EFF6FF'; el.style.border = '2px solid #3B82F6'; el.style.color = '#1D4ED8'; el.style.boxShadow = 'none'; el.style.cursor = 'pointer';
+      } else {
+        el.style.background = '#F1F5F9'; el.style.border = '2px dashed #CBD5E1'; el.style.color = '#94A3B8'; el.style.boxShadow = 'none'; el.style.cursor = 'default';
+      }
+    });
+
+    // 3. 局部更新候選按鈕可用狀態
+    bankItems.forEach((item) => {
+      const btn = modal.querySelector(`[data-of-bank="${item.id}"]`);
+      if (!btn) return;
+      const disabled = item.used || submitted;
+      btn.disabled = disabled;
+      btn.style.borderColor = item.used ? '#E2E8F0' : '#F59E0B';
+      btn.style.background = item.used ? '#F1F5F9' : '#FFFBEB';
+      btn.style.color = item.used ? '#94A3B8' : '#78350F';
+      btn.style.cursor = disabled ? 'default' : 'pointer';
+      btn.style.opacity = item.used ? '0.42' : '1';
+    });
+
+    // 4. 局部更新固定高度狀態提示列（不造成畫面跳動）
+    const statusBox = modal.querySelector('#of-status-banner');
+    if (statusBox) {
+      if (!submitted) {
+        const globalTargetNum = nextSlot ? (prevCompletedWords + nextSlot.idx + 1) : 0;
+        statusBox.style.background = nextSlot ? '#FFFBEB' : '#EFF6FF';
+        statusBox.style.border = nextSlot ? '1.5px solid #FDE68A' : '1.5px solid #BFDBFE';
+        statusBox.style.color = nextSlot ? '#B45309' : '#1D4ED8';
+        statusBox.textContent = nextSlot
+          ? `👉 ${t(`請按順序點選字詞填入【第 ${globalTargetNum} / ${totalTargetWords} 詞】`, `请按顺序点选字词填入【第 ${globalTargetNum} / ${totalTargetWords} 词】`, `Pick word #${globalTargetNum} of ${totalTargetWords}`)}`
+          : `✨ ${t('已填滿！正在檢查...', '已填满！正在检查...', 'Filled! Checking...')}`;
+      } else if (allCorrect) {
+        statusBox.style.background = '#DCFCE7';
+        statusBox.style.border = '2px solid #22C55E';
+        statusBox.style.color = '#15803D';
+        statusBox.textContent = isLastRound
+          ? `🎉 ${t(`太棒了！全篇 ${totalTargetWords} 個字詞全部按順序填對！`, `太棒了！全篇 ${totalTargetWords} 个字词全部按顺序填对！`, `Awesome! All ${totalTargetWords} words completed!`)}`
+          : `✅ ${t(`第 ${currentRoundIdx + 1}/${rounds.length} 輪全對！自動進入下一輪...`, `第 ${currentRoundIdx + 1}/${rounds.length} 轮全对！自动进入下一轮...`, `Round ${currentRoundIdx + 1}/${rounds.length} passed!`)}`;
+      } else {
+        statusBox.style.background = '#FEF2F2';
+        statusBox.style.border = '2px solid #EF4444';
+        statusBox.style.color = '#B91C1C';
+        statusBox.textContent = `❌ ${t('沒有全部填對！請點擊下方「重新測試」重考本輪', '没有全部填对！请点击下方「重新测试」重考本轮', 'Not all correct! Tap Retry to try again')}`;
+      }
+    }
+
+    // 5. 局部更新底部操作區按鈕
+    const footerBox = modal.querySelector('#of-footer-actions');
+    if (footerBox) {
+      if (!submitted) {
+        footerBox.innerHTML = `
+          <button type="button" id="of-btn-clear" class="qz-hdr-btn" style="padding:10px 12px !important;min-height:auto !important;border-radius:12px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px !important;font-weight:800;cursor:pointer;">↩️ ${t('清空重填', '清空重填', 'Clear')}</button>
+          <button type="button" id="of-btn-submit" class="qz-hdr-btn" ${allFilled ? '' : 'disabled'} style="flex:1;padding:10px !important;min-height:auto !important;border-radius:12px;border:none;background:${allFilled ? '#16A34A' : '#CBD5E1'};color:#FFF;font-size:14px !important;font-weight:900;cursor:${allFilled ? 'pointer' : 'not-allowed'};">✅ ${t('提交檢查', '提交检查', 'Submit')}</button>
+        `;
+        footerBox.querySelector('#of-btn-clear').onclick = () => {
+          clearAutoTimer();
+          slots.forEach(s => { if (s.filledItem) { s.filledItem.used = false; s.filledItem = null; } });
+          syncInteractiveStateOnly();
+        };
+        footerBox.querySelector('#of-btn-submit').onclick = () => { clearAutoTimer(); performSubmit(); };
+      } else if (allCorrect) {
+        footerBox.innerHTML = isLastRound
+          ? `<button type="button" id="of-btn-pass" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#16A34A;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">🏆 ${t('全篇過關領獎繼續', '全篇过关领奖继续', 'Complete Story Quiz')}</button>`
+          : `<button type="button" id="of-btn-next-round" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#0284C7;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">➡️ ${t(`立即進入第 ${currentRoundIdx + 2}/${rounds.length} 輪`, `立即进入第 ${currentRoundIdx + 2}/${rounds.length} 轮`, `Next Round (${currentRoundIdx + 2}/${rounds.length})`)}</button>`;
+        const passBtn = footerBox.querySelector('#of-btn-pass');
+        if (passBtn) passBtn.onclick = () => finishWholeQuiz();
+        const nextBtn = footerBox.querySelector('#of-btn-next-round');
+        if (nextBtn) nextBtn.onclick = () => { loadRound(currentRoundIdx + 1); renderRoundShell(); };
+      } else {
+        footerBox.innerHTML = `<button type="button" id="of-btn-retry" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#DC2626;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">🔄 ${t('重新測試（隨機換詞）', '重新测试（随机换词）', 'Retry Round')}</button>`;
+        footerBox.querySelector('#of-btn-retry').onclick = () => { loadRound(currentRoundIdx); renderRoundShell(); };
+      }
+    }
+  }
+
+  function finishWholeQuiz() {
+    stopQuiz();
+    if (ctxCallbacks.onComplete) {
+      ctxCallbacks.onComplete({
+        score: 100,
+        rightCount: totalTargetWords,
+        total: totalTargetWords,
+        taskLabel: t('順序詞彙闖關', '顺序词汇闯关', 'Ordered Word Fill')
+      });
+    }
+  }
+
   function performSubmit() {
     if (submitted || getNextEmptySlot()) return;
     submitted = true;
@@ -390,28 +521,21 @@ let qofAudioEl = null;
         SoundFX.play(ok ? 'success' : 'wrong', true);
       }
     } catch {}
-    renderUI();
+    syncInteractiveStateOnly();
 
     if (ok && getCfg().autoAdvance !== false) {
       clearAutoTimer();
+      // 極速絲滑切題：550ms 即可無擾跳轉下一輪或直接完成過關
       autoTimerId = setTimeout(() => {
         if (!active || !submitted) return;
         const isLast = currentRoundIdx >= rounds.length - 1;
         if (!isLast) {
           loadRound(currentRoundIdx + 1);
-          renderUI();
+          renderRoundShell();
         } else {
-          stopQuiz();
-          if (ctxCallbacks.onComplete) {
-            ctxCallbacks.onComplete({
-              score: 100,
-              rightCount: totalTargetWords,
-              total: totalTargetWords,
-              taskLabel: t('順序詞彙闖關', '顺序词汇闯关', 'Ordered Word Fill')
-            });
-          }
+          finishWholeQuiz();
         }
-      }, 1150);
+      }, 550);
     }
   }
 
@@ -428,63 +552,24 @@ let qofAudioEl = null;
     return m;
   }
 
-  function renderUI() {
+  // 僅在開新輪次時建構一次外框骨架，避免重複重建頂部大字工具列造成閃爍
+  function renderRoundShell() {
     const modal = ensureModal();
     if (rounds.length === 0) {
       modal.innerHTML = `<div class="modal-card" style="background:#FFFDF7;border:2px solid #FDE68A;border-radius:20px;max-width:380px;width:100%;padding:20px;text-align:center;">
         <p style="font-weight:900;color:#78350F;margin-bottom:14px;">⚠️ ${t('本篇故事暫無可順序填空的已分詞內容', '本篇故事暂无可顺序填空的已分词内容', 'No tokenized words found in this story')}</p>
         <button type="button" id="of-btn-close" class="qz-hdr-btn" style="padding:8px 18px;border-radius:10px;border:none;background:#F59E0B;color:#FFF;font-weight:900;cursor:pointer;">${t('關閉', '关闭', 'Close')}</button>
       </div>`;
-      const listenSentBtn = modal.querySelector('#of-btn-listen-sent');
-    if (listenSentBtn) listenSentBtn.onclick = () => playCurrentRoundSentence();
-
-    modal.querySelector('#of-btn-close').onclick = () => { stopQuiz(); if (ctxCallbacks.onCancel) ctxCallbacks.onCancel(); };
+      modal.querySelector('#of-btn-close').onclick = () => { stopQuiz(); if (ctxCallbacks.onCancel) ctxCallbacks.onCancel(); };
       return;
     }
 
-    const nextSlot = getNextEmptySlot();
-    const allFilled = !nextSlot;
-    const allCorrect = submitted && slots.every(s => s.filledItem && s.filledItem.word === s.targetWord);
-    const isLastRound = currentRoundIdx >= rounds.length - 1;
-
-    let prevCompletedWords = 0;
-    for (let i = 0; i < currentRoundIdx; i++) prevCompletedWords += rounds[i].targetPositions.length;
-    const doneWordsNow = prevCompletedWords + (allCorrect ? slots.length : 0);
-
     const sentenceHtml = segments.map(seg => {
       if (typeof seg === 'string') return `<span>${seg}</span>`;
-      const isCurrent = !submitted && nextSlot && nextSlot.idx === seg.idx;
-      const isFilled = !!seg.filledItem;
-      const isRight = submitted && isFilled && seg.filledItem.word === seg.targetWord;
-      const isWrong = submitted && (!isFilled || seg.filledItem.word !== seg.targetWord);
-
-      let style = 'display:inline-flex;align-items:center;justify-content:center;min-width:60px;padding:3px 10px;margin:2px 4px;border-radius:10px;font-weight:900;vertical-align:middle;transition:all .15s;';
-      if (isRight) style += 'background:#DCFCE7;border:2px solid #16A34A;color:#15803D;';
-      else if (isWrong) style += 'background:#FEE2E2;border:2px solid #DC2626;color:#B91C1C;';
-      else if (isCurrent) style += 'background:#FEF3C7;border:2.5px dashed #D97706;color:#B45309;box-shadow:0 0 0 3px rgba(245,158,11,0.22);';
-      else if (isFilled) style += 'background:#EFF6FF;border:2px solid #3B82F6;color:#1D4ED8;cursor:pointer;';
-      else style += 'background:#F1F5F9;border:2px dashed #CBD5E1;color:#94A3B8;';
-
-      const globalNum = prevCompletedWords + seg.idx + 1;
-      const label = isFilled ? `${seg.filledItem.word}${isRight ? ' ✓' : (isWrong ? ' ✗' : '')}` : `(${globalNum})`;
-      return `<span data-of-slot="${seg.idx}" style="${style}">${label}</span>`;
+      return `<span data-of-slot="${seg.idx}" style="display:inline-flex;align-items:center;justify-content:center;min-width:58px;padding:3px 10px;margin:2px 3px;border-radius:10px;font-weight:900;vertical-align:middle;transition:background .12s,border-color .12s;"></span>`;
     }).join('');
 
-    let statusBanner = '';
-    if (!submitted) {
-      const globalTargetNum = nextSlot ? (prevCompletedWords + nextSlot.idx + 1) : 0;
-      statusBanner = nextSlot
-        ? `<div style="background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:10px;padding:6px 10px;margin-bottom:10px;font-size:13px;font-weight:800;color:#B45309;text-align:center;">👉 ${t(`請按順序點選下方字詞，填入【第 ${globalTargetNum} / ${totalTargetWords} 個字詞】`, `请按顺序点选下方字词，填入【第 ${globalTargetNum} / ${totalTargetWords} 个字词】`, `Tap a word below for Word #${globalTargetNum} of ${totalTargetWords}`)}</div>`
-        : `<div style="background:#EFF6FF;border:1.5px solid #BFDBFE;border-radius:10px;padding:6px 10px;margin-bottom:10px;font-size:13px;font-weight:800;color:#1D4ED8;text-align:center;">✨ ${t('本輪已按順序填好！請點擊下方「提交檢查」', '本轮已按顺序填好！请点击下方「提交检查」', 'Blanks filled! Tap Submit to check')}</div>`;
-    } else if (allCorrect) {
-      statusBanner = isLastRound
-        ? `<div style="background:#DCFCE7;border:2px solid #22C55E;border-radius:12px;padding:10px;margin-bottom:10px;font-size:14px;font-weight:900;color:#15803D;text-align:center;">🎉 ${t(`太棒了！全篇故事全部 ${totalTargetWords} 個字詞都按順序填寫正確！`, `太棒了！全篇故事全部 ${totalTargetWords} 个字词都按顺序填写正确！`, `Awesome! All ${totalTargetWords} story words completed in order!`)}</div>`
-        : `<div style="background:#DCFCE7;border:2px solid #22C55E;border-radius:12px;padding:10px;margin-bottom:10px;font-size:14px;font-weight:900;color:#15803D;text-align:center;">✅ ${t(`第 ${currentRoundIdx + 1}/${rounds.length} 輪全部填對！繼續完成剩餘字詞吧！`, `第 ${currentRoundIdx + 1}/${rounds.length} 轮全部填对！继续完成剩余字词吧！`, `Round ${currentRoundIdx + 1}/${rounds.length} passed! Continue to next words!`)}</div>`;
-    } else {
-      statusBanner = `<div style="background:#FEF2F2;border:2px solid #EF4444;border-radius:12px;padding:10px;margin-bottom:10px;font-size:14px;font-weight:900;color:#B91C1C;text-align:center;">❌ ${t('挑戰失敗！沒有全部填對，請點擊下方按鈕重新測試！', '挑战失败！没有全部填对，请点击下方按钮重新测试！', 'Failed! Not all blanks are correct. Please retry!')}</div>`;
-    }
-
-    const listenBtnHtml = `<button type="button" id="of-btn-listen-sent" class="qz-hdr-btn" style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px !important;min-height:auto !important;border-radius:99px;border:1.5px solid ${isPlayingSentence ? '#DC2626' : '#F59E0B'};background:${isPlayingSentence ? '#FEE2E2' : '#FFFFFF'};color:${isPlayingSentence ? '#B91C1C' : '#B45309'};font-size:12px !important;font-weight:900;cursor:pointer;white-space:nowrap;flex-shrink:0;">${isPlayingSentence ? t('⏹️ 停止朗讀', '⏹️ 停止朗读', '⏹️ Stop') : t('🔊 朗讀本輪完整句子', '🔊 朗读本轮完整句子', '🔊 Listen Sentence')}</button>`;
+    const listenBtnHtml = `<button type="button" id="of-btn-listen-sent" class="qz-hdr-btn" style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px !important;min-height:auto !important;border-radius:99px;border:1.5px solid #F59E0B;background:#FFFFFF;color:#B45309;font-size:12px !important;font-weight:900;cursor:pointer;white-space:nowrap;flex-shrink:0;">🔊 ${t('朗讀本輪完整句子', '朗读本轮完整句子', 'Listen Sentence')}</button>`;
 
     const headerBanner = rounds[currentRoundIdx]?.isTitleRound
       ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#DBEAFE,#BFDBFE);color:#1E3A8A;font-size:13px !important;font-weight:900;"><span>🏷️ ${t('故事標題順序挑戰', '故事标题顺序挑战', 'Title Challenge')}</span>${listenBtnHtml}</div>`
@@ -492,66 +577,61 @@ let qofAudioEl = null;
 
     modal.innerHTML = `
       <div class="modal-card" style="background:#FFFDF7;border:2px solid #FDE68A;border-radius:20px;max-width:450px;width:100%;max-height:88vh;overflow-y:auto;padding:16px;box-shadow:0 20px 45px rgba(0,0,0,0.28);">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px dashed #FDE68A;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed #FDE68A;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:14px !important;font-weight:900;color:#78350F;white-space:nowrap;">🎯 ${t('順序詞彙闖關', '顺序词汇闯关', 'Ordered Word Fill')}</span>
-            <span style="background:#FEF3C7;border:1px solid #F59E0B;color:#B45309;font-size:11px !important;font-weight:900;padding:2px 8px;border-radius:99px;white-space:nowrap;">${t(`第 ${currentRoundIdx + 1}/${rounds.length} 輪 · 已填 ${doneWordsNow}/${totalTargetWords}詞`, `第 ${currentRoundIdx + 1}/${rounds.length} 轮 · 已填 ${doneWordsNow}/${totalTargetWords}词`, `R${currentRoundIdx + 1}/${rounds.length} · ${doneWordsNow}/${totalTargetWords}W`)}</span>
+            <span id="of-progress-badge" style="background:#FEF3C7;border:1px solid #F59E0B;color:#B45309;font-size:11px !important;font-weight:900;padding:2px 8px;border-radius:99px;white-space:nowrap;"></span>
             <button type="button" id="of-btn-auto-toggle" class="qz-hdr-btn" title="${t('點擊切換自動或手動提交', '点击切换自动或手动提交', 'Toggle Auto / Manual mode')}" style="padding:2px 8px !important;min-height:auto !important;border-radius:99px;border:1.5px solid ${getCfg().autoAdvance !== false ? '#16A34A' : '#94A3B8'};background:${getCfg().autoAdvance !== false ? '#DCFCE7' : '#F1F5F9'};color:${getCfg().autoAdvance !== false ? '#15803D' : '#475569'};font-size:11px !important;font-weight:900;cursor:pointer;white-space:nowrap;">${getCfg().autoAdvance !== false ? t('⚡自動', '⚡自动', '⚡Auto') : t('👆手動', '👆手动', '👆Manual')}</button>
           </div>
           <button type="button" id="of-btn-close" class="qz-hdr-btn" style="border:none;background:#F1F5F9;color:#64748B;border-radius:99px;width:28px;height:28px !important;min-height:28px !important;padding:0 !important;font-size:13px !important;font-weight:bold;cursor:pointer;flex-shrink:0;">✕</button>
         </div>
 
-        ${statusBanner}
+        <div id="of-status-banner" style="border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:13px;font-weight:800;text-align:center;min-height:20px;"></div>
         ${headerBanner}
 
-        <div style="background:#FFFFFF;border:1.5px solid #E2E8F0;border-radius:14px;padding:14px 12px;margin-bottom:12px;font-size:18px;line-height:2;color:#1E293B;font-weight:700;">
+        <div style="background:#FFFFFF;border:1.5px solid #E2E8F0;border-radius:14px;padding:12px;margin-bottom:10px;font-size:18px;line-height:1.95;color:#1E293B;font-weight:700;">
           ${sentenceHtml}
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:14px;">
+        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:12px;">
           ${bankItems.map(item => `
-            <button type="button" data-of-bank="${item.id}" ${(item.used || submitted) ? 'disabled' : ''}
-              style="padding:11px 6px;border-radius:12px;border:2px solid ${item.used ? '#E2E8F0' : '#F59E0B'};background:${item.used ? '#F1F5F9' : '#FFFBEB'};color:${item.used ? '#94A3B8' : '#78350F'};font-size:17px;font-weight:900;cursor:${item.used ? 'default' : 'pointer'};opacity:${item.used ? '0.45' : '1'};">
+            <button type="button" data-of-bank="${item.id}" style="padding:10px 6px;border-radius:12px;border:2px solid #F59E0B;background:#FFFBEB;color:#78350F;font-size:17px;font-weight:900;cursor:pointer;transition:opacity .1s,background .1s;">
               ${item.word}
             </button>
           `).join('')}
         </div>
 
-        <div style="display:flex;gap:8px;">
-          ${!submitted ? `
-            <button type="button" id="of-btn-clear" class="qz-hdr-btn" style="padding:10px 12px !important;min-height:auto !important;border-radius:12px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px !important;font-weight:800;cursor:pointer;">↩️ ${t('清空重填', '清空重填', 'Clear')}</button>
-            <button type="button" id="of-btn-submit" class="qz-hdr-btn" ${allFilled ? '' : 'disabled'} style="flex:1;padding:10px !important;min-height:auto !important;border-radius:12px;border:none;background:${allFilled ? '#16A34A' : '#CBD5E1'};color:#FFF;font-size:14px !important;font-weight:900;cursor:${allFilled ? 'pointer' : 'not-allowed'};">✅ ${t('提交檢查', '提交检查', 'Submit')}</button>
-          ` : (allCorrect ? (isLastRound ? `
-            <button type="button" id="of-btn-pass" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#16A34A;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">🏆 ${t('全篇過關領獎繼續', '全篇过关领奖继续', 'Complete Story Quiz')}</button>
-          ` : `
-            <button type="button" id="of-btn-next-round" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#0284C7;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">➡️ ${t(`進入第 ${currentRoundIdx + 2}/${rounds.length} 輪`, `进入第 ${currentRoundIdx + 2}/${rounds.length} 轮`, `Next Round (${currentRoundIdx + 2}/${rounds.length})`)}</button>
-          `) : `
-            <button type="button" id="of-btn-retry" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#DC2626;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">🔄 ${t('重新測試（隨機換詞）', '重新测试（随机换词）', 'Retry Round')}</button>
-          `)}
-        </div>
+        <div id="of-footer-actions" style="display:flex;gap:8px;"></div>
       </div>
     `;
 
+    syncInteractiveStateOnly();
     setTimeout(() => window.QuizBigFontHelper?.attach(modal), 0);
 
-    const autoToggleBtn = modal.querySelector('#of-btn-auto-toggle');
-    if (autoToggleBtn) {
-      autoToggleBtn.onclick = () => {
-        clearAutoTimer();
-        const nextAuto = !(getCfg().autoAdvance !== false);
-        saveCfg({ autoAdvance: nextAuto });
-        renderUI();
-        if (nextAuto && !submitted && !getNextEmptySlot()) {
-          autoTimerId = setTimeout(() => performSubmit(), 400);
-        }
-      };
-    }
+    modal.querySelector('#of-btn-listen-sent').onclick = () => playCurrentRoundSentence();
+
+    modal.querySelector('#of-btn-auto-toggle').onclick = () => {
+      clearAutoTimer();
+      const nextAuto = !(getCfg().autoAdvance !== false);
+      saveCfg({ autoAdvance: nextAuto });
+      const btn = modal.querySelector('#of-btn-auto-toggle');
+      if (btn) {
+        btn.style.borderColor = nextAuto ? '#16A34A' : '#94A3B8';
+        btn.style.background = nextAuto ? '#DCFCE7' : '#F1F5F9';
+        btn.style.color = nextAuto ? '#15803D' : '#475569';
+        btn.textContent = nextAuto ? t('⚡自動', '⚡自动', '⚡Auto') : t('👆手動', '👆手动', '👆Manual');
+      }
+      if (nextAuto && !submitted && !getNextEmptySlot()) {
+        autoTimerId = setTimeout(() => performSubmit(), 180);
+      }
+    };
 
     modal.querySelector('#of-btn-close').onclick = () => {
       stopQuiz();
       if (ctxCallbacks.onCancel) ctxCallbacks.onCancel();
     };
 
+    // 點選候選詞：零延遲局部填入下一個空位，支援高速連點
     modal.querySelectorAll('[data-of-bank]').forEach(btn => {
       btn.onclick = () => {
         if (submitted) return;
@@ -562,74 +642,27 @@ let qofAudioEl = null;
         bItem.used = true;
         targetSlot.filledItem = bItem;
         playTokenAudio(bItem.tkObj, bItem.word);
-        renderUI();
+        syncInteractiveStateOnly();
         if (!getNextEmptySlot() && getCfg().autoAdvance !== false) {
           clearAutoTimer();
-          autoTimerId = setTimeout(() => performSubmit(), 450);
+          autoTimerId = setTimeout(() => performSubmit(), 180);
         }
       };
     });
 
+    // 點擊任意已填空格：單獨退回該格並將焦點切回該格，無需連帶清空後面已填好的詞
     modal.querySelectorAll('[data-of-slot]').forEach(el => {
       el.onclick = () => {
         if (submitted) return;
         clearAutoTimer();
         const sIdx = Number(el.dataset.ofSlot);
-        if (!slots[sIdx] || !slots[sIdx].filledItem) return;
-        for (let i = sIdx; i < slots.length; i++) {
-          if (slots[i].filledItem) {
-            slots[i].filledItem.used = false;
-            slots[i].filledItem = null;
-          }
-        }
-        renderUI();
+        const sl = slots[sIdx];
+        if (!sl || !sl.filledItem) return;
+        sl.filledItem.used = false;
+        sl.filledItem = null;
+        syncInteractiveStateOnly();
       };
     });
-
-    const clearBtn = modal.querySelector('#of-btn-clear');
-    if (clearBtn) {
-      clearBtn.onclick = () => {
-        clearAutoTimer();
-        slots.forEach(s => { if (s.filledItem) { s.filledItem.used = false; s.filledItem = null; } });
-        renderUI();
-      };
-    }
-
-    const subBtn = modal.querySelector('#of-btn-submit');
-    if (subBtn) {
-      subBtn.onclick = () => { clearAutoTimer(); performSubmit(); };
-    }
-
-    const nextRoundBtn = modal.querySelector('#of-btn-next-round');
-    if (nextRoundBtn) {
-      nextRoundBtn.onclick = () => {
-        loadRound(currentRoundIdx + 1);
-        renderUI();
-      };
-    }
-
-    const passBtn = modal.querySelector('#of-btn-pass');
-    if (passBtn) {
-      passBtn.onclick = () => {
-        stopQuiz();
-        if (ctxCallbacks.onComplete) {
-          ctxCallbacks.onComplete({
-            score: 100,
-            rightCount: totalTargetWords,
-            total: totalTargetWords,
-            taskLabel: t('順序詞彙闖關', '顺序词汇闯关', 'Ordered Word Fill')
-          });
-        }
-      };
-    }
-
-    const retryBtn = modal.querySelector('#of-btn-retry');
-    if (retryBtn) {
-      retryBtn.onclick = () => {
-        loadRound(currentRoundIdx);
-        renderUI();
-      };
-    }
   }
 
   function startQuiz(ctx = {}) {
@@ -637,7 +670,7 @@ let qofAudioEl = null;
     ctxCallbacks = ctx || {};
     buildAllStoryRounds();
     loadRound(0);
-    renderUI();
+    renderRoundShell();
   }
 
   function stopQuiz() {
@@ -705,7 +738,7 @@ let qofAudioEl = null;
       if (active) {
         buildAllStoryRounds();
         loadRound(currentRoundIdx);
-        renderUI();
+        renderRoundShell();
       }
     },
     onStoryOpen: () => { if (active) stopQuiz(); }
