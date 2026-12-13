@@ -51,12 +51,32 @@ PluginManager.define('quiz_ordered_fill', (() => {
     return window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
   }
 
+  function getStoryTitleOnly() {
+    const st = getStoryObj();
+    if (!st) return '';
+    if (typeof getDisplayTitle === 'function') return String(getDisplayTitle(st) || '').trim();
+    const l = getLang();
+    if (st.titles && typeof st.titles === 'object') {
+      return String(st.titles[l] || st.titles.hk || st.titles.tw || st.titles.cn || st.titles.en || '').trim();
+    }
+    return String(st.title || '').trim();
+  }
+
   function getStoryFullText() {
     const st = getStoryObj();
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
     const isEn = window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en';
     const langKey = isEn ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
+    const titleStr = getStoryTitleOnly();
+
+    const stripTitle = (txt) => {
+      let s = String(txt || '').trim();
+      if (titleStr && s.startsWith(titleStr)) {
+        s = s.slice(titleStr.length).replace(/^[\s\n。！？!?：:]+/, '').trim();
+      }
+      return s;
+    };
 
     if (st && typeof st === 'object') {
       const arr = st.paragraphs || st.sentences || st.lines || st.pages || st.segs || st.content;
@@ -67,23 +87,27 @@ PluginManager.define('quiz_ordered_fill', (() => {
           if (isEn) return p.en || p.text || '';
           return (sId === 'cn' ? (p.cn || p.zh_cn || p.hk || p.tw || p.text) : (p.hk || p.tw || p.zh_hk || p.cn || p.text)) || '';
         }).filter(Boolean).join(isEn ? ' ' : '');
-        if (joined.trim()) return joined.trim();
+        if (joined.trim()) return stripTitle(joined);
       }
       if (st.texts && typeof st.texts === 'object') {
         const tVal = st.texts[langKey] || st.texts.hk || st.texts.tw || st.texts.cn || st.texts.en;
-        if (tVal) return String(tVal).trim();
+        if (tVal) return stripTitle(tVal);
       }
       if (st.text && typeof st.text === 'object') {
         const tVal = st.text[langKey] || st.text.hk || st.text.tw || st.text.cn || st.text.en;
-        if (tVal) return String(tVal).trim();
+        if (tVal) return stripTitle(tVal);
       }
-      if (typeof st.text === 'string' && st.text.trim()) return st.text.trim();
-      if (typeof st.content === 'string' && st.content.trim()) return st.content.trim();
+      if (typeof st.text === 'string' && st.text.trim()) return stripTitle(st.text);
+      if (typeof st.content === 'string' && st.content.trim()) return stripTitle(st.content);
     }
 
+    // 從正文 DOM 提取時，排除標題節點並剔除開頭標題文字
     const domEl = document.getElementById('story-text') || document.getElementById('story-content') || document.querySelector('.story-body, .story-paragraphs');
-    if (domEl && domEl.textContent && domEl.textContent.trim().length >= 6) {
-      return domEl.textContent.trim();
+    if (domEl) {
+      const clone = domEl.cloneNode(true);
+      clone.querySelectorAll('h1, h2, h3, .story-title, #story-title').forEach(el => el.remove());
+      const cleaned = stripTitle(clone.textContent || '');
+      if (cleaned.length >= 6) return cleaned;
     }
     return '';
   }
@@ -151,69 +175,81 @@ PluginManager.define('quiz_ordered_fill', (() => {
 
   // 掃描整篇故事，按順序切分出所有有效字詞並分成連續多輪關卡（確保覆蓋整篇故事的所有字詞）
   function buildAllStoryRounds() {
+    const titleText = getStoryTitleOnly();
     const fullText = getStoryFullText();
     const isEn = getLang() === 'en';
-    const rawSents = fullText
-      .split(isEn ? /(?<=[.!?])\s+/ : /(?<=[。！？!?\n])/)
-      .map(s => s.trim())
-      .filter(Boolean);
 
-    // 將整篇故事拆成完整的 token 序列，同時記錄所有有效實詞的位置
-    const fullTokens = [];
-    const validWordPositions = [];
-
-    rawSents.forEach((sent, sIdx) => {
-      if (sIdx > 0 && isEn) fullTokens.push(' ');
-      const toks = tokenizeSentence(sent, isEn);
-      toks.forEach(tk => {
-        const pos = fullTokens.length;
-        fullTokens.push(tk);
-        const w = tk.trim();
-        if (!w || STOP_WORDS.has(w)) return;
-        const isValid = isEn ? /^[A-Za-z]{3,14}$/.test(w) : /^[\u4e00-\u9fa5]{1,4}$/.test(w);
-        if (isValid) {
-          validWordPositions.push({ pos, word: w });
-        }
-      });
-    });
-
-    totalTargetWords = validWordPositions.length;
     rounds = [];
+    totalTargetWords = 0;
 
-    if (validWordPositions.length === 0) {
+    // 輔助函式：從一段文字中按順序切分出有效字詞並生成連續輪次
+    const appendRoundsFromText = (textStr, isTitle) => {
+      const sents = String(textStr || '')
+        .split(isEn ? /(?<=[.!?])\s+/ : /(?<=[。！？!?\n])/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const fullTokens = [];
+      const validWordPositions = [];
+
+      sents.forEach((sent, sIdx) => {
+        if (sIdx > 0 && isEn) fullTokens.push(' ');
+        const toks = tokenizeSentence(sent, isEn);
+        toks.forEach(tk => {
+          const pos = fullTokens.length;
+          fullTokens.push(tk);
+          const w = tk.trim();
+          if (!w || STOP_WORDS.has(w)) return;
+          const isValid = isEn ? /^[A-Za-z]{3,14}$/.test(w) : /^[\u4e00-\u9fa5]{1,4}$/.test(w);
+          if (isValid) {
+            validWordPositions.push({ pos, word: w });
+          }
+        });
+      });
+
+      totalTargetWords += validWordPositions.length;
+      const PER_ROUND = 3;
+
+      for (let i = 0; i < validWordPositions.length; i += PER_ROUND) {
+        const chunk = validWordPositions.slice(i, i + PER_ROUND);
+        const firstPos = chunk[0].pos;
+        const lastPos = chunk[chunk.length - 1].pos;
+
+        let startTok = firstPos;
+        while (startTok > 0 && !/[。！？!?\n.]/.test(fullTokens[startTok - 1])) {
+          startTok--;
+        }
+        let endTok = lastPos;
+        while (endTok < fullTokens.length - 1 && !/[。！？!?\n.]/.test(fullTokens[endTok])) {
+          endTok++;
+        }
+
+        rounds.push({
+          isTitleRound: !!isTitle,
+          tokens: fullTokens.slice(startTok, endTok + 1),
+          targetPositions: chunk.map(item => item.pos - startTok)
+        });
+      }
+    };
+
+    // 第一部分：先獨立加入「故事標題」作為專屬題目輪次（不與正文混在一起）
+    if (titleText) {
+      appendRoundsFromText(titleText, true);
+    }
+
+    // 第二部分：接續加入「故事正文」的全部段落字詞
+    if (fullText) {
+      appendRoundsFromText(fullText, false);
+    }
+
+    if (rounds.length === 0) {
       const fallbackWords = (isEn ? EXTRA_POOL_EN : (getLang() === 'cn' ? EXTRA_POOL_CN : EXTRA_POOL_HK))
         .slice().sort(() => Math.random() - 0.5).slice(0, 3);
       totalTargetWords = 3;
       rounds.push({
+        isTitleRound: false,
         tokens: [fallbackWords[0], ' ， ', fallbackWords[1], ' ， ', fallbackWords[2], ' 。'],
         targetPositions: [0, 2, 4]
-      });
-      return;
-    }
-
-    // 每輪依序挖出 3 個連續故事字詞，從頭到尾把整篇故事的所有有效字詞全部切分進連續輪次中
-    const PER_ROUND = 3;
-    for (let i = 0; i < validWordPositions.length; i += PER_ROUND) {
-      const chunk = validWordPositions.slice(i, i + PER_ROUND);
-      const firstPos = chunk[0].pos;
-      const lastPos = chunk[chunk.length - 1].pos;
-
-      // 向前延伸到上一個句號（保留本輪第一詞的句子上下文）
-      let startTok = firstPos;
-      while (startTok > 0 && !/[。！？!?\n.]/.test(fullTokens[startTok - 1])) {
-        startTok--;
-      }
-      // 向後延伸到下一個句號（保留本輪最後一詞的句子結尾）
-      let endTok = lastPos;
-      while (endTok < fullTokens.length - 1 && !/[。！？!?\n.]/.test(fullTokens[endTok])) {
-        endTok++;
-      }
-
-      const sliceTokens = fullTokens.slice(startTok, endTok + 1);
-      const localTargets = chunk.map(item => item.pos - startTok);
-      rounds.push({
-        tokens: sliceTokens,
-        targetPositions: localTargets
       });
     }
   }
@@ -377,6 +413,9 @@ PluginManager.define('quiz_ordered_fill', (() => {
 
         ${statusBanner}
 
+        ${rounds[currentRoundIdx]?.isTitleRound
+          ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#DBEAFE,#BFDBFE);color:#1E3A8A;font-size:13px !important;font-weight:900;">🏷️ ${t('故事標題順序挑戰（先考標題字詞）', '故事标题顺序挑战（先考标题字词）', 'Story Title Challenge')}</div>`
+          : (getStoryTitleOnly() ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#78350F;font-size:14px !important;font-weight:900;">📖 《${getStoryTitleOnly()}》</div>` : '')}
         <div style="background:#FFFFFF;border:1.5px solid #E2E8F0;border-radius:14px;padding:14px 12px;margin-bottom:12px;font-size:18px;line-height:2;color:#1E293B;font-weight:700;">
           ${sentenceHtml}
         </div>
