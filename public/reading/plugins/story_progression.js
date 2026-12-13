@@ -114,8 +114,9 @@ PluginManager.define('story_progression', (() => {
     if (!isEnabled() || !getCfg().lockLevels || lv <= 1) return { locked: false, prevLvl: lv - 1, doneCount: 0, totalCount: 0 };
     const list = Array.isArray(window.allStories) ? window.allStories : [];
     for (let prev = 1; prev < lv; prev++) {
-      const sameLvl = list.filter(s => Number(s.level || 1) === prev);
-      if (sameLvl.length === 0) continue;
+      const cachedPrev = (window.levelStoriesCache && Array.isArray(window.levelStoriesCache[prev])) ? window.levelStoriesCache[prev] : [];
+      const sameLvl = cachedPrev.length > 0 ? cachedPrev : list.filter(s => Number(s.level || 1) === prev);
+      if (sameLvl.length === 0) return { locked: true, prevLvl: prev, doneCount: 0, totalCount: 0 };
       const doneCount = sameLvl.filter(s => isStoryPassed(s.id, uid)).length;
       if (doneCount < sameLvl.length) return { locked: true, prevLvl: prev, doneCount, totalCount: sameLvl.length };
     }
@@ -551,7 +552,15 @@ PluginManager.define('story_progression', (() => {
   }
 
   return {
-    mount: () => { hookFamilyManager(); injectSubSettings(); refreshAllCardsLockUI(); syncReaderActionLocks(); },
+    mount: () => {
+      hookFamilyManager();
+      injectSubSettings();
+      refreshAllCardsLockUI();
+      syncReaderActionLocks();
+      setTimeout(refreshAllCardsLockUI, 150);
+      setTimeout(refreshAllCardsLockUI, 500);
+      setTimeout(refreshAllCardsLockUI, 1200);
+    },
     unmount: () => { document.getElementById('story-prog-subopt')?.remove(); refreshAllCardsLockUI(); syncReaderActionLocks(); },
     onSettingsRender: () => { injectSubSettings(); },
     onStoryOpen: () => { bindAudioAntiCheat(); const c = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null); resetListenTracker(c && c.id ? c.id : ''); syncReaderActionLocks(); setTimeout(syncReaderActionLocks, 180); },

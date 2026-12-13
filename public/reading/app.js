@@ -714,7 +714,7 @@ document.getElementById('btn-sound-fx')?.addEventListener('click', async () => {
 
 if (typeof PluginManager !== 'undefined') {
     PluginManager.registerMeta({ id: 'read_along', defaultEnabled: true, src: './plugins/read_along.js?v=1796995524', titles: { hk: '🎤 自己讀跟讀與錄音', tw: '🎤 自己讀跟讀與錄音', cn: '🎤 自己读跟读与录音', en: '🎤 Read-Along & Voice Recording' }, descs: { hk: '提供「提詞跟讀」與「語音識別跟讀」雙模式，錄音自動保存並參與闖關解鎖', tw: '提供「提詞跟讀」與「語音識別跟讀」雙模式，錄音自動保存並參與闖關解鎖', cn: '提供「提词跟读」与「语音识别跟读」双模式，录音自动保存并参与闯关解锁', en: 'Dual-mode Read Along (Prompted & Speech Match) with recording & progression' } });
-  PluginManager.registerMeta({ id: 'story_progression', defaultEnabled: true, src: './plugins/story_progression.js?v=1796995524', titles: { hk: '🔒 故事順序闖關解鎖', tw: '🔒 故事順序闖關解鎖', cn: '🔒 故事顺序闯关解锁', en: '🔒 Sequential Story Unlock' }, descs: { hk: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', tw: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', cn: '完成前一个故事后才解锁下一个（支持按孩子独立记录进度）', en: 'Unlock stories sequentially after completing the previous one' } });
+  PluginManager.registerMeta({ id: 'story_progression', defaultEnabled: true, src: './plugins/story_progression.js?v=1797131234', titles: { hk: '🔒 故事順序闖關解鎖', tw: '🔒 故事順序闖關解鎖', cn: '🔒 故事顺序闯关解锁', en: '🔒 Sequential Story Unlock' }, descs: { hk: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', tw: '完成前一個故事後才解鎖下一個（支持按孩子獨立記錄進度）', cn: '完成前一个故事后才解锁下一个（支持按孩子独立记录进度）', en: 'Unlock stories sequentially after completing the previous one' } });
   
   PluginManager.registerMeta({ id: 'reward_hub', defaultEnabled: true, src: './plugins/reward_hub.js?v=1797065836', titles: { hk: '💰 獎賞與禮物兌換中心（總控）', tw: '💰 獎賞與禮物兌換中心（總控）', cn: '💰 奖赏与礼物兑换中心（总控）', en: '💰 Reward & Gift Hub (Master)' }, descs: { hk: '總控插件：記錄用戶獲得的獎賞金幣，並統籌所有獎賞與兌換禮物子插件', tw: '總控插件：記錄用戶獲得的獎賞金幣，並統籌所有獎賞與兌換禮物子插件', cn: '总控插件：记录用户获得的奖赏金币，并统筹所有奖赏与兑换礼物子插件', en: 'Master Plugin: tracks reward coins and manages all reward & gift sub-plugins' } });
   
@@ -1199,6 +1199,10 @@ async function syncDynamicLevels() {
         btn.className = 'level-tab';
         btn.dataset.lvl = String(lv);
         btn.textContent = LEVEL_LABELS[lv].hk;
+        if (typeof window.isLevelLockedForUI === 'function' && window.isLevelLockedForUI(lv)) {
+          btn.textContent = '🔒 ' + btn.textContent.replace(/^🔒\s*/, '');
+          btn.style.opacity = '0.62';
+        }
         btn.addEventListener('click', async () => {
           selectedLevel = normalizeLevel(lv, 1);
           localStorage.setItem('reading_selectedLevel', selectedLevel);
@@ -1236,6 +1240,7 @@ async function init() {
   try {
     const list = await loadLevelStories(selectedLevel);
     renderStoryList(list);
+    if (typeof updateLevelTabsUI === 'function') updateLevelTabsUI();
   } catch (e) {
     console.error('init load stories error:', e);
     storyGrid.innerHTML = `<p style="text-align:center;width:100%;color:#DC2626;padding:24px;">⚠️ 加載出錯：${e.message || '請檢查網絡'}</p>`;
@@ -1267,6 +1272,10 @@ function updateLevelTabsUI() {
   const langKey = isNonChineseVoice(vId) ? "en" : (sId === "cn" ? "cn" : "hk");
   document.querySelectorAll("#level-tabs .level-tab").forEach((btn) => {
     const lv = Number(btn.dataset.lvl);
+    const isLocked = typeof window.isLevelLockedForUI === 'function' && window.isLevelLockedForUI(lv);
+    const rawTxt = btn.textContent.replace(/^🔒\s*/, '');
+    btn.textContent = isLocked ? ('🔒 ' + rawTxt) : rawTxt;
+    btn.style.opacity = isLocked ? '0.62' : '';
     const item = LEVEL_LABELS[lv];
     if (item && item[langKey]) btn.textContent = item[langKey];
     btn.classList.toggle("active", lv === selectedLevel);
