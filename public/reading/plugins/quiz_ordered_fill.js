@@ -564,7 +564,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
     window.QuizTaskRegistry.registerTask({
       id: TASK_ID,
       pluginId: 'quiz_ordered_fill',
-      order: 15,
+      order: 90,
       icon: '🎯',
       labels: { hk: '順序詞彙闖關', cn: '顺序词汇闯关', en: 'Ordered Word Fill' },
       isAvailable: () => !!getStoryObj(),
