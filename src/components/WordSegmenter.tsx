@@ -17,7 +17,8 @@ export default function WordSegmenter({ content, lang, onChange, onTip }: Props)
     const segText = raw.split(/\r?\n/).map(line => {
       if (!line.trim()) return "";
       if (lang === "en") return (line.trim().match(/[A-Za-z0-9'-]+|[.,!?;:'"()\[\]\-—…]/g) || []).join("|");
-      return Array.from(line.trim()).filter(c => !/\s/.test(c)).join("|");
+      const sep = (!line.includes("|") && /\s/.test(line.trim())) ? " " : "|";
+      return Array.from(line.trim()).filter(c => !/\s/.test(c)).join(sep);
     }).filter(Boolean).join("\n");
     onChange(segText);
     onTip("✂️ 已切換為逐字/逐詞邊界模式，請點擊 🔗 合併詞組");
@@ -38,7 +39,7 @@ export default function WordSegmenter({ content, lang, onChange, onTip }: Props)
   return (
     <div style={{ marginTop: 10, background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 10, padding: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, flexWrap: "wrap", gap: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: "#92400E" }}>✂️ 視覺化分詞調整器（點 🔗 合併相鄰詞 · 點多字詞拆開 · 點 🔊 試聽發音）</span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: "#92400E" }}>✂️ 視覺化分詞調整器（支持空格或 | 分隔 · 點 🔗 合併相鄰詞 · 點多字詞拆開 · 點 🔊 試聽發音）</span>
         <div style={{ display: "flex", gap: 6 }}>
           <button type="button" onClick={initSeg} style={{ padding: "3px 8px", borderRadius: 6, border: "1px solid #F59E0B", background: "#FFF", color: "#B45309", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>初始化分詞</button>
           <button type="button" onClick={() => { onChange(String(content || "").replace(/\|/g, "")); onTip("🧹 已清除分詞標記"); }} style={{ padding: "3px 8px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#FFF", color: "#64748B", fontSize: 11, cursor: "pointer" }}>清除標記</button>
@@ -48,12 +49,14 @@ export default function WordSegmenter({ content, lang, onChange, onTip }: Props)
       {open && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 220, overflowY: "auto", background: "#FFF", padding: 8, borderRadius: 8, border: "1px solid #FDE68A" }}>
           {lines.map((line, lIdx) => {
-            const tokens = line.includes("|")
-              ? line.split("|").map(s => s.trim()).filter(Boolean)
+            const hasCustomSep = line.includes("|") || (lang !== "en" && /\s/.test(line.trim()));
+            const tokens = hasCustomSep
+              ? line.split(/[\|\s]+/).map(s => s.trim()).filter(Boolean)
               : (lang === "en" ? (line.match(/[A-Za-z0-9'-]+|[.,!?;:'"()\[\]\-—…]/g) || []) : Array.from(line).filter(c => !/\s/.test(c)));
             const updateLine = (nextTokens: string[]) => {
               const nextLines = [...lines];
-              nextLines[lIdx] = nextTokens.join("|");
+              const sep = (!line.includes("|") && /\s/.test(line.trim())) ? " " : "|";
+          nextLines[lIdx] = nextTokens.join(sep);
               onChange(nextLines.join("\n"));
             };
             return (
