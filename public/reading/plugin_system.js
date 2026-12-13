@@ -459,6 +459,7 @@ const PluginManager = (() => {
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
+  if (localStorage.getItem('reading_qcomp_default_migrated_v1') !== '1') { enabledMap.quiz_comprehension = false; try { localStorage.setItem(STATE_KEY, JSON.stringify(enabledMap)); localStorage.setItem('reading_qcomp_default_migrated_v1', '1'); } catch {} /* quiz_comprehension_default_off */ }
   if (enabledMap.quiz_ordered_fill === undefined && localStorage.getItem('reading_plugin_user_off_quiz_ordered_fill') !== '1') { enabledMap.quiz_ordered_fill = true; /* quiz_ordered_fill_init */ }
   ['quiz_exam', 'reward_hub', 'daily_checkin', 'daily_reward', 'gift_network_unlock', 'story_progression', 'read_along', 'quiz_fill_blank', 'quiz_comprehension', 'handwriting_practice', 'quiz_audio_match'].forEach(pid => {
     if (enabledMap[pid] === undefined && localStorage.getItem('reading_plugin_user_off_' + pid) !== '1') {
