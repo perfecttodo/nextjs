@@ -317,7 +317,28 @@ PluginManager.define('quiz_exam', (() => {
   }
   bindMemberSwitchSync();
 
+    const hubFooterSettings = [{
+    key: 'wordBankAudioAndHint',
+    type: 'footer_bar',
+    labels: { hk: '🔊 詞庫讀音 / 提示模式', cn: '🔊 词库读音 / 提示模式', en: '🔊 Word Audio & Hint Mode' },
+    toggle: {
+      get: () => localStorage.getItem('reading_quiz_bank_speak_v1') !== 'false',
+      set: (v) => localStorage.setItem('reading_quiz_bank_speak_v1', v ? 'true' : 'false'),
+      onLabels: { hk: '讀音開', cn: '读音开', en: 'Audio ON' },
+      offLabels: { hk: '讀音關', cn: '读音关', en: 'Audio OFF' }
+    },
+    select: {
+      get: () => localStorage.getItem('reading_quiz_hint_mode_v1') || 'audio',
+      set: (v) => localStorage.setItem('reading_quiz_hint_mode_v1', v),
+      options: [
+        { value: 'audio', labels: { hk: '讀音提示', cn: '读音提示', en: 'Audio Hint' } },
+        { value: 'meaning', labels: { hk: '釋義提示', cn: '释义提示', en: 'Meaning Hint' } },
+        { value: 'none', labels: { hk: '無提示', cn: '无提示', en: 'No Hint' } }
+      ]
+    }
+  }];
   return {
+    footerSettings: hubFooterSettings,
     mount: () => { bindMemberSwitchSync(); ensureQuizButton(); setTimeout(ensureQuizButton, 120); const _regQuizStep = () => {
       if (window.StoryStepRegistry) {
         window.StoryStepRegistry.registerStep({ id: 'quiz', pluginId: 'quiz_exam', order: 30, btnId: 'btn-story-quiz', labels: { hk: '測驗', cn: '测验', en: 'Quiz' }, icons: { active: '📝', locked: '🔒' } });

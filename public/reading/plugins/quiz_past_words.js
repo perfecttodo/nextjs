@@ -317,7 +317,19 @@ PluginManager.define('quiz_past_words', (() => {
     });
   }
 
+    const settingsSchema = [{
+    key: 'qCount',
+    type: 'segmented',
+    get: () => { try { return String(JSON.parse(localStorage.getItem('reading_qpw_cfg_v1') || '{}').qCount || 5); } catch { return '5'; } },
+    set: (v) => { try { localStorage.setItem('reading_qpw_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch {} },
+    options: [
+      { value: '3', labels: { hk: '3詞', cn: '3词', en: '3W' } },
+      { value: '5', labels: { hk: '5詞', cn: '5词', en: '5W' } },
+      { value: '8', labels: { hk: '8詞', cn: '8词', en: '8W' } }
+    ]
+  }];
   return {
+    settings: settingsSchema,
     mount: () => { registerPastWordsToHub(); },
     unmount: () => { if (window.QuizTaskRegistry?.unregisterTask) window.QuizTaskRegistry.unregisterTask('past_words'); document.getElementById(MODAL_ID)?.remove(); }
   };

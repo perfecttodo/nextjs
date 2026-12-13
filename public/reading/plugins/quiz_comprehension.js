@@ -595,7 +595,19 @@ function startQuiz() {
   window.addEventListener('reading:quiz-registry-ready', registerToHub);
   registerToHub();
 
+    const settingsSchema = [{
+    key: 'qCount',
+    type: 'segmented',
+    get: () => { try { return String(JSON.parse(localStorage.getItem('reading_qcomp_cfg_v1') || '{}').qCount || 3); } catch { return '3'; } },
+    set: (v) => { try { localStorage.setItem('reading_qcomp_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch {} },
+    options: [
+      { value: '2', labels: { hk: '2題', cn: '2题', en: '2Q' } },
+      { value: '3', labels: { hk: '3題', cn: '3题', en: '3Q' } },
+      { value: '4', labels: { hk: '4題', cn: '4题', en: '4Q' } }
+    ]
+  }];
   return {
+    settings: settingsSchema,
     mount: () => { registerToHub(); },
     unmount: () => {
       if (window.QuizTaskRegistry?.unregisterTask) window.QuizTaskRegistry.unregisterTask(TASK_ID);

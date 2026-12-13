@@ -205,7 +205,40 @@ PluginManager.define('gift_network_unlock', (() => {
   });
   window.addEventListener('reading:reward-hub-unmounted', unmount);
 
+  
+  const settingsSchema = [
+    {
+      key: 'costCoins',
+      type: 'select',
+      default: '2',
+      get: () => String(getCfg().costCoins || 2),
+      set: (v) => {
+        saveCfg({ costCoins: Math.max(1, parseInt(v, 10) || 2) });
+      },
+      options: [1, 2, 3, 5, 8, 10, 15].map(c => ({
+        value: String(c),
+        labels: { hk: '需' + c + '金幣', cn: '需' + c + '金币', en: c + ' Coins' }
+      }))
+    },
+    {
+      key: 'enableUrl',
+      fullRow: true,
+      type: 'text',
+      placeholder: DEFAULT_URL_TPL,
+      labels: { hk: '🔗 請求URL：', cn: '🔗 请求URL：', en: '🔗 Request URL:' },
+      get: () => getCfg().enableUrl || DEFAULT_URL_TPL,
+      set: (v) => {
+        const val = String(v || '').trim() || DEFAULT_URL_TPL;
+        saveCfg({ enableUrl: val });
+        if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+          CustomUI.showToast(t('✅ 已儲存網路開啟請求 URL', '✅ 已储存网络开启请求 URL', '✅ Saved network enable URL'));
+        }
+      }
+    }
+  ];
+
   return {
+    settings: settingsSchema,
     mount,
     unmount
   };

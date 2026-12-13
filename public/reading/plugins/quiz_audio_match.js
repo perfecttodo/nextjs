@@ -224,7 +224,7 @@ PluginManager.define('quiz_audio_match', (() => {
   window.addEventListener('reading:quiz-registry-ready', registerAudioMatchToHub);
   registerAudioMatchToHub();
 
-  function injectSubSettings() {
+  function injectSubSettings() { return;
     const body = document.getElementById('adv-settings-body');
     if (!body) return;
     document.getElementById(SUB_ID)?.remove();
@@ -242,7 +242,18 @@ PluginManager.define('quiz_audio_match', (() => {
     sub.querySelectorAll('[data-qam-cnt]').forEach(b => { b.onclick = () => { saveCfg({ qCount: Number(b.dataset.qamCnt) }); injectSubSettings(); }; });
   }
 
+    const settingsSchema = [{
+    key: 'qCount',
+    type: 'segmented',
+    get: () => { try { return String(JSON.parse(localStorage.getItem('reading_qam_cfg_v1') || '{}').qCount || 3); } catch { return '3'; } },
+    set: (v) => { try { localStorage.setItem('reading_qam_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch {} },
+    options: [
+      { value: '3', labels: { hk: '3題', cn: '3题', en: '3Q' } },
+      { value: '5', labels: { hk: '5題', cn: '5题', en: '5Q' } }
+    ]
+  }];
   return {
+    settings: settingsSchema,
     mount: () => { registerAudioMatchToHub(); injectSubSettings(); },
     unmount: () => {
       if (window.QuizTaskRegistry?.unregisterTask) window.QuizTaskRegistry.unregisterTask('audio_match');

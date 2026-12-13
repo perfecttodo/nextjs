@@ -169,7 +169,26 @@ PluginManager.define('daily_checkin', (() => {
   });
   window.addEventListener('reading:reward-hub-unmounted', unmount);
 
+  
+  const settingsSchema = [
+    {
+      key: 'dailyCoins',
+      type: 'select',
+      default: '1',
+      get: () => String(getCfg().dailyCoins || 1),
+      set: (v) => {
+        saveCfg({ dailyCoins: Math.max(1, parseInt(v, 10) || 1) });
+        if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
+      },
+      options: [1, 2, 3, 5, 10].map(n => ({
+        value: String(n),
+        labels: { hk: '領' + n + '金幣', cn: '领' + n + '金币', en: n + ' Coin' + (n > 1 ? 's' : '') }
+      }))
+    }
+  ];
+
   return {
+    settings: settingsSchema,
     mount,
     unmount,
     onLangChange: () => {

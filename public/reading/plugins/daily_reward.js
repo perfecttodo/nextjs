@@ -317,7 +317,73 @@ PluginManager.define('daily_reward', (() => {
   });
   window.addEventListener('reading:reward-hub-unmounted', unmount);
 
+  
+  const settingsSchema = [
+    {
+      key: 'targetNew',
+      type: 'select',
+      default: '5',
+      get: () => String(getCfg().targetNew || 5),
+      set: (v) => {
+        saveCfg({ targetNew: Math.max(1, parseInt(v, 10) || 5) });
+        syncWithLatestProgress();
+        if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
+      },
+      options: [2, 3, 5, 8, 10].map(n => ({
+        value: String(n),
+        labels: { hk: '每日' + n + '關', cn: '每日' + n + '关', en: n + '/day' }
+      }))
+    },
+    {
+      key: 'rewardCoins',
+      type: 'select',
+      default: '3',
+      get: () => String(getCfg().rewardCoins || 3),
+      set: (v) => {
+        saveCfg({ rewardCoins: Math.max(1, parseInt(v, 10) || 3) });
+        syncWithLatestProgress();
+      },
+      options: [1, 2, 3, 5, 10].map(m => ({
+        value: String(m),
+        labels: { hk: '獎' + m + '金幣', cn: '奖' + m + '金币', en: '+' + m + ' Coin' }
+      }))
+    },
+    {
+      key: 'bonusLoop',
+      fullRow: true,
+      type: 'multi_select',
+      accentColor: '#1D4ED8',
+      labels: { hk: '🔁 任務二（達標後循環）：', cn: '🔁 任务二（达标后循环）：', en: '🔁 Quest 2 (Loop):' },
+      controls: [
+        {
+          get: () => String(getCfg().bonusEveryN || 3),
+          set: (v) => {
+            saveCfg({ bonusEveryN: Math.max(1, parseInt(v, 10) || 3) });
+            syncWithLatestProgress();
+            if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
+          },
+          options: [1, 2, 3, 5, 8, 10].map(n => ({
+            value: String(n),
+            labels: { hk: '每過' + n + '關', cn: '每过' + n + '关', en: 'Every ' + n }
+          }))
+        },
+        {
+          get: () => String(getCfg().bonusRewardCoins || 1),
+          set: (v) => {
+            saveCfg({ bonusRewardCoins: Math.max(1, parseInt(v, 10) || 1) });
+            syncWithLatestProgress();
+          },
+          options: [1, 2, 3, 5, 10].map(m => ({
+            value: String(m),
+            labels: { hk: '獎' + m + '金幣', cn: '奖' + m + '金币', en: '+' + m + ' Coin' }
+          }))
+        }
+      ]
+    }
+  ];
+
   return {
+    settings: settingsSchema,
     mount,
     unmount,
     onStoryOpen: syncWithLatestProgress,

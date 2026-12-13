@@ -230,7 +230,7 @@ PluginManager.define('handwriting_practice', (() => {
   window.addEventListener('reading:quiz-registry-ready', registerToQuizHub);
   registerToQuizHub();
 
-  function injectSubSettings() {
+  function injectSubSettings() { return;
     const body = document.getElementById('adv-settings-body');
     if (!body) return;
     document.getElementById(SUB_ID)?.remove();
@@ -250,7 +250,19 @@ PluginManager.define('handwriting_practice', (() => {
     sub.querySelectorAll('[data-hw-cnt]').forEach(b => { b.onclick = () => { saveCfg({ wordCount: Number(b.dataset.hwCnt) }); injectSubSettings(); }; });
   }
 
+    const settingsSchema = [{
+    key: 'wordCount',
+    type: 'segmented',
+    get: () => { try { return String(JSON.parse(localStorage.getItem('reading_hw_plugin_cfg_v1') || '{}').wordCount || 3); } catch { return '3'; } },
+    set: (v) => { try { localStorage.setItem('reading_hw_plugin_cfg_v1', JSON.stringify({ wordCount: Number(v) })); } catch {} },
+    options: [
+      { value: '2', labels: { hk: '2組', cn: '2组', en: '2G' } },
+      { value: '3', labels: { hk: '3組', cn: '3组', en: '3G' } },
+      { value: '4', labels: { hk: '4組', cn: '4组', en: '4G' } }
+    ]
+  }];
   return {
+    settings: settingsSchema,
     mount: () => { registerToQuizHub(); injectSubSettings(); },
     unmount: () => {
       if (window.QuizTaskRegistry?.unregisterTask) window.QuizTaskRegistry.unregisterTask('handwriting');

@@ -322,7 +322,7 @@ PluginManager.define('quiz_fill_blank', (() => {
     host.querySelectorAll('[data-qz-bank]').forEach(btn => { btn.onclick = () => handleBankPick(btn.dataset.qzBank); });
   }
 
-  function injectPluginSubSetting() {
+  function injectPluginSubSetting() { return;
     const body = document.getElementById('adv-settings-body');
     if (!body) return;
     document.getElementById(SUB_OPT_ID)?.remove();
@@ -383,7 +383,19 @@ PluginManager.define('quiz_fill_blank', (() => {
   window.addEventListener('reading:quiz-registry-ready', registerFillBlankToHub);
   registerFillBlankToHub();
 
+    const settingsSchema = [{
+    key: 'difficulty',
+    type: 'segmented',
+    get: () => localStorage.getItem('reading_quiz_difficulty_v1') || 'normal',
+    set: (v) => localStorage.setItem('reading_quiz_difficulty_v1', v),
+    options: [
+      { value: 'easy', labels: { hk: '3空', cn: '3空', en: '3W' } },
+      { value: 'normal', labels: { hk: '4空', cn: '4空', en: '4W' } },
+      { value: 'hard', labels: { hk: '6空', cn: '6空', en: '6W' } }
+    ]
+  }];
   return {
+    settings: settingsSchema,
     mount: () => { registerFillBlankToHub(); injectPluginSubSetting(); },
     onSettingsRender: () => { injectPluginSubSetting(); },
     unmount: () => {

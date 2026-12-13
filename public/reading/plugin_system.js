@@ -82,441 +82,216 @@
 const PluginManager = (() => {
 
   // ==================== 測驗母子插件一體化分組卡片（Unified Grouped Card） ====================
-  function organizeQuizPluginTree() {
-    if (typeof organizeQuizPluginTreeForRewardHub === 'function') organizeQuizPluginTreeForRewardHub();
+  
+  // 通用宣告式父子外掛層級樹渲染器：自動讀取子外掛自身的 settings schema 並收進總控統一圓角卡片
+  function organizeGenericPluginTrees() {
     const body = document.getElementById('adv-settings-body');
-    if (!body) return;
+    if (!body || typeof registry === 'undefined') return;
 
-    const parentBtn = body.querySelector("button[onclick*=\"'quiz_exam'\"]");
-    const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
-    if (!parentRow) return;
+    const lang = getContext().getLangKey();
+    const pickText = (obj, fallback = '') => (obj && (obj[lang] || obj.hk || obj.tw || obj.cn || obj.en)) || fallback;
 
-    const childIds = ['quiz_fill_blank', 'quiz_comprehension', 'handwriting_practice', 'quiz_audio_match', 'quiz_past_words'];
-    const childRows = [];
-    childIds.forEach(cid => {
-      const btn = body.querySelector(`button[onclick*="'${cid}'"]`);
-      const r = btn ? btn.closest('.setting-row') : null;
-      if (r) childRows.push({ id: cid, row: r, btn });
-    });
-    if (childRows.length === 0) return;
-
-    const parentOn = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('quiz_exam') : true;
-    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
-    const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    const lang = (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
-    const t = (hk, cn, en) => lang === 'en' ? en : (lang === 'cn' ? cn : hk);
-
-    // 隱藏原始冗餘子插件行與舊子設定框（全部收斂進統一分組卡片）
-    childRows.forEach(({ row }) => { row.style.display = 'none'; });
-    ['quiz-plugin-subopt', 'hw-plugin-subopt', 'qam-plugin-subopt', 'qpw-plugin-subopt'].forEach(sid => {
-      const el = document.getElementById(sid);
-      if (el) el.style.display = 'none';
-    });
-
-    // 1. 讓總控主行與下方分組列表融為同一張完整的圓角卡片
-    parentRow.style.marginBottom = '0';
-    parentRow.style.borderBottomLeftRadius = '0';
-    parentRow.style.borderBottomRightRadius = '0';
-    parentRow.style.borderBottom = 'none';
-
-    let groupBox = document.getElementById('quiz-children-tree-box');
-    if (!groupBox) {
-      groupBox = document.createElement('div');
-      groupBox.id = 'quiz-children-tree-box';
-      parentRow.insertAdjacentElement('afterend', groupBox);
+    // 直接從閉包 registry 收集所有宣告了 parentPlugin 的子外掛（quiz_exam 暫保留原函式）
+    const groups = new Map();
+    for (const [cid, entry] of registry.entries()) {
+      const meta = entry && entry.meta;
+      if (!meta || !meta.parentPlugin) continue;
+      if (!groups.has(meta.parentPlugin)) groups.set(meta.parentPlugin, []);
+      groups.get(meta.parentPlugin).push(entry);
     }
 
-    const pStyle = getComputedStyle(parentRow);
-    const parentBg = (pStyle.backgroundColor && pStyle.backgroundColor !== 'rgba(0, 0, 0, 0)') ? pStyle.backgroundColor : '#FFFDF7';
-    const parentBorder = pStyle.borderColor || '#FDE68A';
-    groupBox.style.cssText = [
-      'margin: 0 0 12px 0',
-      'padding: 2px 14px 6px 14px',
-      'background: ' + parentBg,
-      'border: 1.5px solid ' + parentBorder,
-      'border-top: 1px dashed rgba(217, 119, 6, 0.25)',
-      'border-radius: 0 0 14px 14px',
-      'opacity: ' + (parentOn ? '1' : '0.55'),
-      'pointer-events: ' + (parentOn ? 'auto' : 'none')
-    ].join(';');
+    for (const [parentId, childEntries] of groups.entries()) {
+      const parentBtn = body.querySelector('button[onclick*="\'' + parentId + '\'"]');
+      const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
+      if (!parentRow) continue;
 
-    const itemsMeta = [
-      {
-        id: 'quiz_fill_blank',
-        title: t('🔤 詞彙填空', '🔤 词汇填空', '🔤 Fill-in Blank'),
-        getVal: () => localStorage.getItem('reading_quiz_difficulty_v1') || 'normal',
-        setVal: (v) => localStorage.setItem('reading_quiz_difficulty_v1', v),
-        opts: [
-          { v: 'easy', l: t('3空', '3空', '3W') },
-          { v: 'normal', l: t('4空', '4空', '4W') },
-          { v: 'hard', l: t('6空', '6空', '6W') }
-        ]
-      },
-      {
-        id: 'handwriting_practice',
-        title: t('✍️ 筆順寫字', '✍️ 笔顺写字', '✍️ Handwriting'),
-        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_hw_plugin_cfg_v1') || '{}').wordCount || 3); } catch (e) { return '3'; } },
-        setVal: (v) => { try { localStorage.setItem('reading_hw_plugin_cfg_v1', JSON.stringify({ wordCount: Number(v) })); } catch (e) {} },
-        opts: [
-          { v: '2', l: '2' + t('組', '组', 'G') },
-          { v: '3', l: '3' + t('組', '组', 'G') },
-          { v: '4', l: '4' + t('組', '组', 'G') }
-        ]
-      },
-      {
-        id: 'quiz_audio_match',
-        title: t('🎧 聽音辨字詞', '🎧 听音辨字词', '🎧 Audio Match'),
-        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_qam_cfg_v1') || '{}').qCount || 3); } catch (e) { return '3'; } },
-        setVal: (v) => { try { localStorage.setItem('reading_qam_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch (e) {} },
-        opts: [
-          { v: '3', l: '3' + t('題', '题', 'Q') },
-          { v: '5', l: '5' + t('題', '题', 'Q') }
-        ]
-      },
-      {
-        id: 'quiz_comprehension',
-        title: t('💡 故事理解推理', '💡 故事理解推理', '💡 Story Sense'),
-        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_qcomp_cfg_v1') || '{}').qCount || 3); } catch (e) { return '3'; } },
-        setVal: (v) => { try { localStorage.setItem('reading_qcomp_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch (e) {} },
-        opts: [
-          { v: '2', l: '2' + t('題', '题', 'Q') },
-          { v: '3', l: '3' + t('題', '题', 'Q') },
-          { v: '4', l: '4' + t('題', '题', 'Q') }
-        ]
-      },
-      {
-        id: 'quiz_past_words',
-        title: t('🧠 溫故識字複習', '🧠 温故识字复习', '🧠 Word Review'),
-        getVal: () => { try { return String(JSON.parse(localStorage.getItem('reading_qpw_cfg_v1') || '{}').qCount || 5); } catch (e) { return '5'; } },
-        setVal: (v) => { try { localStorage.setItem('reading_qpw_cfg_v1', JSON.stringify({ qCount: Number(v) })); } catch (e) {} },
-        opts: [
-          { v: '3', l: '3' + t('詞', '词', 'W') },
-          { v: '5', l: '5' + t('詞', '词', 'W') },
-          { v: '8', l: '8' + t('詞', '词', 'W') }
-        ]
+      const childRows = [];
+      childEntries.forEach(entry => {
+        const cid = entry.meta.id;
+        const btn = body.querySelector('button[onclick*="\'' + cid + '\'"]');
+        const r = btn ? btn.closest('.setting-row') : null;
+        if (r) childRows.push({ entry, row: r, btn });
+      });
+      if (childRows.length === 0) continue;
+
+      const parentOn = !!enabledMap[parentId];
+      childRows.forEach(({ row }) => { row.style.display = 'none'; });
+
+      // 1. 與 organizeGenericPluginTrees 完全一致：總控主行與下方分組列表融為同一張完整的圓角卡片
+      parentRow.style.marginBottom = '0';
+      parentRow.style.borderBottomLeftRadius = '0';
+      parentRow.style.borderBottomRightRadius = '0';
+      parentRow.style.borderBottom = 'none';
+
+      const boxId = 'generic-children-tree-' + parentId;
+      let groupBox = document.getElementById(boxId);
+      if (!groupBox) {
+        groupBox = document.createElement('div');
+        groupBox.id = boxId;
+        parentRow.insertAdjacentElement('afterend', groupBox);
       }
-    ];
 
-    const bankSpeakOn = localStorage.getItem('reading_quiz_bank_speak_v1') !== 'false';
+      const pStyle = getComputedStyle(parentRow);
+      const parentBg = (pStyle.backgroundColor && pStyle.backgroundColor !== 'rgba(0, 0, 0, 0)') ? pStyle.backgroundColor : '#FFFDF7';
+      const parentBorder = (pStyle.borderColor && pStyle.borderColor !== 'rgba(0, 0, 0, 0)') ? pStyle.borderColor : '#FDE68A';
+      groupBox.style.cssText = [
+        'margin: 0 0 12px 0',
+        'padding: 2px 14px 6px 14px',
+        'background: ' + parentBg,
+        'border: 1.5px solid ' + parentBorder,
+        'border-top: 1px dashed rgba(217, 119, 6, 0.25)',
+        'border-radius: 0 0 14px 14px',
+        'opacity: ' + (parentOn ? '1' : '0.55'),
+        'pointer-events: ' + (parentOn ? 'auto' : 'none')
+      ].join(';');
 
-    groupBox.innerHTML = itemsMeta.map((item, idx) => {
-      const isOn = PluginManager.isEnabled && PluginManager.isEnabled(item.id);
-      const curV = item.getVal();
-      const isLast = idx === itemsMeta.length - 1;
-      const segHtml = isOn ? (
-        '<div style="display:inline-flex;background:rgba(245, 158, 11, 0.12);padding:2px;border-radius:8px;margin-right:8px;">' +
-          item.opts.map(o => {
-            const active = curV === o.v;
-            return '<button type="button" data-grp-opt="' + item.id + ':' + o.v + '" style="border:none;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;background:' + (active ? '#FFFFFF' : 'transparent') + ';color:' + (active ? '#D97706' : '#64748B') + ';box-shadow:' + (active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none') + ';">' + o.l + '</button>';
-          }).join('') +
-        '</div>'
-      ) : '';
+      groupBox.innerHTML = '';
 
-      const hintModeOn = localStorage.getItem('reading_quiz_hint_mode_v1') === 'true';
-      const subChildHtml = (item.id === 'quiz_fill_blank' && isOn) ? (
-        '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 2px 8px 16px;border-bottom:' + (isLast ? 'none' : '1px solid rgba(217, 119, 6, 0.14)') + ';gap:8px;">' +
-          '<span style="font-size:12px;font-weight:700;color:#92400E;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><span style="color:#D97706;font-weight:900;">└─</span> ' + t('🔊 點擊詞庫發音', '🔊 点击词库发音', '🔊 Speak Word Bank') + '</span>' +
-          '<button type="button" id="qz-bank-speak-sw" style="width:36px;height:20px;border-radius:99px;border:none;padding:2px;cursor:pointer;background:' + (bankSpeakOn ? '#10B981' : '#CBD5E1') + ';display:inline-flex;align-items:center;justify-content:' + (bankSpeakOn ? 'flex-end' : 'flex-start') + ';transition:all 0.15s;">' +
-            '<span style="width:16px;height:16px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.2);"></span>' +
-          '</button>' +
-        '</div>'
-       +
-        '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 2px 9px 14px;border-bottom:' + (isLast ? 'none' : '1px solid rgba(217, 119, 6, 0.14)') + ';gap:8px;">' +
-          '<span style="font-size:12px;font-weight:700;color:#92400E;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><span style="color:#D97706;font-weight:900;">└─</span> ' + t('💡 當前空格答案提示', '💡 当前空格答案提示', '💡 Active Blank Hint') + '</span>' +
-          '<button type="button" id="qz-hint-mode-sw" style="width:36px;height:20px;border-radius:99px;border:none;padding:2px;cursor:pointer;background:' + (hintModeOn ? '#10B981' : '#CBD5E1') + ';display:inline-flex;align-items:center;justify-content:' + (hintModeOn ? 'flex-end' : 'flex-start') + ';transition:all 0.15s;">' +
-            '<span style="width:16px;height:16px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.2);"></span>' +
-          '</button>' +
-        '</div>') : '';
+      childRows.forEach(({ entry, btn: origBtn }, idx) => {
+        const meta = entry.meta;
+        const enabled = !!enabledMap[meta.id];
+        const impl = entry.instance;
+        const schema = (impl && Array.isArray(impl.settings)) ? impl.settings : (Array.isArray(meta.settings) ? meta.settings : []);
+        const inlineFields = schema.filter(f => !f.fullRow);
+        const fullRowFields = schema.filter(f => f.fullRow);
+        const isLast = idx === childRows.length - 1;
+        const hasBottomBorder = !isLast || fullRowFields.length > 0;
 
-      const rowBorderBottom = (subChildHtml || isLast) ? 'none' : '1px solid rgba(217, 119, 6, 0.14)';
-      const rowPadBottom = subChildHtml ? '4px' : '9px';
+        const rowDiv = document.createElement('div');
+        rowDiv.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0 7px 6px;' +
+          (hasBottomBorder ? 'border-bottom:1px dashed rgba(217, 119, 6, 0.18);' : '');
 
-      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 2px ' + rowPadBottom + ' 2px;border-bottom:' + rowBorderBottom + ';gap:8px;">' +
-        '<span style="font-size:13px;font-weight:700;color:' + (isOn ? '#1E293B' : '#94A3B8') + ';white-space:nowrap;">' + item.title + '</span>' +
-        '<div style="display:flex;align-items:center;">' +
-          segHtml +
-          '<button type="button" data-grp-sw="' + item.id + '" style="width:42px;height:24px;border-radius:99px;border:none;padding:2px;cursor:pointer;background:' + (isOn ? '#F59E0B' : '#CBD5E1') + ';display:inline-flex;align-items:center;justify-content:' + (isOn ? 'flex-end' : 'flex-start') + ';transition:all 0.15s;">' +
-            '<span style="width:20px;height:20px;border-radius:99px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,0.2);"></span>' +
-          '</button>' +
-        '</div>' +
-      '</div>' + subChildHtml;
-    }).join('');
-
-    groupBox.querySelectorAll('[data-grp-opt]').forEach(b => {
-      b.onclick = (e) => {
-        e.stopPropagation();
-        const [tid, val] = b.dataset.grpOpt.split(':');
-        const meta = itemsMeta.find(m => m.id === tid);
-        if (meta) { meta.setVal(val); organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }
-      };
-    });
-
-    const hintSw = groupBox.querySelector('#qz-hint-mode-sw');
-    if (hintSw) {
-      hintSw.onclick = () => {
-        const nextVal = localStorage.getItem('reading_quiz_hint_mode_v1') !== 'true';
-        localStorage.setItem('reading_quiz_hint_mode_v1', nextVal ? 'true' : 'false');
-        window.dispatchEvent(new CustomEvent('reading:quiz-hint-changed', { detail: { hintMode: nextVal } }));
-        if (typeof PluginManager !== 'undefined' && PluginManager.renderSettingsSection) PluginManager.renderSettingsSection();
-      };
-    }
-    const bsBtn = groupBox.querySelector('#qz-bank-speak-sw');
-    if (bsBtn) {
-      bsBtn.onclick = (e) => {
-        e.stopPropagation();
-        const nextOn = localStorage.getItem('reading_quiz_bank_speak_v1') === 'false';
-        localStorage.setItem('reading_quiz_bank_speak_v1', nextOn ? 'true' : 'false');
-        organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub();
-      };
-    }
-
-    groupBox.querySelectorAll('[data-grp-sw]').forEach(b => {
-      b.onclick = (e) => {
-        e.stopPropagation();
-        const tid = b.dataset.grpSw;
-        const origBtn = childRows.find(c => c.id === tid)?.btn;
-        if (origBtn) origBtn.click();
-      };
-    });
-  }
-
-  function organizeQuizPluginTreeForRewardHub() {
-    const body = document.getElementById('adv-settings-body');
-    if (!body) return;
-
-    const parentBtn = body.querySelector('button[onclick*="reward_hub"]');
-    const parentRow = parentBtn ? parentBtn.closest('.setting-row') : null;
-    if (!parentRow) return;
-
-    const childIds = ['daily_checkin', 'daily_reward', 'gift_network_unlock'];
-    const childRows = [];
-    childIds.forEach(cid => {
-      const btn = body.querySelector('button[onclick*="' + cid + '"]');
-      const r = btn ? btn.closest('.setting-row') : null;
-      if (r) childRows.push({ id: cid, row: r, btn });
-    });
-    if (childRows.length === 0) return;
-
-    const parentOn = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('reward_hub') : true;
-    const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
-    const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    const lang = (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
-    const t = (hk, cn, en) => lang === 'en' ? en : (lang === 'cn' ? cn : hk);
-
-    childRows.forEach(({ row }) => { row.style.display = 'none'; });
-    ['daily-reward-subopt', 'gift-network-subopt'].forEach(sid => {
-      const el = document.getElementById(sid);
-      if (el) el.style.display = 'none';
-    });
-
-    parentRow.style.marginBottom = '0';
-    parentRow.style.borderBottomLeftRadius = '0';
-    parentRow.style.borderBottomRightRadius = '0';
-    parentRow.style.borderBottom = 'none';
-
-    let groupBox = document.getElementById('reward-hub-children-tree-box');
-    if (!groupBox) {
-      groupBox = document.createElement('div');
-      groupBox.id = 'reward-hub-children-tree-box';
-      parentRow.insertAdjacentElement('afterend', groupBox);
-    }
-
-    const pStyle = getComputedStyle(parentRow);
-    const parentBg = (pStyle.backgroundColor && pStyle.backgroundColor !== 'rgba(0, 0, 0, 0)') ? pStyle.backgroundColor : '#FFFDF7';
-    const parentBorder = pStyle.borderColor || '#FDE68A';
-    groupBox.style.cssText = [
-      'margin: 0 0 12px 0',
-      'padding: 2px 14px 6px 14px',
-      'background: ' + parentBg,
-      'border: 1.5px solid ' + parentBorder,
-      'border-top: 1px dashed rgba(217, 119, 6, 0.25)',
-      'border-radius: 0 0 14px 14px',
-      'opacity: ' + (parentOn ? '1' : '0.55'),
-      'pointer-events: ' + (parentOn ? 'auto' : 'none')
-    ].join(';');
-
-    const getCiCfg = () => { try { return JSON.parse(localStorage.getItem('reading_daily_checkin_cfg_v1') || '{}'); } catch { return {}; } };
-    const getDrCfg = () => { try { return JSON.parse(localStorage.getItem('reading_daily_reward_cfg_v1') || '{}'); } catch { return {}; } };
-    const getNwCfg = () => { try { return JSON.parse(localStorage.getItem('reading_gift_network_cfg_v1') || '{}'); } catch { return {}; } };
-
-    const itemsMeta = [
-      {
-        id: 'daily_checkin',
-        title: t('📅 每日簽到領金幣', '📅 每日签到领金币', '📅 Daily Check-in Coin'),
-        getVal: () => String(getCiCfg().dailyCoins || 1),
-        setVal: (v) => {
-          const raw = getCiCfg();
-          raw.dailyCoins = Math.max(1, parseInt(v, 10) || 1);
-          try { localStorage.setItem('reading_daily_checkin_cfg_v1', JSON.stringify(raw)); } catch {}
-          if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
-        },
-        opts: [
-          { v: '1', l: t('領1金幣', '领1金币', '1 Coin') },
-          { v: '2', l: t('領2金幣', '领2金币', '2 Coins') },
-          { v: '3', l: t('領3金幣', '领3金币', '3 Coins') },
-          { v: '5', l: t('領5金幣', '领5金币', '5 Coins') },
-          { v: '10', l: t('領10金幣', '领10金币', '10 Coins') }
-        ]
-      },
-      {
-        id: 'daily_reward',
-        title: t('🎁 任務一：每日首通', '🎁 任务一：每日首通', '🎁 Quest 1: Daily Goal'),
-        getVal: () => String(getDrCfg().targetNew || 5),
-        setVal: (v) => {
-          const raw = getDrCfg();
-          raw.targetNew = Math.max(1, parseInt(v, 10) || 5);
-          try { localStorage.setItem('reading_daily_reward_cfg_v1', JSON.stringify(raw)); } catch {}
-          if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
-        },
-        opts: [
-          { v: '2', l: t('每日2關', '每日2关', '2/day') },
-          { v: '3', l: t('每日3關', '每日3关', '3/day') },
-          { v: '5', l: t('每日5關', '每日5关', '5/day') },
-          { v: '8', l: t('每日8關', '每日8关', '8/day') },
-          { v: '10', l: t('每日10關', '每日10关', '10/day') }
-        ],
-        getVal2: () => String(getDrCfg().rewardCoins || 3),
-        setVal2: (v) => {
-          const raw = getDrCfg();
-          raw.rewardCoins = Math.max(1, parseInt(v, 10) || 3);
-          try { localStorage.setItem('reading_daily_reward_cfg_v1', JSON.stringify(raw)); } catch {}
-        },
-        opts2: [
-          { v: '1', l: t('獎1金幣', '奖1金币', '+1 Coin') },
-          { v: '2', l: t('獎2金幣', '奖2金币', '+2 Coins') },
-          { v: '3', l: t('獎3金幣', '奖3金币', '+3 Coins') },
-          { v: '5', l: t('獎5金幣', '奖5金币', '+5 Coins') },
-          { v: '10', l: t('獎10金幣', '奖10金币', '+10 Coins') }
-        ]
-      },
-      {
-        id: 'gift_network_unlock',
-        title: t('🌐 網絡開啟（禮物）', '🌐 开启网络（礼物）', '🌐 Enable Network (Gift)'),
-        getVal: () => String(getNwCfg().costCoins || 2),
-        setVal: (v) => {
-          const raw = getNwCfg();
-          raw.costCoins = Math.max(1, parseInt(v, 10) || 5);
-          try { localStorage.setItem('reading_gift_network_cfg_v1', JSON.stringify(raw)); } catch {}
-        },
-        opts: [
-          { v: '2', l: t('需2金幣', '需2金币', '2 Coins') },
-          { v: '5', l: t('需5金幣', '需5金币', '5 Coins') },
-          { v: '8', l: t('需8金幣', '需8金币', '8 Coins') },
-          { v: '10', l: t('需10金幣', '需10金币', '10 Coins') },
-          { v: '15', l: t('需15金幣', '需15金币', '15 Coins') }
-        ]
-      }
-    ];
-
-    groupBox.innerHTML = itemsMeta.map((item, idx) => {
-      const enabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled(item.id) : true;
-      const curVal = item.getVal();
-      const optsHtml = item.opts.map(o => '<option value="' + o.v + '" ' + (curVal === o.v ? 'selected' : '') + '>' + o.l + '</option>').join('');
-      const opts2Html = item.opts2
-        ? '<select data-rh-subsel2="' + item.id + '" ' + (enabled && parentOn ? '' : 'disabled') + ' style="padding:2px 6px;border-radius:6px;border:1px solid #FDE68A;background:#FFF;color:#92400E;font-size:12px;font-weight:800;cursor:pointer;">' + item.opts2.map(o => '<option value="' + o.v + '" ' + (item.getVal2() === o.v ? 'selected' : '') + '>' + o.l + '</option>').join('') + '</select>'
-        : '';
-      const isLast = idx === itemsMeta.length - 1;
-      const borderB = isLast ? 'none' : '1px dashed rgba(217, 119, 6, 0.18)';
-      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0 7px 6px;border-bottom:' + borderB + ';">' +
-        '<div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">' +
+        const left = document.createElement('div');
+        left.style.cssText = 'display:flex;align-items:center;gap:6px;min-width:0;flex:1;';
+        const titleText = pickText(meta.shortTitles || meta.titles, meta.id);
+        left.innerHTML =
           '<span style="color:#D97706;font-weight:900;font-size:12px;">' + (isLast ? '└' : '├') + '</span>' +
-          '<span style="font-size:13px;font-weight:800;color:' + (enabled ? '#78350F' : '#94A3B8') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + item.title + '</span>' +
-        '</div>' +
-        '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
-          '<select data-rh-subsel="' + item.id + '" ' + (enabled && parentOn ? '' : 'disabled') + ' style="padding:2px 6px;border-radius:6px;border:1px solid #FDE68A;background:#FFF;color:#92400E;font-size:12px;font-weight:800;cursor:pointer;">' + optsHtml + '</select>' +
-          opts2Html +
-          '<button type="button" data-rh-subbtn="' + item.id + '" style="padding:4px 10px;border-radius:8px;border:none;font-size:12px;font-weight:900;cursor:pointer;background:' + (enabled ? '#16A34A' : '#E2E8F0') + ';color:' + (enabled ? '#FFF' : '#64748B') + ';">' +
-            (enabled ? t('已開啟', '已开启', 'ON') : t('已關閉', '已关闭', 'OFF')) +
-          '</button>' +
-        '</div>' +
-      '</div>';
-    }).join('');
+          '<span style="font-size:13px;font-weight:800;color:' + (enabled ? '#78350F' : '#94A3B8') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + titleText + '</span>';
 
-    groupBox.querySelectorAll('[data-rh-subsel]').forEach(sel => {
-      sel.onchange = () => {
-        const meta = itemsMeta.find(m => m.id === sel.dataset.rhSubsel);
-        if (meta) meta.setVal(sel.value);
-      };
-    });
+        const right = document.createElement('div');
+        right.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
 
-    groupBox.querySelectorAll('[data-rh-subsel2]').forEach(sel => {
-      sel.onchange = () => {
-        const meta = itemsMeta.find(m => m.id === sel.dataset.rhSubsel2);
-        if (meta && meta.setVal2) meta.setVal2(sel.value);
-      };
-    });
+        inlineFields.forEach(field => {
+          if (field.type === 'segmented' && Array.isArray(field.options)) {
+            const segWrap = document.createElement('div');
+            const curVal = String(typeof field.get === 'function' ? field.get() : (field.default ?? ''));
+            segWrap.style.cssText = 'display:inline-flex;background:rgba(245, 158, 11, 0.12);padding:2px;border-radius:8px;opacity:' + (enabled && parentOn ? '1' : '0.45') + ';';
+            field.options.forEach(o => {
+              const active = curVal === String(o.value);
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.disabled = !(enabled && parentOn);
+              b.textContent = pickText(o.labels, o.label || o.value);
+              b.style.cssText = 'border:none;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;background:' + (active ? '#FFFFFF' : 'transparent') + ';color:' + (active ? '#D97706' : '#64748B') + ';box-shadow:' + (active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none') + ';';
+              b.onclick = () => { if (typeof field.set === 'function') { field.set(o.value); organizeGenericPluginTrees(); } };
+              segWrap.appendChild(b);
+            });
+            right.appendChild(segWrap);
+          } else if (field.type === 'select' && Array.isArray(field.options)) {
+            const sel = document.createElement('select');
+            const curVal = String(typeof field.get === 'function' ? field.get() : (field.default ?? ''));
+            sel.disabled = !(enabled && parentOn);
+            sel.style.cssText = 'padding:2px 6px;border-radius:6px;border:1px solid #FDE68A;background:#FFF;color:#92400E;font-size:12px;font-weight:800;cursor:pointer;';
+            sel.innerHTML = field.options.map(o =>
+              '<option value="' + o.value + '" ' + (curVal === String(o.value) ? 'selected' : '') + '>' + pickText(o.labels, o.label || o.value) + '</option>'
+            ).join('');
+            sel.onchange = () => { if (typeof field.set === 'function') field.set(sel.value); };
+            right.appendChild(sel);
+          }
+        });
 
-    
-    
-    const drCfg = getDrCfg();
-    const drEnabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('daily_reward') : true;
-    const curBonusN = String(drCfg.bonusEveryN || 3);
-    const curBonusM = String(drCfg.bonusRewardCoins || 1);
-    const task2RowDiv = document.createElement('div');
-    task2RowDiv.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0 6px 20px;border-bottom:1px dashed rgba(217, 119, 6, 0.18);opacity:' + (drEnabled && parentOn ? '1' : '0.5') + ';';
-    task2RowDiv.innerHTML =
-      '<span style="font-size:12px;font-weight:800;color:#1D4ED8;white-space:nowrap;">🔁 ' + t('任務二（達標後循環）：', '任务二（达标后循环）：', 'Quest 2 (Loop):') + '</span>' +
-      '<div style="display:flex;align-items:center;gap:6px;">' +
-        '<select id="rh-dr-bonus-n" ' + (drEnabled && parentOn ? '' : 'disabled') + ' style="padding:2px 6px;border-radius:6px;border:1px solid #93C5FD;background:#FFF;color:#1E3A8A;font-size:12px;font-weight:800;cursor:pointer;">' +
-          [1, 2, 3, 5, 8, 10].map(n => '<option value="' + n + '" ' + (curBonusN === String(n) ? 'selected' : '') + '>' + t('每過' + n + '關', '每过' + n + '关', 'Every ' + n) + '</option>').join('') +
-        '</select>' +
-        '<select id="rh-dr-bonus-m" ' + (drEnabled && parentOn ? '' : 'disabled') + ' style="padding:2px 6px;border-radius:6px;border:1px solid #93C5FD;background:#FFF;color:#1E3A8A;font-size:12px;font-weight:800;cursor:pointer;">' +
-          [1, 2, 3, 5, 10].map(m => '<option value="' + m + '" ' + (curBonusM === String(m) ? 'selected' : '') + '>' + t('獎' + m + '金幣', '奖' + m + '金币', '+' + m + ' Coin') + '</option>').join('') +
-        '</select>' +
-      '</div>';
-    groupBox.appendChild(task2RowDiv);
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.style.cssText = 'padding:4px 10px;border-radius:8px;border:none;font-size:12px;font-weight:900;cursor:pointer;background:' + (enabled ? '#16A34A' : '#E2E8F0') + ';color:' + (enabled ? '#FFF' : '#64748B') + ';';
+        toggleBtn.textContent = enabled ? (lang === 'en' ? 'ON' : (lang === 'cn' ? '已开启' : '已開啟')) : (lang === 'en' ? 'OFF' : (lang === 'cn' ? '已关闭' : '已關閉'));
+        toggleBtn.onclick = () => { if (origBtn) origBtn.click(); };
+        right.appendChild(toggleBtn);
 
-    const selBonusN = task2RowDiv.querySelector('#rh-dr-bonus-n');
-    const selBonusM = task2RowDiv.querySelector('#rh-dr-bonus-m');
-    if (selBonusN) {
-      selBonusN.onchange = () => {
-        const raw = getDrCfg();
-        raw.bonusEveryN = Math.max(1, parseInt(selBonusN.value, 10) || 3);
-        try { localStorage.setItem('reading_daily_reward_cfg_v1', JSON.stringify(raw)); } catch {}
-        if (window.DailyRewardSubPlugin && window.DailyRewardSubPlugin.syncNow) window.DailyRewardSubPlugin.syncNow();
-        if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
-      };
-    }
-    if (selBonusM) {
-      selBonusM.onchange = () => {
-        const raw = getDrCfg();
-        raw.bonusRewardCoins = Math.max(1, parseInt(selBonusM.value, 10) || 1);
-        try { localStorage.setItem('reading_daily_reward_cfg_v1', JSON.stringify(raw)); } catch {}
-        if (window.DailyRewardSubPlugin && window.DailyRewardSubPlugin.syncNow) window.DailyRewardSubPlugin.syncNow();
-      };
-    }
+        rowDiv.appendChild(left);
+        rowDiv.appendChild(right);
+        groupBox.appendChild(rowDiv);
 
-    const nwCfg = getNwCfg();
-    const curNwUrl = (typeof nwCfg.enableUrl === 'string' && nwCfg.enableUrl.trim()) ? nwCfg.enableUrl.trim() : 'http://localhost:5001/enable?coin={coin}';
-    const nwEnabled = typeof PluginManager !== 'undefined' && PluginManager.isEnabled ? PluginManager.isEnabled('gift_network_unlock') : true;
-    const urlRowDiv = document.createElement('div');
-    urlRowDiv.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 0 6px 20px;opacity:' + (nwEnabled && parentOn ? '1' : '0.5') + ';';
-    urlRowDiv.innerHTML =
-      '<span style="font-size:11px;font-weight:800;color:#92400E;white-space:nowrap;">🔗 ' + t('請求URL：', '请求URL：', 'Request URL:') + '</span>' +
-      '<input type="text" id="rh-nw-url-input" value="' + curNwUrl.replace(/"/g, '&quot;') + '" ' + (nwEnabled && parentOn ? '' : 'disabled') + ' placeholder="http://localhost:5001/enable?coin={coin}" style="flex:1;min-width:0;padding:3px 7px;border-radius:6px;border:1px solid #F59E0B;background:#FFF;color:#1E293B;font-size:11px;font-family:monospace;">';
-    groupBox.appendChild(urlRowDiv);
-    const urlInp = urlRowDiv.querySelector('#rh-nw-url-input');
-    if (urlInp) {
-      urlInp.onchange = () => {
-        const val = urlInp.value.trim() || 'http://localhost:5001/enable?coin={coin}';
-        urlInp.value = val;
-        const raw = getNwCfg();
-        raw.enableUrl = val;
-        try { localStorage.setItem('reading_gift_network_cfg_v1', JSON.stringify(raw)); } catch {}
-        if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
-          CustomUI.showToast(t('✅ 已儲存網路開啟請求 URL', '✅ 已储存网络开启请求 URL', '✅ Saved network enable URL'));
+        fullRowFields.forEach((field, fIdx) => {
+          const subDiv = document.createElement('div');
+          const subLast = isLast && (fIdx === fullRowFields.length - 1);
+          subDiv.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0 6px 20px;opacity:' + (enabled && parentOn ? '1' : '0.5') + ';' +
+            (subLast ? '' : 'border-bottom:1px dashed rgba(217, 119, 6, 0.18);');
+
+          const lbl = document.createElement('span');
+          lbl.style.cssText = 'font-size:12px;font-weight:800;color:' + (field.accentColor || '#92400E') + ';white-space:nowrap;';
+          lbl.textContent = pickText(field.labels, field.label || '');
+          subDiv.appendChild(lbl);
+
+          if (field.type === 'text') {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.value = String(typeof field.get === 'function' ? field.get() : (field.default ?? ''));
+            inp.placeholder = field.placeholder || '';
+            inp.disabled = !(enabled && parentOn);
+            inp.style.cssText = 'flex:1;min-width:0;padding:3px 7px;border-radius:6px;border:1px solid #F59E0B;background:#FFF;color:#1E293B;font-size:11px;font-family:monospace;';
+            inp.onchange = () => { if (typeof field.set === 'function') field.set(inp.value); };
+            subDiv.appendChild(inp);
+          } else if (field.type === 'multi_select' && Array.isArray(field.controls)) {
+            const ctrlBox = document.createElement('div');
+            ctrlBox.style.cssText = 'display:flex;align-items:center;gap:6px;';
+            field.controls.forEach(c => {
+              const sel = document.createElement('select');
+              const curVal = String(typeof c.get === 'function' ? c.get() : (c.default ?? ''));
+              sel.disabled = !(enabled && parentOn);
+              sel.style.cssText = 'padding:2px 6px;border-radius:6px;border:1px solid #93C5FD;background:#FFF;color:#1E3A8A;font-size:12px;font-weight:800;cursor:pointer;';
+              sel.innerHTML = c.options.map(o =>
+                '<option value="' + o.value + '" ' + (curVal === String(o.value) ? 'selected' : '') + '>' + pickText(o.labels, o.label || o.value) + '</option>'
+              ).join('');
+              sel.onchange = () => { if (typeof c.set === 'function') c.set(sel.value); };
+              ctrlBox.appendChild(sel);
+            });
+            subDiv.appendChild(ctrlBox);
+          }
+          groupBox.appendChild(subDiv);
+        });
+      });
+
+      const parentEntry = registry.get(parentId);
+      const pInst = parentEntry && parentEntry.instance;
+      const footerList = (pInst && Array.isArray(pInst.footerSettings)) ? pInst.footerSettings : [];
+      footerList.forEach(ft => {
+        if (ft.type === 'footer_bar') {
+          const fDiv = document.createElement('div');
+          fDiv.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0 4px 6px;border-top:1px dashed rgba(217,119,6,0.22);margin-top:2px;';
+          const lbl = document.createElement('span');
+          lbl.style.cssText = 'font-size:12px;font-weight:800;color:#78350F;';
+          lbl.textContent = pickText(ft.labels, '');
+          fDiv.appendChild(lbl);
+
+          const ctrl = document.createElement('div');
+          ctrl.style.cssText = 'display:flex;align-items:center;gap:6px;';
+          if (ft.select && Array.isArray(ft.select.options)) {
+            const sel = document.createElement('select');
+            const cur = String(ft.select.get());
+            sel.style.cssText = 'padding:2px 6px;border-radius:6px;border:1px solid #FDE68A;background:#FFF;color:#92400E;font-size:11px;font-weight:800;cursor:pointer;';
+            sel.innerHTML = ft.select.options.map(o => '<option value="' + o.value + '" ' + (cur === String(o.value) ? 'selected' : '') + '>' + pickText(o.labels, o.value) + '</option>').join('');
+            sel.onchange = () => ft.select.set(sel.value);
+            ctrl.appendChild(sel);
+          }
+          if (ft.toggle) {
+            const on = !!ft.toggle.get();
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.style.cssText = 'padding:3px 8px;border-radius:7px;border:none;font-size:11px;font-weight:900;cursor:pointer;background:' + (on ? '#0284C7' : '#E2E8F0') + ';color:' + (on ? '#FFF' : '#64748B') + ';';
+            btn.textContent = pickText(on ? ft.toggle.onLabels : ft.toggle.offLabels, on ? 'ON' : 'OFF');
+            btn.onclick = () => { ft.toggle.set(!on); organizeGenericPluginTrees(); };
+            ctrl.appendChild(btn);
+          }
+          fDiv.appendChild(ctrl);
+          groupBox.appendChild(fDiv);
         }
-      };
+      });
     }
-
-    groupBox.querySelectorAll('[data-rh-subbtn]').forEach(btn => {
-      btn.onclick = () => {
-        const cid = btn.dataset.rhSubbtn;
-        const found = childRows.find(c => c.id === cid);
-        if (found && found.btn) found.btn.click();
-      };
-    });
   }
+
+  
+
+  
   const STATE_KEY = 'reading_plugins_enabled_v1';
   let enabledMap = {};
   try { enabledMap = JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch (e) {}
@@ -601,7 +376,7 @@ const PluginManager = (() => {
           entry.loadingPromise = null;
           enabledMap[id] = false;
           saveState();
-          renderSettingsSection(); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
+          renderSettingsSection(); setTimeout(() => { organizeGenericPluginTrees(); }, 10);
           if (!silent) getContext().showToast(`⚠️ 插件「${getTitle(entry.meta)}」載入失敗`);
           throw err;
         });
@@ -610,7 +385,7 @@ const PluginManager = (() => {
     } else if (entry.instance && typeof entry.instance.mount === 'function') {
       entry.instance.mount(getContext());
     }
-    renderSettingsSection(); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
+    renderSettingsSection(); setTimeout(() => { organizeGenericPluginTrees(); }, 10);
     if (!silent) getContext().showToast(`✅ 已啟用插件：${getTitle(entry.meta)}`);
   }
 
@@ -622,7 +397,7 @@ const PluginManager = (() => {
     if (entry.loaded && entry.instance && typeof entry.instance.unmount === 'function') {
       entry.instance.unmount(getContext());
     }
-    renderSettingsSection(); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
+    renderSettingsSection(); setTimeout(() => { organizeGenericPluginTrees(); }, 10);
     getContext().showToast(`⏹️ 已停用插件：${getTitle(entry.meta)}`);
   }
 
@@ -679,10 +454,10 @@ const PluginManager = (() => {
       hdr.onclick = () => {
         advSettingsExpanded = !advSettingsExpanded;
         localStorage.setItem('reading_adv_settings_open', advSettingsExpanded ? 'true' : 'false');
-        renderSettingsSection(); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
+        renderSettingsSection(); setTimeout(() => { organizeGenericPluginTrees(); }, 10);
       };
     }
-    notifyHook('onSettingsRender'); setTimeout(() => { organizeQuizPluginTree(); organizeQuizPluginTreeForRewardHub(); }, 10);
+    notifyHook('onSettingsRender'); setTimeout(() => { organizeGenericPluginTrees(); }, 10);
   }
 
   function notifyHook(hookName, payload) {
