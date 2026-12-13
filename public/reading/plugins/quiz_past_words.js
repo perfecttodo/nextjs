@@ -225,6 +225,7 @@ PluginManager.define('quiz_past_words', (() => {
     modal.classList.remove('hidden');
 
     function renderQuestion() {
+      setTimeout(() => window.QuizBigFontHelper?.attach(document.getElementById(MODAL_ID)), 0);
       if (qIdx >= pickedList.length) {
         qpwInProgress = false;
         const sum = getStatsSummary();
@@ -237,7 +238,7 @@ PluginManager.define('quiz_past_words', (() => {
               ${t(`✨ 你目前已經認識了 ${sum.recognized} 個字詞（其中 ${sum.mastered} 個已熟練掌握）！錯題已加入重點強化名單。`, `✨ 你目前已经认识了 ${sum.recognized} 个字词（其中 ${sum.mastered} 个已熟练掌握）！错题已加入重点强化名单。`, `✨ You know ${sum.recognized} words (${sum.mastered} mastered)! Missed words are boosted for review.`)}
             </div>
             <div style="display:flex;gap:8px;justify-content:center;">
-              <button type="button" id="qpw-btn-stats-end" class="btn-speed" style="border-color:#0EA5E9;background:#F0F9FF;color:#0369A1;">📊 ${t('查看識字記錄', '查看识字记录', 'Word Stats')}</button>
+              <button type="button" id="qpw-btn-stats-end" class="btn-speed" style="border-color:#0EA5E9;background:#F0F9FF;color:#0369A1;">📊 ${t('識字記錄', '识字记录', 'Word Stats')} (${sum.recognized}${t('字', '字', 'W')})</button>
               <button type="button" id="qpw-btn-finish" class="btn-back" style="background:#16A34A;color:#fff;padding:8px 18px;">✅ ${t('完成繼續', '完成继续', 'Done')}</button>
             </div>
           </div>
@@ -255,13 +256,14 @@ PluginManager.define('quiz_past_words', (() => {
 
       modal.innerHTML = `
         <div class="modal-card" style="max-width:420px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <span style="font-size:13px;font-weight:900;color:#B45309;">🧠 ${t('聽音識字複習', '听音识字复习', 'Word Review')} (${qIdx + 1}/${pickedList.length}) ${targetObj.wrong > 0 ? `<span style="background:#FEE2E2;color:#B91C1C;padding:2px 6px;border-radius:99px;font-size:11px;">🔥 ${t('錯題強化', '错题强化', 'Review')}</span>` : ''}</span>
-            <div style="display:flex;gap:6px;">
-              <button type="button" id="qpw-btn-stats" style="border:1.5px solid #BAE6FD;background:#F0F9FF;color:#0369A1;border-radius:10px;padding:4px 8px;font-size:12px;font-weight:800;cursor:pointer;">📊 ${t('識字記錄', '识字记录', 'Stats')}</button>
-              <button type="button" id="qpw-btn-exit" style="border:none;background:#F1F5F9;color:#64748B;border-radius:99px;width:28px;height:28px;font-weight:bold;cursor:pointer;">✕</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed #FDE68A;">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;">
+              <span style="font-size:13px !important;font-weight:900;color:#B45309;white-space:nowrap;">🧠 ${t('聽音識字', '听音识字', 'Review')} ${qIdx + 1}/${pickedList.length}</span>
+              <button type="button" id="qpw-btn-stats" class="qz-hdr-btn" title="${t('查看識字記錄', '查看识字记录', 'View Word Stats')}" style="display:inline-flex;align-items:center;gap:3px;border:1.5px solid #7DD3FC;background:linear-gradient(135deg,#F0F9FF,#E0F2FE);color:#0369A1;border-radius:99px;padding:2px 8px !important;min-height:auto !important;font-size:11px !important;font-weight:900;cursor:pointer;white-space:nowrap;">📊 ${getStatsSummary().recognized}${t('字', '字', 'W')}</button>
             </div>
+            <button type="button" id="qpw-btn-exit" class="qz-hdr-btn" style="border:none;background:#F1F5F9;color:#64748B;border-radius:99px;width:28px;height:28px !important;min-height:28px !important;padding:0 !important;font-size:13px !important;font-weight:bold;cursor:pointer;flex-shrink:0;">✕</button>
           </div>
+          ${targetObj.wrong > 0 ? `<div style="text-align:center;margin-bottom:4px;"><span style="display:inline-block;background:#FEE2E2;color:#B91C1C;padding:2px 10px;border-radius:99px;font-size:11px !important;font-weight:900;">🔥 ${t('錯題重點強化中', '错题重点强化中', 'Missed Word Boost')}</span></div>` : ''}
           <div style="text-align:center;margin:12px 0 16px;">
             <button type="button" id="qpw-play-sound" style="padding:12px 24px;border-radius:99px;border:2px solid #F59E0B;background:#FEF3C7;color:#92400E;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(245,158,11,0.2);">🔊 ${t('點擊聽讀音選字詞', '点击听读音选字词', 'Listen & Pick Word')}</button>
           </div>
@@ -313,7 +315,7 @@ PluginManager.define('quiz_past_words', (() => {
       isAvailable: () => getLearnedStoryList().length >= 1,
       isInProgress: () => qpwInProgress,
       start: (ctx) => startPastWordsQuiz(ctx),
-      stop: () => { qpwInProgress = false; document.getElementById(MODAL_ID)?.classList.add('hidden'); }
+      stop: () => { window.QuizBigFontHelper?.detach(document.getElementById(MODAL_ID)); qpwInProgress = false; document.getElementById(MODAL_ID)?.classList.add('hidden'); }
     });
   }
 

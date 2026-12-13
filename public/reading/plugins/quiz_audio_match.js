@@ -121,6 +121,7 @@ PluginManager.define('quiz_audio_match', (() => {
     let locked = false;
 
     function renderQuestion() {
+      setTimeout(() => window.QuizBigFontHelper?.attach(document.getElementById(MODAL_ID)), 0);
       const target = targets[qIdx];
       const distractors = pool.filter(x => x.word !== target.word).sort(() => Math.random() - 0.5).slice(0, 3);
       const options = [target, ...distractors].sort(() => Math.random() - 0.5);
@@ -218,7 +219,7 @@ PluginManager.define('quiz_audio_match', (() => {
       isAvailable: () => extractPoolFromStory().length >= 2,
       isInProgress: () => qamInProgress,
       start: (ctx) => startAudioMatch(ctx),
-      stop: () => { qamInProgress = false; document.getElementById(MODAL_ID)?.classList.add('hidden'); }
+      stop: () => { window.QuizBigFontHelper?.detach(document.getElementById(MODAL_ID)); qamInProgress = false; document.getElementById(MODAL_ID)?.classList.add('hidden'); }
     });
   }
   window.addEventListener('reading:quiz-registry-ready', registerAudioMatchToHub);

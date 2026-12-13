@@ -1,4 +1,107 @@
 
+  // 全測驗通用大字控制引擎（聽音辨字詞 / 溫故識字複習 / 故事理解共享）
+  window.QuizBigFontHelper = window.QuizBigFontHelper || (() => {
+    const SCALE_KEY = 'reading_qcomp_font_scale_v1';
+    function getScale() {
+      const v = parseFloat(localStorage.getItem(SCALE_KEY) || '1.35');
+      return (v >= 0.9 && v <= 1.8) ? v : 1.35;
+    }
+    function applyStyle() {
+      const scale = getScale();
+      const promptSize = Math.round(16 * scale);  // 預設 1.35 -> 22px 題幹與提示
+      const wordOptSize = Math.round(21 * scale); // 預設 1.35 -> 28px 超大字詞選項
+      let st = document.getElementById('qz-universal-bigfont-style');
+      if (!st) {
+        st = document.createElement('style');
+        st.id = 'qz-universal-bigfont-style';
+        document.head.appendChild(st);
+      }
+      st.textContent = `
+        [data-qz-bigfont="1"] {
+          font-size: ${promptSize}px !important;
+          line-height: 1.6 !important;
+        }
+        [data-qz-bigfont="1"] h3,
+        [data-qz-bigfont="1"] h4,
+        [data-qz-bigfont="1"] p,
+        [data-qz-bigfont="1"] div:not(.qz-universal-font-bar):not(.qz-universal-font-bar *) {
+          font-size: ${promptSize}px !important;
+          line-height: 1.55 !important;
+        }
+        /* 放大字詞選項按鈕（排除頂部 A-/A+ 與右上角關閉 X 按鈕） */
+        [data-qz-bigfont="1"] button:not(.qz-uni-font-btn):not(.qz-hdr-btn):not([id*="stats"]):not([id*="close"]):not([id*="exit"]):not([class*="close"]),
+        [data-qz-bigfont="1"] button:not(.qz-uni-font-btn):not(.qz-hdr-btn):not([id*="stats"]):not([id*="close"]):not([id*="exit"]):not([class*="close"]) * {
+          font-size: ${wordOptSize}px !important;
+          font-weight: 900 !important;
+          line-height: 1.45 !important;
+        }
+        [data-qz-bigfont="1"] button:not(.qz-uni-font-btn):not(.qz-hdr-btn):not([id*="stats"]):not([id*="close"]):not([id*="exit"]):not([class*="close"]) {
+          padding: 14px 16px !important;
+          min-height: 54px !important;
+        }
+      `;
+    }
+    function setScale(v) {
+      const clamped = Math.max(0.9, Math.min(1.8, Math.round(v * 100) / 100));
+      try { localStorage.setItem(SCALE_KEY, String(clamped)); } catch {}
+      applyStyle();
+      document.querySelectorAll('.qz-uni-font-pct').forEach(el => {
+        el.textContent = Math.round(clamped * 100) + '%';
+      });
+    }
+    function attach(targetEl) {
+      if (!targetEl) return;
+      const card = (targetEl.id && targetEl.id.startsWith('modal-') && targetEl.firstElementChild)
+        ? targetEl.firstElementChild
+        : targetEl;
+      card.setAttribute('data-qz-bigfont', '1');
+      applyStyle();
+      if (card.querySelector('.qz-universal-font-bar')) return;
+
+      // 打造精簡型 [A− 135% A+] 膠囊，直接與關閉按鈕並排在同一行
+      const pill = document.createElement('div');
+      pill.className = 'qz-universal-font-bar';
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:99px;background:#F1F5F9;border:1px solid #CBD5E1;flex-shrink:0;margin-left:auto;margin-right:6px;';
+      pill.innerHTML =
+        '<button type="button" class="qz-uni-font-btn qz-uni-dec" title="縮小字體" style="border:1px solid #CBD5E1;background:#FFF;color:#1E293B;border-radius:99px;padding:2px 8px;font-size:12px !important;font-weight:900;line-height:1.2;cursor:pointer;">A−</button>' +
+        '<span class="qz-uni-font-pct" style="font-size:11px !important;font-weight:900;color:#2563EB;min-width:34px;text-align:center;">' + Math.round(getScale() * 100) + '%</span>' +
+        '<button type="button" class="qz-uni-font-btn qz-uni-inc" title="放大字體" style="border:1px solid #93C5FD;background:#EFF6FF;color:#1D4ED8;border-radius:99px;padding:2px 8px;font-size:12px !important;font-weight:900;line-height:1.2;cursor:pointer;">A+</button>';
+
+      // 尋找包含關閉按鈕（id/class 含 close 或文字為 ✕/✖/關閉）的頂部橫列
+      const closeBtn = Array.from(card.querySelectorAll('button')).find(b =>
+        !b.classList.contains('qz-uni-font-btn') &&
+        ((b.id && b.id.toLowerCase().includes('close')) ||
+         (b.className && typeof b.className === 'string' && b.className.toLowerCase().includes('close')) ||
+         /^[✕✖×]$|關閉|关闭|Close/i.test((b.textContent || '').trim()))
+      );
+
+      if (closeBtn && closeBtn.parentElement) {
+        const headerRow = closeBtn.parentElement;
+        headerRow.style.display = 'flex';
+        headerRow.style.alignItems = 'center';
+        headerRow.style.gap = '6px';
+        headerRow.insertBefore(pill, closeBtn);
+      } else {
+        // 若無獨立關閉按鈕（如內嵌式測驗），置於頂部右側單行靠右排列
+        const fallbackRow = document.createElement('div');
+        fallbackRow.style.cssText = 'display:flex;justify-content:flex-end;align-items:center;margin-bottom:6px;';
+        pill.style.marginRight = '0';
+        fallbackRow.appendChild(pill);
+        card.prepend(fallbackRow);
+      }
+
+      pill.querySelector('.qz-uni-dec').onclick = (e) => { e.stopPropagation(); setScale(getScale() - 0.1); };
+      pill.querySelector('.qz-uni-inc').onclick = (e) => { e.stopPropagation(); setScale(getScale() + 0.1); };
+    }
+    function detach(targetEl) {
+      const root = targetEl || document;
+      root.querySelectorAll('[data-qz-bigfont]').forEach(el => el.removeAttribute('data-qz-bigfont'));
+      root.querySelectorAll('.qz-universal-font-bar').forEach(el => el.remove());
+    }
+    return { attach, detach, applyStyle };
+  })();
+
+
   // 統一的已練字詞儲存管理器（合併碎片鍵 + 按家庭成員隔離 + 過濾無意義虛詞）
   window.QuizSeenStore = window.QuizSeenStore || (() => {
     const V2_KEY = 'reading_quiz_seen_history_v2';

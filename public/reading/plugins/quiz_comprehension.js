@@ -390,7 +390,7 @@ PluginManager.define('quiz_comprehension', (() => {
   function renderView() {
     const host = document.getElementById('quiz-subtask-body');
     if (!host) return;
-    setTimeout(() => ensureCompFontToolbar(document.getElementById('quiz-subtask-body')), 0);
+    setTimeout(() => { if (window.QuizBigFontHelper) window.QuizBigFontHelper.attach(document.getElementById('modal-quiz-exam') || document.getElementById('quiz-subtask-body')); else ensureCompFontToolbar(document.getElementById('quiz-subtask-body')); }, 0);
 
     if (!Array.isArray(questions) || questions.length === 0) {
       host.innerHTML = '<div style="text-align:center;padding:16px;color:#64748B;font-size:16px;">📖 ' + t('請先打開一篇故事後再開始故事理解測驗喔！', '请先打开一篇故事后再开始故事理解测验喔！', 'Please open a story first to start Story Sense quiz!') + '</div>';
