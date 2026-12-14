@@ -852,6 +852,10 @@ function syncPrefButtons() {
     const scriptRow = scriptBtnEl.closest('.setting-row');
     if (scriptRow) scriptRow.style.display = isEnVoice ? 'none' : '';
   }
+  const readerScriptBtnEl = document.getElementById('btn-reader-script');
+  if (readerScriptBtnEl) {
+    readerScriptBtnEl.style.display = isEnVoice ? 'none' : '';
+  }
   document.getElementById('btn-pref-voice').textContent = VOICE_PREFS[voiceIdx].label;
   document.getElementById('btn-pref-script').textContent = SCRIPT_PREFS[scriptIdx].fullLabel;
   document.getElementById('btn-reader-voice').textContent = VOICE_PREFS[voiceIdx].label;
@@ -868,13 +872,24 @@ syncPrefButtons();
 
 async function cycleVoice() {
   voiceIdx = (voiceIdx + 1) % VOICE_PREFS.length;
+  const _curPref = VOICE_PREFS.at(voiceIdx);
+  const _curVId = (_curPref && _curPref.id) || 'hk';
   localStorage.setItem('reading_voiceIdx', voiceIdx);
-      if (typeof currentStory !== 'undefined' && currentStory) { const _curVId = VOICE_PREFS.at(voiceIdx).id;
+  localStorage.setItem('reading_voiceId', _curVId);
+  if (typeof currentStory !== 'undefined' && currentStory) {
     await ensureStoryTrackLoaded(currentStory, _curVId);
-    scheduleIdlePrefetch(currentStory, _curVId); } FamilyManager.updateActiveMemberPrefs({ voiceIdx }); renderFamilyBar();
+    scheduleIdlePrefetch(currentStory, _curVId);
+  }
+  if (typeof FamilyManager !== 'undefined' && FamilyManager.updateActiveMemberPrefs) {
+    FamilyManager.updateActiveMemberPrefs({ voiceIdx, voiceId: _curVId });
+  }
+  if (typeof renderFamilyBar === 'function') renderFamilyBar();
   syncPrefButtons();
   if (allStories.length) renderStoryList(allStories);
-  if (currentStory && viewReader.classList.contains('active')) applyTrackToReader(false);
+  if (currentStory && viewReader.classList.contains('active')) {
+    applyTrackToReader(false);
+    if (typeof updateTitleAndTokensText === 'function') updateTitleAndTokensText();
+  }
 }
 
 function cycleScript() {

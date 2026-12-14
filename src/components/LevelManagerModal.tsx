@@ -59,6 +59,35 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
     await onSaved(); onTip(`${!item.enabled ? "🟢 已啟用" : "⚪ 已停用"} Lv.${item.level}`);
   };
 
+  const [pubLevel, setPubLevel] = React.useState<number | null>(null);
+
+  const handlePublishLevelStories = async (lv: any) => {
+    if (pubLevel !== null) return;
+    const targetLevel = Number(lv.level);
+    const lvName = lv.titles?.hk || `Lv.${targetLevel}`;
+    if (!window.confirm(`確定要將「${lvName} (Level ${targetLevel})」下所有已生成音頻的故事語種一鍵上線並發布到前台嗎？`)) return;
+    setPubLevel(targetLevel);
+    setGenBanner({ ok: true, text: `⏳ 正在將 Level ${targetLevel}（${lvName}）一鍵上線並同步前台...` });
+    try {
+      const res = await fetch("/api/reading/cms/batch-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ level: targetLevel, status: "PUBLISHED", requireAudio: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
+      await onSaved();
+      setGenBanner({
+        ok: true,
+        text: `✅ Level ${targetLevel}（${lvName}）已一鍵上線！共上線 ${data.updatedStories} 篇故事（${data.updatedLocales} 個語種版本）。`,
+      });
+    } catch (err: any) {
+      setGenBanner({ ok: false, text: `❌ Level ${targetLevel} 上線失敗：${err?.message || "錯誤"}` });
+    } finally {
+      setPubLevel(null);
+    }
+  };
+
   const handleForceGenerateLevel = async (lv: any) => {
     if (genLevel !== null) return;
     const targetLevel = Number(lv.level);
@@ -112,7 +141,7 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
 
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.48)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#FFF", borderRadius: 16, padding: 20, width: "100%", maxWidth: 710, maxHeight: "88vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 14 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#FFF", borderRadius: 16, padding: 20, width: "100%", maxWidth: 800, maxHeight: "88vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <strong style={{ fontSize: 17 }}>🏷️ 故事等級與課程分級管理</strong>
           <button type="button" onClick={onClose} style={{ border: "none", background: "#F1F5F9", borderRadius: 99, width: 28, height: 28, cursor: "pointer", fontWeight: 700 }}>✕</button>
@@ -137,6 +166,14 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
                   style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid #F59E0B", background: genLevel === lv.level ? "#FEF3C7" : "#FFFBEB", color: "#B45309", fontSize: 12, fontWeight: 800, cursor: genLevel !== null ? "not-allowed" : "pointer", whiteSpace: "nowrap" }}
                 >
                   {genLevel === lv.level ? "⏳ 生成中..." : "⚡ 強制生成音頻與 JSON"}
+                </button>
+                <button
+                  type="button"
+                  disabled={pubLevel !== null}
+                  onClick={() => handlePublishLevelStories(lv)}
+                  style={{ padding: "4px 9px", borderRadius: 6, border: "none", background: "#16A34A", color: "#FFF", fontSize: 12, fontWeight: 800, cursor: pubLevel !== null ? "wait" : "pointer", whiteSpace: "nowrap" }}
+                >
+                  {pubLevel === lv.level ? "⏳ 上線中..." : "🚀 本級一鍵上線"}
                 </button>
                 <button type="button" onClick={() => fillForm(lv)} style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#FFF", fontSize: 12, cursor: "pointer" }}>編輯</button>
                 <button type="button" onClick={() => toggleEnabled(lv)} style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid #CBD5E1", background: lv.enabled ? "#DCFCE7" : "#F1F5F9", color: lv.enabled ? "#15803D" : "#64748B", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{lv.enabled ? "已啟用" : "已停用"}</button>
