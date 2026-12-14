@@ -34,10 +34,10 @@ PluginManager.define('handwriting_practice', (() => {
 
   function extractStoryWordsWithAudio(maxGroups = 3, preferredWords = []) {
     const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
-    if (!cur) return { words: [], lang: 'zh-HK', audioBase: '/reading/assets/words/', audioMap: {} };
+    if (!cur) return { words: [], lang: 'zh-HK', audioBase: ((window.APP_BASE || './') + 'assets/words/'), audioMap: {} };
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    if ((window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en')) return { words: [], lang: 'en-US', audioBase: '/reading/assets/words/', audioMap: {} };
+    if ((window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en')) return { words: [], lang: 'en-US', audioBase: ((window.APP_BASE || './') + 'assets/words/'), audioMap: {} };
 
     const lang = resolveWordLang(vId);
     const track = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : (cur.tracks && (cur.tracks[vId] || cur.tracks.hk));
@@ -104,7 +104,7 @@ PluginManager.define('handwriting_practice', (() => {
       }
     });
 
-    return { words: pickedWords, lang, audioBase: '/reading/assets/words/', audioMap };
+    return { words: pickedWords, lang, audioBase: ((window.APP_BASE || './') + 'assets/words/'), audioMap };
   }
 
   let hwActive = false;

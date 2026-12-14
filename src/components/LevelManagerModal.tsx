@@ -21,6 +21,8 @@ interface Props {
 }
 
 export default function LevelManagerModal({ open, levels, onClose, onSaved, onTip }: Props) {
+  const [genLevel, setGenLevel] = React.useState<number | null>(null);
+  const [genBanner, setGenBanner] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [lvNum, setLvNum] = useState(6);
   const [icon, setIcon] = useState("🌟");
   const [hk, setHk] = useState("");
@@ -57,13 +59,67 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
     await onSaved(); onTip(`${!item.enabled ? "🟢 已啟用" : "⚪ 已停用"} Lv.${item.level}`);
   };
 
+  const handleForceGenerateLevel = async (lv: any) => {
+    if (genLevel !== null) return;
+    const lvName = lv.titles?.hk || `Lv.${lv.level}`;
+    if (!window.confirm(`確定要強制重新生成「${lvName} (Level ${lv.level})」所屬故事的音頻與靜態 JSON 嗎？（不會改動其他 Level）`)) return;
+
+    setGenLevel(lv.level);
+    setGenBanner({ ok: true, text: `⏳ 正在篩選並強制生成 Level ${lv.level}（${lvName}）的音頻與 JSON，請稍候...` });
+
+    try {
+      const listRes = await fetch(`/api/reading/cms/stories?level=${lv.level}`);
+      const listData = await listRes.json().catch(() => ({}));
+      const rawList = Array.isArray(listData)
+        ? listData
+        : (Array.isArray(listData.stories) ? listData.stories : (Array.isArray(listData.items) ? listData.items : (Array.isArray(listData.data) ? listData.data : [])));
+
+      // 雙重過濾：確保只取屬於當前 lv.level 的 storyIds，絕不波及其他 Level
+      const storyIds = rawList
+        .filter((st: any) => st && st.id && (st.level === undefined || Number(st.level) === Number(lv.level)))
+        .map((st: any) => String(st.id));
+
+      if (storyIds.length === 0) {
+        throw new Error(`未找到 Level ${lv.level} 下的任何故事，已中止生成以保護其他 Level。`);
+      }
+
+      const genRes = await fetch("/api/reading/generate-assets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storyIds, force: true })
+      });
+      const genData = await genRes.json().catch(() => ({}));
+
+      if (!genRes.ok || genData.ok === false) {
+        throw new Error(genData.error || `HTTP ${genRes.status}`);
+      }
+
+      setGenBanner({
+        ok: true,
+        text: `✅ 僅針對 Level ${lv.level}（${lvName}）完成強制生成！共更新 ${storyIds.length} 篇故事（${storyIds.join(", ")}）的音頻與 JSON。`
+      });
+    } catch (err: any) {
+      setGenBanner({
+        ok: false,
+        text: `❌ Level ${lv.level} 生成失敗：${err?.message || "請稍後重試"}`
+      });
+    } finally {
+      setGenLevel(null);
+    }
+  };
+
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.48)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#FFF", borderRadius: 16, padding: 20, width: "100%", maxWidth: 620, maxHeight: "88vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 14 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#FFF", borderRadius: 16, padding: 20, width: "100%", maxWidth: 710, maxHeight: "88vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <strong style={{ fontSize: 17 }}>🏷️ 故事等級與課程分級管理</strong>
           <button type="button" onClick={onClose} style={{ border: "none", background: "#F1F5F9", borderRadius: 99, width: 28, height: 28, cursor: "pointer", fontWeight: 700 }}>✕</button>
         </div>
+        {genBanner && (
+          <div style={{ padding: "8px 12px", borderRadius: 10, background: genBanner.ok ? "#ECFDF5" : "#FEF2F2", border: `1.5px solid ${genBanner.ok ? "#6EE7B7" : "#FCA5A5"}`, color: genBanner.ok ? "#065F46" : "#B91C1C", fontSize: 12, fontWeight: 800 }}>
+            {genBanner.text}
+          </div>
+        )}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {levels.map((lv) => (
             <div key={lv.level} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 12px", borderRadius: 10, border: "1px solid #E2E8F0", opacity: lv.enabled ? 1 : 0.6 }}>
@@ -72,6 +128,14 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
                 <span style={{ fontSize: 12, color: "#64748B" }}>({lv.titles?.cn} / {lv.titles?.en}) · {lv._count?.stories ?? 0} 篇</span>
               </div>
               <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  disabled={genLevel !== null}
+                  onClick={() => handleForceGenerateLevel(lv)}
+                  style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid #F59E0B", background: genLevel === lv.level ? "#FEF3C7" : "#FFFBEB", color: "#B45309", fontSize: 12, fontWeight: 800, cursor: genLevel !== null ? "not-allowed" : "pointer", whiteSpace: "nowrap" }}
+                >
+                  {genLevel === lv.level ? "⏳ 生成中..." : "⚡ 強制生成音頻與 JSON"}
+                </button>
                 <button type="button" onClick={() => fillForm(lv)} style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid #CBD5E1", background: "#FFF", fontSize: 12, cursor: "pointer" }}>編輯</button>
                 <button type="button" onClick={() => toggleEnabled(lv)} style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid #CBD5E1", background: lv.enabled ? "#DCFCE7" : "#F1F5F9", color: lv.enabled ? "#15803D" : "#64748B", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{lv.enabled ? "已啟用" : "已停用"}</button>
               </div>
