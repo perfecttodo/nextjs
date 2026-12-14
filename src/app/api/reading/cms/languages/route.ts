@@ -1,6 +1,7 @@
 import { requireReadingAdmin } from "@/lib/reading-admin-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { publishDbToStaticJson } from "@/lib/reading-cms";
 
 export async function GET() {
   try {
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
         sortOrder: Number(body.sortOrder ?? 50),
       },
     });
+    await publishDbToStaticJson({ forceRebuildAll: false }).catch(() => {});
     return NextResponse.json({ ok: true, language: lang });
   } catch (err: any) {
     return NextResponse.json({ ok: false, error: err?.message || "保存語言失敗" }, { status: 500 });

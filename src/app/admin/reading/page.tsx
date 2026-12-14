@@ -1,4 +1,5 @@
 "use client";
+import LanguageManagerModal from "@/components/LanguageManagerModal";
 import WordSegmenter from "@/components/WordSegmenter";
 import VoicePickerBar from "@/components/VoicePickerBar";
 import StoryLevelSidebar from "@/components/StoryLevelSidebar";
@@ -33,6 +34,7 @@ export default function ReadingAdminPage() {
     tw: "zh-TW-HsiaoChenNeural",
     cn: "zh-CN-XiaoxiaoNeural",
     en: "en-US-AnaNeural",
+    ja: "ja-JP-NanamiNeural",
   });
   const [dbLevels, setDbLevels] = useState<LevelItem[]>([]);
   const [showLvModal, setShowLvModal] = useState(false);
@@ -336,20 +338,16 @@ export default function ReadingAdminPage() {
 
       <LevelManagerModal open={showLvModal} levels={dbLevels} onClose={() => setShowLvModal(false)} onSaved={loadAll} onTip={tip} />
       <PronunciationModal open={showPronModal} langs={langs} onClose={() => setShowPronModal(false)} onTip={tip} />
-      {showLang && (
-        <div onClick={() => setShowLang(false)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <form onClick={(e) => e.stopPropagation()} onSubmit={async (e) => { e.preventDefault(); await fetch("/api/reading/cms/languages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...nl, sortOrder: (langs.length + 1) * 10 }) }); setActLang(nl.code); setNl({ code: "", label: "", bcp47: "" }); setShowLang(false); loadAll(); tip("✅ 已新增語種"); }} style={{ background: "#FFF", borderRadius: 14, padding: 20, width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 10 }}>
-            <strong>🌐 新增語種</strong>
-            <input required placeholder="短代碼（如 ja, ko）" value={nl.code} onChange={(e) => setNl({ ...nl, code: e.target.value.toLowerCase() })} style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
-            <input required placeholder="顯示名稱（如 日本語）" value={nl.label} onChange={(e) => setNl({ ...nl, label: e.target.value })} style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
-            <input required placeholder="BCP-47（如 ja-JP）" value={nl.bcp47} onChange={(e) => setNl({ ...nl, bcp47: e.target.value })} style={{ padding: 8, borderRadius: 8, border: "1px solid #CBD5E1" }} />
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <button type="button" onClick={() => setShowLang(false)} style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#FFF" }}>取消</button>
-              <button type="submit" style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: "#F59E0B", color: "#FFF", fontWeight: 700 }}>確認新增</button>
-            </div>
-          </form>
-        </div>
-      )}
-    </div>
+      <LanguageManagerModal
+        open={showLang}
+        langs={langs}
+        stories={stories}
+        onClose={() => setShowLang(false)}
+        onSaved={loadAll}
+        onSelectLang={(c) => {
+          if (typeof setActLang !== "undefined") setActLang(c);
+        }}
+        onTip={tip}
+      />    </div>
   );
 }

@@ -237,8 +237,15 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
       const langMeta = enabledLangMap.get(loc.langCode)!;
       const trackFileName = `${st.id}_${loc.langCode}.json`;
       const trackFilePath = path.join(STORIES_DIR, trackFileName);
-      const audioUrl = path.basename(loc.audioUrl || `${st.id}_${loc.langCode}.mp3`);
-      const exactAudioUrl = path.basename(loc.exactAudioUrl || `${st.id}_${loc.langCode}_exact.mp3`);
+      const extractRelAudio = (rawVal: string | null | undefined, fallbackRel: string) => {
+        const s = String(rawVal || "").trim();
+        if (!s) return fallbackRel;
+        const m = s.match(/assets\/audio\/(.+)$/i);
+        if (m) return m[1];
+        return s.replace(/^\/+/, "");
+      };
+      const audioUrl = extractRelAudio(loc.audioUrl, `${loc.langCode}/${st.id}.mp3`);
+      const exactAudioUrl = extractRelAudio(loc.exactAudioUrl, `${loc.langCode}/${st.id}_exact.mp3`);
       const curHash = loc.contentHash || calcContentHash(loc.content);
 
       availableLangCodes.push(loc.langCode);
@@ -417,7 +424,18 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
 
   await atomicWriteJson(
     path.join(STORIES_DIR, "languages.json"),
-    enabledLangs.map((l) => ({ code: l.code, label: l.label, bcp47: l.bcp47 }))
+    enabledLangs.map((l) => {
+        const isZh = ["hk", "tw", "cn"].includes(l.code) || String(l.bcp47 || "").toLowerCase().startsWith("zh");
+        const isCjk = isZh || l.code === "ja" || String(l.bcp47 || "").toLowerCase().startsWith("ja");
+        return {
+          code: l.code,
+          label: l.label,
+          bcp47: l.bcp47,
+          sortOrder: l.sortOrder,
+          hasScriptVariants: isZh,
+          wordJoiner: isCjk ? "" : " "
+        };
+      })
   );
   const manifest = { ver: Date.now(), storiesCount: totalStoriesCount, compiledTracks, skippedTracks, updatedMainFiles };
   await atomicWriteJson(path.join(STORIES_DIR, "manifest.json"), manifest);
