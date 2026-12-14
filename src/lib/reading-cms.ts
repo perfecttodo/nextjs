@@ -31,7 +31,7 @@ export function normalizeToCompactTokens(tokens: unknown[]): unknown[] {
     const eed = Number(Number(tk?.exactEnd ?? ed).toFixed(3));
 
     const waRaw = String(tk?.wordAudio ?? "");
-    const m = waRaw.match(/([a-f0-9]{8,32})(?:\.mp3)?$/i);
+    const m = waRaw.match(/((?:[a-z]{2,5}\/)?[a-f0-9]{8,32})(?:\.mp3)?$/i);
     const waCompact = m ? m[1] : waRaw;
     const isPunct = tk?.isPunct ? 1 : 0;
 
@@ -180,7 +180,8 @@ export async function compilePlainTextToCompactTokens(rawContent: string, langCo
     const durMs = u.isPunct ? 80 : Math.max(180, stepMs);
     const st = Math.round(cursorMs);
     const ed = Math.round(cursorMs + durMs);
-    compact.push([u.text || "", st, ed, st, ed, u.isPunct ? "" : (u.wa || "")]);
+    const waWithLang = u.isPunct || !u.wa ? "" : (u.wa.includes("/") ? u.wa : `${langCode}/${u.wa}`);
+    compact.push([u.text || "", st, ed, st, ed, waWithLang]);
     cursorMs += u.isPunct ? 50 : durMs;
   }
   return compact;
