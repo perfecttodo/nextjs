@@ -22,6 +22,11 @@ export const VOICE_OPTIONS: Record<string, Array<{ id: string; label: string }>>
     { id: "en-US-JennyNeural", label: "👩 Jenny (English·自然女聲)" },
     { id: "en-US-GuyNeural", label: "👨 Guy (English·溫和男聲)" },
   ],
+  ja: [
+    { id: "ja-JP-NanamiNeural", label: "👩 七海 Nanami (日本語·溫柔女聲 / Mac Kyoko)" },
+    { id: "ja-JP-AoiNeural", label: "👧 葵 Aoi (日本語·可愛童聲 / Mac Kyoko)" },
+    { id: "ja-JP-KeitaNeural", label: "👨 圭太 Keita (日本語·親切男聲 / Mac Otoya)" },
+  ],
 };
 
 interface Props {

@@ -33,6 +33,7 @@ export default function ReadingAdminPage() {
     tw: "zh-TW-HsiaoChenNeural",
     cn: "zh-CN-XiaoxiaoNeural",
     en: "en-US-AnaNeural",
+    ja: "ja-JP-NanamiNeural",
   });
   const [dbLevels, setDbLevels] = useState<LevelItem[]>([]);
   const [showLvModal, setShowLvModal] = useState(false);

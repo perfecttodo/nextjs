@@ -23,6 +23,7 @@ const DEFAULT_VOICES: Record<string, string> = {
   tw: 'zh-TW-HsiaoChenNeural',
   cn: 'zh-CN-XiaoxiaoNeural',
   en: 'en-US-AnaNeural',
+  ja: 'ja-JP-NanamiNeural',
 };
 
 const MAC_PROFILES: Record<string, { voice: string; rateMul?: number; pitchFilter?: string }> = {
@@ -109,7 +110,7 @@ interface ParsedUnit {
   isPunct: boolean;
 }
 
-function tokenizeStoryContent(title: string, content: string): ParsedUnit[] {
+function tokenizeStoryContent(title: string, content: string, langCode = 'hk'): ParsedUnit[] {
   let effectiveContent = String(content || '').trim();
   const cleanTitle = String(title || '').replace(/\|/g, '').trim();
   if (cleanTitle && effectiveContent) {
@@ -130,7 +131,8 @@ ${effectiveContent}`;
     const trimmed = line.trim();
     if (!trimmed) return;
 
-    if (trimmed.includes('|')) {
+    const hasCustomSep = trimmed.includes('|') || (langCode !== 'en' && /\s/.test(trimmed));
+    if (hasCustomSep) {
       const isEnTitleOrLine = /^[A-Za-z0-9\s.,!?'"()\-—…:;]+$/.test(trimmed);
     const splitPattern = isEnTitleOrLine ? /\|/ : /[\|\s]+/;
     for (const rawChunk of trimmed.split(splitPattern)) {
@@ -148,14 +150,15 @@ ${effectiveContent}`;
     }
 
     const Segmenter = (Intl as any).Segmenter;
-    const rawChunks = trimmed.match(/[\u4e00-\u9fa5\u3400-\u4dbf]+|[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|[^\s]/g) || [];
+    const rawChunks = trimmed.match(/[\u4e00-\u9fa5\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ffー]+|[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|[^\s]/g) || [];
     for (const seg of rawChunks) {
       if (punctTest.test(seg)) {
         for (const ch of seg) units.push({ text: ch, isPunct: true });
       } else if (/^[A-Za-z0-9]/.test(seg) || typeof Segmenter !== 'function') {
         units.push({ text: seg, isPunct: false });
       } else {
-        const s = new Segmenter('zh-Hant', { granularity: 'word' });
+        const segLocale = langCode === 'ja' ? 'ja' : (langCode === 'cn' ? 'zh-Hans' : 'zh-Hant');
+        const s = new Segmenter(segLocale, { granularity: 'word' });
         for (const item of s.segment(seg)) {
           const w = String(item.segment || '').trim();
           if (w) units.push({ text: w, isPunct: false });
@@ -252,7 +255,7 @@ export async function POST(req: Request) {
         if (!rawContent) continue;
 
         const voice = voicesMap[langKey] || DEFAULT_VOICES[langKey] || DEFAULT_VOICES.hk;
-        const units = tokenizeStoryContent(loc.title, rawContent);
+        const units = tokenizeStoryContent(loc.title, rawContent, langKey);
         const audioFileName = loc.audioUrl || `${st.id}_${langKey}.mp3`;
         const exactFileName = loc.exactAudioUrl || `${st.id}_${langKey}_exact.mp3`;
         const normalMp3 = path.join(audioDir, audioFileName);

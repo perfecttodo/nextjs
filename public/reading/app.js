@@ -218,9 +218,8 @@ window.resolveVoiceBcp47 = function(vId) {
 };
 
 window.isNonChineseVoice = function(vId) {
-  if (!vId) return false;
-  const bcp = window.resolveVoiceBcp47(vId).toLowerCase();
-  return !bcp.startsWith('zh');
+  const id = String(vId || '').toLowerCase();
+  return id === 'en' || id === 'ja' || (!id.startsWith('hk') && !id.startsWith('tw') && !id.startsWith('cn') && !id.startsWith('zh'));
 };
 
 function isNonChineseVoice(vId) {
@@ -1257,7 +1256,7 @@ function getDisplayTitle(storyObj) {
   const vId = VOICE_PREFS[voiceIdx].id;
   const sId = SCRIPT_PREFS[scriptIdx].id;
   if (!storyObj.titles) return storyObj.title || '';
-  return isNonChineseVoice(vId) ? storyObj.titles.en : (storyObj.titles[sId] || storyObj.titles.hk);
+  return isNonChineseVoice(vId) ? (storyObj.titles[vId] || storyObj.titles.en || storyObj.titles.hk) : (storyObj.titles[sId] || storyObj.titles.hk);
 }
 
 
@@ -1268,7 +1267,7 @@ function getLevelTagText(lvl) {
   const sId = SCRIPT_PREFS.at(scriptIdx)?.id;
   const item = LEVEL_LABELS[Number(lvl)];
   if (!item) return `Lv.${lvl}`;
-  if (isNonChineseVoice(vId)) return item.en.replace(/^🌱\s*/, "");
+  if (isNonChineseVoice(vId)) return (item[vId] || item.en || item.hk || '').replace(/^🌱\s*/, "");
   return sId === "cn" ? item.cn : item.hk;
 }
 
