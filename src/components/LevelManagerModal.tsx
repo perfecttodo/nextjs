@@ -23,6 +23,7 @@ interface Props {
 export default function LevelManagerModal({ open, levels, onClose, onSaved, onTip }: Props) {
   const [genLevel, setGenLevel] = React.useState<number | null>(null);
   const [genBanner, setGenBanner] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const [pubLevel, setPubLevel] = React.useState<number | null>(null);
   const [lvNum, setLvNum] = useState(6);
   const [icon, setIcon] = useState("🌟");
   const [hk, setHk] = useState("");
@@ -58,8 +59,6 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
     await fetch("/api/reading/cms/levels", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...item, enabled: !item.enabled }) });
     await onSaved(); onTip(`${!item.enabled ? "🟢 已啟用" : "⚪ 已停用"} Lv.${item.level}`);
   };
-
-  const [pubLevel, setPubLevel] = React.useState<number | null>(null);
 
   const handlePublishLevelStories = async (lv: any) => {
     if (pubLevel !== null) return;
