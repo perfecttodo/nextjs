@@ -49,7 +49,8 @@ PluginManager.define('handwriting_practice', (() => {
     const groupAudioLookup = {};
     tokens.forEach(tk => {
       if (!tk || tk.isPunct || !tk.wordAudio) return;
-      const fileName = String(tk.wordAudio).split('/').pop().split('?')[0];
+      const rawWaPath = String(tk.wordAudio).split('?')[0];
+      const fileName = rawWaPath.includes('assets/words/') ? rawWaPath.split('assets/words/').pop() : rawWaPath.replace(/^\.\/|^\//, '');
       if (!fileName) return;
       const disp = String(tk[sKey] || tk.text || '').replace(/[^\u4e00-\u9fa5]/g, '');
       const raw = String(tk.text || '').replace(/[^\u4e00-\u9fa5]/g, '');

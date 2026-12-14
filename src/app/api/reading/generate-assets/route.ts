@@ -256,8 +256,10 @@ export async function POST(req: Request) {
 
         const voice = voicesMap[langKey] || DEFAULT_VOICES[langKey] || DEFAULT_VOICES.hk;
         const units = tokenizeStoryContent(loc.title, rawContent, langKey);
-        const audioFileName = loc.audioUrl || `${st.id}_${langKey}.mp3`;
-        const exactFileName = loc.exactAudioUrl || `${st.id}_${langKey}_exact.mp3`;
+        const rawAudioUrl = (loc.audioUrl || '').replace(/^\/?reading\/assets\/audio\//, '');
+        const rawExactUrl = (loc.exactAudioUrl || '').replace(/^\/?reading\/assets\/audio\//, '');
+        const audioFileName = rawAudioUrl || `${langKey}/${st.id}.mp3`;
+        const exactFileName = rawExactUrl || `${langKey}/${st.id}_exact.mp3`;
         const normalMp3 = path.join(audioDir, audioFileName);
         const exactMp3 = path.join(audioDir, exactFileName);
         const isZh = ['hk', 'tw', 'cn'].includes(langKey);
