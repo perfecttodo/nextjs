@@ -350,7 +350,9 @@ ${cleanFullText}`;
           speakWord = applyPronunciationRules(speakWord, langKey, loc.pronunciationMap);
 
           const h = calcVoiceWordHash(voice, speakWord);
-          const wMp3 = path.join(wordsDir, `${h}.mp3`);
+          const langWordsDir = path.join(wordsDir, langKey);
+          fs.mkdirSync(langWordsDir, { recursive: true });
+          const wMp3 = path.join(langWordsDir, `${h}.mp3`);
           if (mode === 'all' || !fs.existsSync(wMp3) || fs.statSync(wMp3).size <= 100) {
             lastEngine = await synthesizeMp3(speakWord, langKey, wMp3, 0.9, voice, engine);
             generatedWordCount++;
