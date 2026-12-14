@@ -128,7 +128,7 @@ PluginManager.define('handwriting_practice', (() => {
     if (Object.keys(audioMap).length > 0) {
       params.set('audio', JSON.stringify(audioMap));
     }
-    const iframeUrl = `/word/index.html?${params.toString()}`;
+    const iframeUrl = `../word/index.html?${params.toString()}`;
     let modal = document.getElementById(MODAL_ID);
     if (!modal) {
       modal = document.createElement('div');

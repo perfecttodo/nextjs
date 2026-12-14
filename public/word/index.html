@@ -276,7 +276,7 @@
       if (!customUrl && targetText === curGroup && state.audioBase) {
         customUrl = resolveAudioUrl(encodeURIComponent(curGroup) + ".mp3");
       }
-      const url = customUrl || ("/word/data/sound/" + state.soundFolder + "/" + encodeURIComponent(targetText) + ".mp3");
+      const url = customUrl || ("../word/data/sound/" + state.soundFolder + "/" + encodeURIComponent(targetText) + ".mp3");
       let finished = false;
       const done = () => { if (!finished) { finished = true; if (onComplete) onComplete(); } };
       sharedAudio.onended = done;
@@ -413,7 +413,7 @@
           const hex = c.charCodeAt(0).toString(16).toUpperCase();
           let cdata = null;
           try {
-            const res = await fetch("/word/data/api/stroke/" + hex + ".json");
+            const res = await fetch("../word/data/api/stroke/" + hex + ".json");
             if (res.ok) cdata = await res.json();
           } catch {}
           if (!cdata) cdata = await fetchOpenSourceStrokeData(c);
