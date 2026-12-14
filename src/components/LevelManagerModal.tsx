@@ -61,32 +61,34 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
 
   const handleForceGenerateLevel = async (lv: any) => {
     if (genLevel !== null) return;
-    const lvName = lv.titles?.hk || `Lv.${lv.level}`;
-    if (!window.confirm(`確定要強制重新生成「${lvName} (Level ${lv.level})」所屬故事的音頻與靜態 JSON 嗎？（不會改動其他 Level）`)) return;
+    const targetLevel = Number(lv.level);
+    if (!Number.isFinite(targetLevel) || targetLevel <= 0) return;
 
-    setGenLevel(lv.level);
-    setGenBanner({ ok: true, text: `⏳ 正在篩選並強制生成 Level ${lv.level}（${lvName}）的音頻與 JSON，請稍候...` });
+    const lvName = lv.titles?.hk || `Lv.${targetLevel}`;
+    if (!window.confirm(`確定要強制重新生成「${lvName} (Level ${targetLevel})」所屬故事的音頻與靜態 JSON 嗎？（僅處理 Level ${targetLevel}）`)) return;
+
+    setGenLevel(targetLevel);
+    setGenBanner({ ok: true, text: `⏳ 正在篩選並強制生成 Level ${targetLevel}（${lvName}）的音頻與 JSON，請稍候...` });
 
     try {
-      const listRes = await fetch(`/api/reading/cms/stories?level=${lv.level}`);
+      const listRes = await fetch(`/api/reading/cms/stories?level=${targetLevel}`);
       const listData = await listRes.json().catch(() => ({}));
       const rawList = Array.isArray(listData)
         ? listData
         : (Array.isArray(listData.stories) ? listData.stories : (Array.isArray(listData.items) ? listData.items : (Array.isArray(listData.data) ? listData.data : [])));
 
-      // 雙重過濾：確保只取屬於當前 lv.level 的 storyIds，絕不波及其他 Level
       const storyIds = rawList
-        .filter((st: any) => st && st.id && (st.level === undefined || Number(st.level) === Number(lv.level)))
+        .filter((st: any) => st && st.id && Number(st.level) === targetLevel)
         .map((st: any) => String(st.id));
 
       if (storyIds.length === 0) {
-        throw new Error(`未找到 Level ${lv.level} 下的任何故事，已中止生成以保護其他 Level。`);
+        throw new Error(`Level ${targetLevel} 目前沒有可生成的故事，已中止操作以保護其他等級。`);
       }
 
       const genRes = await fetch("/api/reading/generate-assets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storyIds, force: true })
+        body: JSON.stringify({ storyIds, level: targetLevel, force: true })
       });
       const genData = await genRes.json().catch(() => ({}));
 
@@ -96,12 +98,12 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
 
       setGenBanner({
         ok: true,
-        text: `✅ 僅針對 Level ${lv.level}（${lvName}）完成強制生成！共更新 ${storyIds.length} 篇故事（${storyIds.join(", ")}）的音頻與 JSON。`
+        text: `✅ 僅針對 Level ${targetLevel}（${lvName}）完成強制生成！共處理 ${storyIds.length} 篇（${storyIds.join(", ")}），新生成 ${genData.generatedAudioCount ?? 0} 個音頻。`
       });
     } catch (err: any) {
       setGenBanner({
         ok: false,
-        text: `❌ Level ${lv.level} 生成失敗：${err?.message || "請稍後重試"}`
+        text: `❌ Level ${targetLevel} 生成失敗：${err?.message || "請稍後重試"}`
       });
     } finally {
       setGenLevel(null);
