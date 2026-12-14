@@ -2150,13 +2150,32 @@ if (typeof PluginManager !== 'undefined') {
     if (!comboBtn || !vBtn || !sBtn) return;
     const vText = (vBtn.textContent || '🗣️ 粵語').trim();
     const sRaw = (sBtn.textContent || '🔤 港澳繁').replace(/^🔤\s*/, '').trim();
-    const isEn = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id));
-    comboBtn.textContent = isEn ? `${vText} ▾` : `${vText} · ${sRaw} ▾`;
+    const isNonZh = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' && isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id));
+    comboBtn.textContent = isNonZh ? `${vText} ▾` : `${vText} · ${sRaw} ▾`;
   }
 
   function closePopover() {
     document.getElementById('pref-combined-popover')?.remove();
     document.getElementById('pref-combined-backdrop')?.remove();
+  }
+
+  function previewVoiceSample(vId) {
+    try {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const samples = {
+          hk: '你好，一齊嚟睇故事啦！',
+          tw: '你好，一起來看故事吧！',
+          cn: '你好，一起来看故事吧！',
+          en: 'Hello! Let us read a story together!',
+          ja: 'こんにちは！いっしょにお話を読みましょう！'
+        };
+        const u = new SpeechSynthesisUtterance(samples[vId] || samples.hk);
+        u.lang = vId === 'ja' ? 'ja-JP' : (vId === 'en' ? 'en-US' : (vId === 'cn' ? 'zh-CN' : (vId === 'tw' ? 'zh-TW' : 'zh-HK')));
+        u.rate = 0.95;
+        window.speechSynthesis.speak(u);
+      }
+    } catch {}
   }
 
   function openPopover(anchorBtn) {
@@ -2166,10 +2185,10 @@ if (typeof PluginManager !== 'undefined') {
     }
     const pop = document.createElement('div');
     pop.id = 'pref-combined-popover';
-    pop.style.cssText = 'position:fixed;z-index:10500;background:#FFFDF7;border:2px solid #DDD6FE;border-radius:18px;box-shadow:0 12px 32px rgba(91,33,182,0.18);padding:12px;width:270px;max-width:92vw;';
+    pop.style.cssText = 'position:fixed;z-index:10500;background:#FFFDF7;border:2px solid #DDD6FE;border-radius:18px;box-shadow:0 14px 36px rgba(91,33,182,0.20);padding:13px;width:292px;max-width:92vw;';
 
     const rect = anchorBtn.getBoundingClientRect();
-    const topPos = Math.min(window.innerHeight - 230, rect.bottom + 8);
+    const topPos = Math.min(window.innerHeight - 250, rect.bottom + 8);
     const rightPos = Math.max(12, window.innerWidth - rect.right);
     pop.style.top = topPos + 'px';
     pop.style.right = rightPos + 'px';
@@ -2180,24 +2199,42 @@ if (typeof PluginManager !== 'undefined') {
     const scripts = typeof SCRIPT_PREFS !== 'undefined' ? SCRIPT_PREFS : [
       { id: 'hk', label: '🔤 港澳繁' }, { id: 'tw', label: '🔤 台灣繁' }, { id: 'cn', label: '🔤 簡體' }
     ];
-    const isEn = voices[curVIdx]?.id === 'en';
+    const curVoiceObj = voices.at(curVIdx) || voices[0];
+    const curVId = curVoiceObj?.id || 'hk';
+    const isNonZh = isNonChineseVoice(curVId);
 
+    const voiceTitle = curVId === 'ja' ? '🗣️ 音声を選択' : (curVId === 'en' ? '🗣️ Select Voice' : '🗣️ 選擇朗讀語音');
+    const scriptTitle = curVId === 'cn' ? '🔤 选择显示字体' : '🔤 選擇顯示字體';
+    const previewLabel = curVId === 'ja' ? '🔊 音声テスト' : (curVId === 'en' ? '🔊 Test Voice' : '🔊 試聽當前語音');
+
+    const isFive = voices.length === 5;
     const vBtnsHtml = voices.map((v, idx) => {
       const active = idx === curVIdx;
-      return `<button type="button" data-comb-v="${idx}" style="padding:7px 8px;border-radius:11px;border:1.5px solid ${active ? '#7C3AED' : '#E2E8F0'};background:${active ? '#7C3AED' : '#FFFFFF'};color:${active ? '#FFFFFF' : '#334155'};font-size:13px;font-weight:800;cursor:pointer;">${v.label}</button>`;
+      const spanStyle = isFive ? (idx < 3 ? 'grid-column:span 2;' : 'grid-column:span 3;') : '';
+      return `<button type="button" data-comb-v="${idx}" style="${spanStyle}padding:8px 6px;border-radius:11px;border:1.5px solid ${active ? '#7C3AED' : '#E2E8F0'};background:${active ? '#7C3AED' : '#FFFFFF'};color:${active ? '#FFFFFF' : '#334155'};font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:${active ? '0 3px 8px rgba(124,58,237,0.25)' : 'none'};">${v.label}</button>`;
     }).join('');
 
     const sBtnsHtml = scripts.map((s, idx) => {
       const active = idx === curSIdx;
       const lbl = s.label.replace(/^🔤\s*/, '');
-      return `<button type="button" data-comb-s="${idx}" style="flex:1;padding:7px 6px;border-radius:11px;border:1.5px solid ${active ? '#0EA5E9' : '#E2E8F0'};background:${active ? '#0284C7' : '#FFFFFF'};color:${active ? '#FFFFFF' : '#334155'};font-size:13px;font-weight:800;cursor:pointer;">${lbl}</button>`;
+      return `<button type="button" data-comb-s="${idx}" style="flex:1;padding:7px 6px;border-radius:11px;border:1.5px solid ${active ? '#0EA5E9' : '#E2E8F0'};background:${active ? '#0284C7' : '#FFFFFF'};color:${active ? '#FFFFFF' : '#334155'};font-size:13px;font-weight:800;cursor:pointer;box-shadow:${active ? '0 3px 8px rgba(2,132,199,0.22)' : 'none'};">${lbl}</button>`;
     }).join('');
 
+    const gridCols = isFive ? 'repeat(6, 1fr)' : '1fr 1fr';
+    const nativeNote = curVId === 'ja'
+      ? '✨ 日本語モード（漢字とかなで自動表示）'
+      : (curVId === 'en' ? '✨ English native text mode' : `✨ ${curVoiceObj?.label || ''} native mode`);
+
     pop.innerHTML = `
-      <div style="font-size:11px;font-weight:800;color:#6D28D9;margin-bottom:6px;">🗣️ 選擇朗讀語音</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:${isEn ? '0' : '10px'};">${vBtnsHtml}</div>
-      ${isEn ? '' : `
-        <div style="font-size:11px;font-weight:800;color:#0369A1;margin-bottom:6px;border-top:1px dashed #E2E8F0;padding-top:8px;">🔤 選擇顯示字體</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+        <span style="font-size:12px;font-weight:900;color:#6D28D9;">${voiceTitle}</span>
+        <button type="button" id="comb-btn-preview" style="padding:3px 9px;border-radius:99px;border:1px solid #C4B5FD;background:#F5F3FF;color:#6D28D9;font-size:11px;font-weight:800;cursor:pointer;">${previewLabel}</button>
+      </div>
+      <div style="display:grid;grid-template-columns:${gridCols};gap:6px;margin-bottom:10px;">${vBtnsHtml}</div>
+      ${isNonZh ? `
+        <div style="font-size:11px;font-weight:700;color:#64748B;background:#F1F5F9;border-radius:9px;padding:6px 8px;text-align:center;">${nativeNote}</div>
+      ` : `
+        <div style="font-size:12px;font-weight:900;color:#0369A1;margin-bottom:6px;border-top:1px dashed #E2E8F0;padding-top:8px;">${scriptTitle}</div>
         <div style="display:flex;gap:6px;">${sBtnsHtml}</div>
       `}
     `;
@@ -2209,29 +2246,40 @@ if (typeof PluginManager !== 'undefined') {
     document.body.appendChild(backdrop);
     document.body.appendChild(pop);
 
+    const prevBtn = pop.querySelector('#comb-btn-preview');
+    if (prevBtn) prevBtn.onclick = (ev) => { ev.stopPropagation(); previewVoiceSample(curVId); };
+
     pop.querySelectorAll('[data-comb-v]').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const targetIdx = Number(btn.dataset.combV);
-        const vBtn = document.getElementById('btn-pref-voice');
-        if (typeof voiceIdx !== 'undefined' && vBtn) {
-          const total = voices.length;
-          const steps = (targetIdx - voiceIdx + total) % total;
-          for (let i = 0; i < steps; i++) vBtn.click();
+        const targetObj = voices[targetIdx];
+        if (targetObj && targetIdx !== voiceIdx) {
+          if (typeof setVoiceById === 'function') {
+            await setVoiceById(targetObj.id);
+          } else {
+            voiceIdx = (targetIdx - 1 + voices.length) % voices.length;
+            document.getElementById('btn-pref-voice')?.click();
+          }
         }
         syncCombinedLabel();
         closePopover();
-        setTimeout(() => { const cb = document.getElementById('btn-pref-combined'); if (cb) openPopover(cb); }, 30);
+        if (!isNonChineseVoice(targetObj?.id)) {
+          setTimeout(() => { const cb = document.getElementById('btn-pref-combined'); if (cb) openPopover(cb); }, 30);
+        }
       };
     });
 
     pop.querySelectorAll('[data-comb-s]').forEach(btn => {
       btn.onclick = () => {
         const targetIdx = Number(btn.dataset.combS);
-        const sBtn = document.getElementById('btn-pref-script');
-        if (typeof scriptIdx !== 'undefined' && sBtn) {
-          const total = scripts.length;
-          const steps = (targetIdx - scriptIdx + total) % total;
-          for (let i = 0; i < steps; i++) sBtn.click();
+        const targetS = scripts[targetIdx];
+        if (targetS && targetIdx !== scriptIdx) {
+          if (typeof setScriptById === 'function') {
+            setScriptById(targetS.id);
+          } else {
+            scriptIdx = (targetIdx - 1 + scripts.length) % scripts.length;
+            document.getElementById('btn-pref-script')?.click();
+          }
         }
         syncCombinedLabel();
         closePopover();
