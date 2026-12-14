@@ -17,9 +17,10 @@ PluginManager.define('quiz_fill_blank', (() => {
   function getLang() {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    if (vId === 'ja') return 'ja';
     return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
   }
-  const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
+  const t = (hk, cn, en, ja) => { const l = getLang(); if (l === 'ja') return ja || en || hk; return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
   function getQuizDifficulty() {
     return localStorage.getItem(DIFF_KEY) || 'normal';
@@ -374,7 +375,7 @@ PluginManager.define('quiz_fill_blank', (() => {
       pluginId: 'quiz_fill_blank',
       order: 10,
       icon: '🔤',
-      labels: { hk: '詞彙填空', cn: '词汇填空', en: 'Fill-in' },
+      labels: { hk: '詞彙填空', cn: '词汇填空', en: 'Fill-in' , ja: 'ことば穴埋め' },
       isInProgress: () => active && !submitted && Array.isArray(slots) && slots.some(s => s.userVal !== null && s.userVal !== ''),
       start: () => { if (!active) startQuiz(); else renderDockPanel(); },
       stop: () => { if (active) exitQuiz(); }

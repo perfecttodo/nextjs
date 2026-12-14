@@ -69,6 +69,7 @@ PluginManager.define('daily_reward', (() => {
   const getLang = () => {
     const vId = getCurVoiceId();
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    if (vId === 'ja') return 'ja';
     return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
   };
 

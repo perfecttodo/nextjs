@@ -22,9 +22,10 @@ PluginManager.define('quiz_audio_match', (() => {
   function getLang() {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    if (vId === 'ja') return 'ja';
     return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
   }
-  const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
+  const t = (hk, cn, en, ja) => { const l = getLang(); if (l === 'ja') return ja || en || hk; return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
   function extractPoolFromStory() {
     const cur = window.currentStory || (typeof currentStory !== 'undefined' ? currentStory : null);
@@ -215,7 +216,7 @@ PluginManager.define('quiz_audio_match', (() => {
       pluginId: 'quiz_audio_match',
       order: 30,
       icon: '🎧',
-      labels: { hk: '聽音辨字詞', cn: '听音辨字词', en: 'Audio Match' },
+      labels: { hk: '聽音辨字詞', cn: '听音辨字词', en: 'Audio Match' , ja: '聞き取りクイズ' },
       isAvailable: () => extractPoolFromStory().length >= 2,
       isInProgress: () => qamInProgress,
       start: (ctx) => startAudioMatch(ctx),
