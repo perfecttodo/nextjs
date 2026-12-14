@@ -1,174 +1,173 @@
-const I18N_DICT = {
-  zh_hant: {
-    appTitle: '📚 快樂小讀者',
-    guideBtn: '❓ 指南', guideTitle: '📚 關於快樂小讀者', guideBtnStart: '✅ 開始閱讀', recLibrary: '🗂️ 錄音庫',
-    back: '⬅️ 返回',
-    settings: '⚙️ 設定',
-    tapJumpOff: '👆 點哪讀哪',
-    tapJumpOn: '👆 點哪讀哪(開)',
-    listen: '聽故事',
-    pause: '⏸️ 暫停',
-    readAlong: '🎤 自己讀',
-    finishRead: '⏹️ 完成朗讀',
-    settingsTitle: '⚙️ 閱讀與語音設定',
-    done: '完成',
-    lblVoice: '🗣️ 朗讀語音',
-    lblScript: '🔤 顯示字形',
-    lblFontSize: '🔠 字詞大小',
-    lblSpeed: '🐇 朗讀語速',
-    lblMode: '🎵 朗讀節奏',
-    lblRepeat: '🔁 循環播放',
-    lblReadMode: '🎤 自己讀方式',
-    lblSoundFx: '🔊 按鍵音效',
-    lblWatermark: '🏷️ 來源浮水印',
-    sfxOn: '🔊 開啟',
-    sfxOff: '🔇 關閉',
-    lblParentPlay: '👨‍👩‍👧 切換家庭錄音',
-    lblParentRec: '🎙️ 父母陪讀錄音',
-    startRec: '🎙️ 開始錄製',
-    stopRec: '⏹️ 停止錄音',
-    modeExact: '🔤 逐字慢讀',
-    modeFluent: '🌊 自然連讀',
-    repNone: '⏹️ 單篇',
-    repSingle: '🔂 單篇循環',
-    repList: '🔁 連續循環',
-    repRandom: '🔀 隨機循環',
-    readTimed: '⏱️ 提詞跟讀',
-    readSpeech: '🗣️ 識別跟讀',
-    kidRecTitle: '🎧 寶寶剛才的朗讀錄音',
-    close: '✖️ 關閉',
-    loopPlay: '🔁 循環播放',
-    loopOn: '🔁 循環開啟中',
-    saveToSys: '✅ 保存到系統',
-    savedToSys: '🎉 已保存至系統',
-    download: '⬇️ 下載',
-    previewTitle: '🎧 試聽父母陪讀錄音',
-    previewDesc: '請先點擊播放試聽，確認清楚後再保存：',
-    previewLabel: '錄音標籤（方便區分爸爸/媽媽）：',
-    defaultMom: '媽媽的聲音',
-    discardRec: '🗑️ 放棄重錄',
-    confirmSave: '✅ 確認保存',
-    managerTitle: '🗂️ 家庭錄音管理庫（父母 & 寶寶）',
-    parentVoiceBtn: '👨‍👩‍👧 陪讀聲',
-    parentVoiceOn: '(開)'
-  },
-  zh_hans: {
-    appTitle: '📚 快乐小读者',
-    guideBtn: '❓ 指南', guideTitle: '📚 关于快乐小读者', guideBtnStart: '✅ 开始阅读', recLibrary: '🗂️ 录音库',
-    back: '⬅️ 返回',
-    settings: '⚙️ 设置',
-    tapJumpOff: '👆 点哪读哪',
-    tapJumpOn: '👆 点哪读哪(开)',
-    listen: '听故事',
-    pause: '⏸️ 暂停',
-    readAlong: '🎤 自己读',
-    finishRead: '⏹️ 完成朗读',
-    settingsTitle: '⚙️ 阅读与语音设置',
-    done: '完成',
-    lblVoice: '🗣️ 朗读语音',
-    lblScript: '🔤 显示字形',
-    lblFontSize: '🔠 字词大小',
-    lblSpeed: '🐇 朗读语速',
-    lblMode: '🎵 朗读节奏',
-    lblRepeat: '🔁 循环播放',
-    lblReadMode: '🎤 自己读方式',
-    lblSoundFx: '🔊 按键音效',
-    lblWatermark: '🏷️ 来源水印',
-    sfxOn: '🔊 开启',
-    sfxOff: '🔇 关闭',
-    lblParentPlay: '👨‍👩‍👧 切换家庭录音',
-    lblParentRec: '🎙️ 父母陪读录音',
-    startRec: '🎙️ 开始录制',
-    stopRec: '⏹️ 停止录音',
-    modeExact: '🔤 逐字慢读',
-    modeFluent: '🌊 自然連讀',
-    repNone: '⏹️ 单篇',
-    repSingle: '🔂 单篇循环',
-    repList: '🔁 连续循环',
-    repRandom: '🔀 随机循环',
-    readTimed: '⏱️ 提词跟读',
-    readSpeech: '🗣️ 识别跟读',
-    kidRecTitle: '🎧 宝宝刚才的朗读录音',
-    close: '✖️ 关闭',
-    loopPlay: '🔁 循环播放',
-    loopOn: '🔁 循环开启中',
-    saveToSys: '✅ 保存到系统',
-    savedToSys: '🎉 已保存至系统',
-    download: '⬇️ 下载',
-    previewTitle: '🎧 试听父母陪读录音',
-    previewDesc: '请先点击播放试听，确认清楚后再保存：',
-    previewLabel: '录音标签（方便区分爸爸/妈妈）：',
-    defaultMom: '妈妈的声音',
-    discardRec: '🗑️ 放弃重录',
-    confirmSave: '✅ 确认保存',
-    managerTitle: '🗂️ 家庭录音管理库（父母 & 宝宝）',
-    parentVoiceBtn: '👨‍👩‍👧 陪读声',
-    parentVoiceOn: '(开)'
-  },
-  en: {
-    appTitle: '📚 Happy Reader',
-    guideBtn: '❓ Guide', guideTitle: '📚 About Happy Reader', guideBtnStart: '✅ Start Reading', recLibrary: '🗂️ Recordings',
-    back: '⬅️ Back',
-    settings: '⚙️ Settings',
-    tapJumpOff: '👆 Tap to Read',
-    tapJumpOn: '👆 Tap Read (ON)',
-    listen: 'Listen',
-    pause: '⏸️ Pause',
-    readAlong: '🎤 Read Along',
-    finishRead: '⏹️ Finish',
-    settingsTitle: '⚙️ Reading Settings',
-    done: 'Done',
-    lblVoice: '🗣️ Voice',
-    lblScript: '🔤 Chinese Script',
-    lblFontSize: '🔠 Text Size',
-    lblSpeed: '🐇 Speed',
-    lblMode: '🎵 Pacing',
-    lblRepeat: '🔁 Repeat',
-    lblReadMode: '🎤 Read-Along Mode',
-    lblSoundFx: '🔊 Sound FX',
-    lblWatermark: '🏷️ Source Watermark',
-    sfxOn: '🔊 ON',
-    sfxOff: '🔇 OFF',
-    lblParentPlay: '👨‍👩‍👧 Family Voice',
-    lblParentRec: '🎙️ Parent Record',
-    startRec: '🎙️ Start Record',
-    stopRec: '⏹️ Stop',
-    modeExact: '🔤 Word-by-Word',
-    modeFluent: '🌊 Natural Flow',
-    repNone: '⏹️ Play Once',
-    repSingle: '🔂 Loop Story',
-    repList: '🔁 Loop All',
-    repRandom: '🔀 Shuffle Loop',
-    readTimed: '⏱️ Guided Pace',
-    readSpeech: '🗣️ Voice Track',
-    kidRecTitle: '🎧 Your Recording',
-    close: '✖️ Close',
-    loopPlay: '🔁 Loop Audio',
-    loopOn: '🔁 Looping',
-    saveToSys: '✅ Save',
-    savedToSys: '🎉 Saved',
-    download: '⬇️ Download',
-    previewTitle: '🎧 Preview Recording',
-    previewDesc: 'Listen to your recording before saving:',
-    previewLabel: 'Label (e.g., Mom / Dad):',
-    defaultMom: "Mom's Voice",
-    discardRec: '🗑️ Discard',
-    confirmSave: '✅ Save',
-    managerTitle: '🗂️ Saved Recordings',
-    parentVoiceBtn: '👨‍👩‍👧 Family',
-    parentVoiceOn: '(ON)'
+(function() {
+  'use strict';
+
+  function getUiLangKey(voiceId, scriptId) {
+    const v = String(voiceId || '').toLowerCase();
+    const s = String(scriptId || '').toLowerCase();
+    if (v === 'ja' || v.startsWith('ja-')) return 'ja';
+    if (v === 'en' || v.startsWith('en-')) return 'en';
+    if (window.isNonChineseVoice && window.isNonChineseVoice(v)) {
+      return UI_STRINGS[v] ? v : 'en';
+    }
+    return s === 'cn' ? 'zh_hans' : 'zh_hant';
   }
-};
+  window.getUiLangKey = getUiLangKey;
 
-function getUiLangKey(voiceId, scriptId) {
-  if (voiceId === 'en') return 'en';
-  if (scriptId === 'cn') return 'zh_hans';
-  return 'zh_hant';
-}
+  const UI_STRINGS = {
+    zh_hant: {
+      appTitle: '📚 兒童有聲繪本',
+      voiceAndScript: '🗣️ 朗讀語音與字形',
+      lblFontSize: '🔤 字體大小',
+      soundOn: '🔊 音效開',
+      soundOff: '🔇 音效關',
+      exactMode: '🔤 逐字慢讀',
+      naturalMode: '🌊 自然連讀',
+      discardRec: '🗑️ 捨棄重錄',
+      confirmSave: '✅ 確認儲存',
+      managerTitle: '🎙️ 錄音管理庫',
+      done: '完成',
+      back: '⬅️ 返回',
+      play: '▶️ 播放',
+      pause: '⏸️ 暫停',
+      record: '🎙️ 錄音',
+      quiz: '📝 測驗',
+      settings: '⚙️ 設定',
+      listenSentence: '🔊 朗讀本輪完整句子',
+      stopListen: '⏹️ 停止朗讀',
+      orderedQuizTitle: '🎯 順序詞彙闖關',
+      titleChallenge: '🏷️ 故事標題順序挑戰',
+      storySentence: '📖 故事正文句子',
+      autoMode: '⚡自動',
+      manualMode: '👆手動',
+      clearBtn: '↩️ 清空重填',
+      submitBtn: '✅ 提交檢查',
+      retryBtn: '🔄 重新測試（隨機換詞）',
+      nextRoundBtn: '➡️ 立即進入第 {next}/{total} 輪',
+      completeQuizBtn: '🏆 全篇過關領獎繼續',
+      closeBtn: '關閉'
+    },
+    zh_hans: {
+      appTitle: '📚 儿童有声绘本',
+      voiceAndScript: '🗣️ 朗读语音与字形',
+      lblFontSize: '🔤 字体大小',
+      soundOn: '🔊 音效开',
+      soundOff: '🔇 音效关',
+      exactMode: '🔤 逐字慢读',
+      naturalMode: '🌊 自然连读',
+      discardRec: '🗑️ 舍弃重录',
+      confirmSave: '✅ 确认保存',
+      managerTitle: '🎙️ 录音管理库',
+      done: '完成',
+      back: '⬅️ 返回',
+      play: '▶️ 播放',
+      pause: '⏸️ 暂停',
+      record: '🎙️ 录音',
+      quiz: '📝 测验',
+      settings: '⚙️ 设置',
+      listenSentence: '🔊 朗读本轮完整句子',
+      stopListen: '⏹️ 停止朗读',
+      orderedQuizTitle: '🎯 顺序词汇闯关',
+      titleChallenge: '🏷️ 故事标题顺序挑战',
+      storySentence: '📖 故事正文句子',
+      autoMode: '⚡自动',
+      manualMode: '👆手动',
+      clearBtn: '↩️ 清空重填',
+      submitBtn: '✅ 提交检查',
+      retryBtn: '🔄 重新测试（随机换词）',
+      nextRoundBtn: '➡️ 立即进入第 {next}/{total} 轮',
+      completeQuizBtn: '🏆 全篇过关领奖继续',
+      closeBtn: '关闭'
+    },
+    en: {
+      appTitle: '📚 Kids Audio Stories',
+      voiceAndScript: '🗣️ Voice & Script',
+      lblFontSize: '🔤 Font Size',
+      soundOn: '🔊 SFX On',
+      soundOff: '🔇 SFX Off',
+      exactMode: '🔤 Word by Word',
+      naturalMode: '🌊 Natural Flow',
+      discardRec: '🗑️ Discard',
+      confirmSave: '✅ Save',
+      managerTitle: '🎙️ Recording Library',
+      done: 'Done',
+      back: '⬅️ Back',
+      play: '▶️ Play',
+      pause: '⏸️ Pause',
+      record: '🎙️ Record',
+      quiz: '📝 Quiz',
+      settings: '⚙️ Settings',
+      listenSentence: '🔊 Listen Sentence',
+      stopListen: '⏹️ Stop',
+      orderedQuizTitle: '🎯 Ordered Word Fill',
+      titleChallenge: '🏷️ Title Challenge',
+      storySentence: '📖 Story Sentence',
+      autoMode: '⚡Auto',
+      manualMode: '👆Manual',
+      clearBtn: '↩️ Clear',
+      submitBtn: '✅ Submit',
+      retryBtn: '🔄 Retry Round',
+      nextRoundBtn: '➡️ Next Round ({next}/{total})',
+      completeQuizBtn: '🏆 Complete Story Quiz',
+      closeBtn: 'Close'
+    },
+    ja: {
+      appTitle: '📚 こども音声絵本',
+      voiceAndScript: '🗣️ 音声と言語の切り替え',
+      lblFontSize: '🔤 文字サイズ',
+      soundOn: '🔊 効果音オン',
+      soundOff: '🔇 効果音オフ',
+      exactMode: '🔤 一語ずつゆっくり',
+      naturalMode: '🌊 自然な朗読',
+      discardRec: '🗑️ やり直す',
+      confirmSave: '✅ 保存する',
+      managerTitle: '🎙️ 録音ライブラリ',
+      done: '完了',
+      back: '⬅️ もどる',
+      play: '▶️ 再生',
+      pause: '⏸️ 一時停止',
+      record: '🎙️ 録音',
+      quiz: '📝 クイズ',
+      settings: '⚙️ 設定',
+      listenSentence: '🔊 この文を聞く',
+      stopListen: '⏹️ 停止',
+      orderedQuizTitle: '🎯 順番ことばチャレンジ',
+      titleChallenge: '🏷️ タイトル順番チャレンジ',
+      storySentence: '📖 お話の文',
+      autoMode: '⚡自動',
+      manualMode: '👆手動',
+      clearBtn: '↩️ やり直す',
+      submitBtn: '✅ 答え合わせ',
+      retryBtn: '🔄 もう一度挑戦',
+      nextRoundBtn: '➡️ 次のラウンドへ ({next}/{total})',
+      completeQuizBtn: '🏆 全問クリア！次へ進む',
+      closeBtn: '閉じる'
+    }
+  };
 
-function tUI(key) {
-  const vId = (VOICE_PREFS.at(voiceIdx) || VOICE_PREFS[0] || { id: 'hk' }).id;
-  const sId = SCRIPT_PREFS.at(scriptIdx).id;
-  const langKey = getUiLangKey(vId, sId);
-  return (I18N_DICT[langKey] && I18N_DICT[langKey][key]) || I18N_DICT.zh_hant[key] || key;
-}
+  function getActiveLangKey() {
+    const vId = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined')
+      ? (VOICE_PREFS.at(voiceIdx)?.id || 'hk')
+      : (localStorage.getItem('reading_voiceId') || 'hk');
+    const sId = (typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined')
+      ? (SCRIPT_PREFS.at(scriptIdx)?.id || 'hk')
+      : 'hk';
+    return getUiLangKey(vId, sId);
+  }
+
+  function tUI(key, params) {
+    const lk = getActiveLangKey();
+    const pack = UI_STRINGS[lk] || UI_STRINGS.zh_hant;
+    let str = pack[key] !== undefined ? pack[key] : (UI_STRINGS.en[key] !== undefined ? UI_STRINGS.en[key] : (UI_STRINGS.zh_hant[key] || key));
+    if (params && typeof params === 'object') {
+      for (const [k, v] of Object.entries(params)) {
+        str = str.split('{' + k + '}').join(String(v));
+      }
+    }
+    return str;
+  }
+
+  window.UI_STRINGS = UI_STRINGS;
+  window.tUI = tUI;
+  window.tI18n = tUI;
+  window.ReadingI18n = { UI_STRINGS, getUiLangKey, getActiveLang: getActiveLangKey, t: tUI };
+})();

@@ -1,3 +1,4 @@
+if (typeof window.tUI !== 'function') { window.tUI = function(k) { return (window.tI18n ? window.tI18n(k) : k); }; }
 window.APP_BASE = (() => {
   try { return new URL('./', window.location.href).pathname; } catch { return './'; }
 })();
@@ -219,6 +220,12 @@ window.resolveVoiceBcp47 = function(vId) {
 
 window.isNonChineseVoice = function(vId) {
   const id = String(vId || '').toLowerCase();
+  if (typeof VOICE_PREFS !== 'undefined' && Array.isArray(VOICE_PREFS)) {
+    const found = VOICE_PREFS.find(v => String(v.id || '').toLowerCase() === id);
+    if (found && typeof found.hasScriptVariants === 'boolean') {
+      return !found.hasScriptVariants;
+    }
+  }
   return id === 'en' || id === 'ja' || (!id.startsWith('hk') && !id.startsWith('tw') && !id.startsWith('cn') && !id.startsWith('zh'));
 };
 
@@ -776,7 +783,7 @@ if (typeof PluginManager !== 'undefined') {
     PluginManager.registerMeta({ id: 'quiz_audio_match', parentPlugin: 'quiz_exam', defaultEnabled: true, src: './plugins/quiz_audio_match.js?v=1797134143', titles: { hk: '🎧 聽音辨字詞測驗', tw: '🎧 聽音辨字詞測驗', cn: '🎧 听音辨字词测验', en: '🎧 Audio Word Match' }, descs: { hk: '測驗子插件：聆聽標準讀音並從四個故事字詞中選出正確答案', tw: '測驗子插件：聆聽標準讀音並從四個故事字詞中選出正確答案', cn: '测验子插件：聆听标准读音并从四个故事字词中选出正确答案', en: 'Quiz Sub-Plugin: listen and match the spoken word' } });
   PluginManager.registerMeta({ id: 'quiz_exam', defaultEnabled: true, src: './plugins/quiz_exam.js?v=1797130314', titles: { hk: '📝 故事綜合測驗（總控）', tw: '📝 故事綜合測驗（總控）', cn: '📝 故事综合测验（总控）', en: '📝 Story Quiz Hub (Master)' }, descs: { hk: '開啟閱讀後的綜合測驗關卡，統一管理下方各項測驗子插件與成績記錄', tw: '開啟閱讀後的綜合測驗關卡，統一管理下方各項測驗子插件與成績記錄', cn: '开启阅读后的综合测验关卡，统一管理下方各项测验子插件与成绩记录', en: 'Master switch for post-reading quizzes, sub-modules & score center' } });
   PluginManager.registerMeta({ id: 'quiz_past_words', parentPlugin: 'quiz_exam', defaultEnabled: true, src: './plugins/quiz_past_words.js?v=1797134398', titles: { hk: '🧠 過去故事字詞聽音複習', tw: '🧠 過去故事字詞聽音複習', cn: '🧠 过去故事字词听音复习', en: '🧠 Past Words Audio Review' }, descs: { hk: '測驗子插件：從過去已學故事中隨機抽詞聽音辨識，記錄錯題並提高錯詞出現率，附帶識字成長鼓勵檔案', tw: '測驗子插件：從過去已學故事中隨機抽詞聽音辨識，記錄錯題並提高錯詞出現率，附帶識字成長鼓勵檔案', cn: '测验子插件：从过去已学故事中随机抽词听音辨识，记录错题并提高错词出现率，附带识字成长鼓励档案', en: 'Quiz Sub-Plugin: spaced-repetition audio review from learned stories with mastery stats' } });
-  PluginManager.registerMeta({ id: 'quiz_ordered_fill', parentPlugin: 'quiz_exam', defaultEnabled: true, src: './plugins/quiz_ordered_fill.js?v=1797169090', shortTitles: { hk: '🎯 順序詞彙闖關', tw: '🎯 順序詞彙闖關', cn: '🎯 顺序词汇闯关', en: '🎯 Ordered Fill' }, titles: { hk: '🎯 順序詞彙闖關', tw: '🎯 順序詞彙闖關', cn: '🎯 顺序词汇闯关', en: '🎯 Ordered Word Fill' }, descs: { hk: '嚴格按順序依序填入字詞，隨機抽取本篇故事內字詞與對應語音，需全部填對才算過關', tw: '嚴格按順序依序填入字詞，隨機抽取本篇故事內字詞與對應語音，需全部填對才算過關', cn: '严格按顺序依次填入字词，随机抽取本篇故事内字词与对应语音，需全部填对才算过关', en: 'Fill blanks strictly in order from mixed words; all must be correct to pass' } });
+  PluginManager.registerMeta({ id: 'quiz_ordered_fill', parentPlugin: 'quiz_exam', defaultEnabled: true, src: './plugins/quiz_ordered_fill.js?v=1797223202', shortTitles: { hk: '🎯 順序詞彙闖關', tw: '🎯 順序詞彙闖關', cn: '🎯 顺序词汇闯关', en: '🎯 Ordered Fill' }, titles: { hk: '🎯 順序詞彙闖關', tw: '🎯 順序詞彙闖關', cn: '🎯 顺序词汇闯关', en: '🎯 Ordered Word Fill' }, descs: { hk: '嚴格按順序依序填入字詞，隨機抽取本篇故事內字詞與對應語音，需全部填對才算過關', tw: '嚴格按順序依序填入字詞，隨機抽取本篇故事內字詞與對應語音，需全部填對才算過關', cn: '严格按顺序依次填入字词，随机抽取本篇故事内字词与对应语音，需全部填对才算过关', en: 'Fill blanks strictly in order from mixed words; all must be correct to pass' } });
 }
 
 function applyUiLanguage() {
@@ -816,7 +823,7 @@ function applyUiLanguage() {
   if (voiceLbl) {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
-    voiceLbl.textContent = isNonChineseVoice(vId) ? '🗣️ Voice & Script' : (sId === 'cn' ? '🗣️ 朗读语音与字形' : '🗣️ 朗讀語音與字形');
+    voiceLbl.textContent = window.tI18n ? window.tI18n('voiceAndScript') : (isNonChineseVoice(vId) ? '🗣️ Voice & Script' : (sId === 'cn' ? '🗣️ 朗读语音与字形' : '🗣️ 朗讀語音與字形'));
   }
 
   setTxt('#btn-mode', playMode === 'exact' ? tUI('modeExact') : tUI('modeFluent'));
@@ -845,6 +852,12 @@ function applyUiLanguage() {
 function syncPrefButtons() {
   if (!Array.isArray(VOICE_PREFS) || VOICE_PREFS.length === 0) return;
   if (voiceIdx < 0 || voiceIdx >= VOICE_PREFS.length) voiceIdx = 0;
+    const _curVPref = VOICE_PREFS.at(voiceIdx);
+  if (_curVPref && _curVPref.bcp47) {
+    document.documentElement.lang = _curVPref.bcp47;
+  } else if (_curVPref) {
+    document.documentElement.lang = _curVPref.id === 'ja' ? 'ja-JP' : (_curVPref.id === 'en' ? 'en-US' : (_curVPref.id === 'cn' ? 'zh-CN' : 'zh-HK'));
+  }
   const isEnVoice = isNonChineseVoice(VOICE_PREFS.at(voiceIdx)?.id);
   const scriptBtnEl = document.getElementById('btn-pref-script');
   if (scriptBtnEl) {

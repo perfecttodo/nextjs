@@ -417,7 +417,18 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
 
   await atomicWriteJson(
     path.join(STORIES_DIR, "languages.json"),
-    enabledLangs.map((l) => ({ code: l.code, label: l.label, bcp47: l.bcp47 }))
+    enabledLangs.map((l) => {
+        const isZh = ["hk", "tw", "cn"].includes(l.code) || String(l.bcp47 || "").toLowerCase().startsWith("zh");
+        const isCjk = isZh || l.code === "ja" || String(l.bcp47 || "").toLowerCase().startsWith("ja");
+        return {
+          code: l.code,
+          label: l.label,
+          bcp47: l.bcp47,
+          sortOrder: l.sortOrder,
+          hasScriptVariants: isZh,
+          wordJoiner: isCjk ? "" : " "
+        };
+      })
   );
   const manifest = { ver: Date.now(), storiesCount: totalStoriesCount, compiledTracks, skippedTracks, updatedMainFiles };
   await atomicWriteJson(path.join(STORIES_DIR, "manifest.json"), manifest);

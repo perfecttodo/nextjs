@@ -49,9 +49,10 @@ PluginManager.define('quiz_ordered_fill', (() => {
   function getLang() {
     const vId = typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined' ? VOICE_PREFS.at(voiceIdx)?.id : 'hk';
     const sId = typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' ? SCRIPT_PREFS.at(scriptIdx)?.id : 'hk';
+    if (vId === 'ja') return 'ja';
     return (window.isNonChineseVoice ? window.isNonChineseVoice(vId) : vId === 'en') ? 'en' : (sId === 'cn' ? 'cn' : 'hk');
   }
-  const t = (hk, cn, en) => { const l = getLang(); return l === 'en' ? en : (l === 'cn' ? cn : hk); };
+  const t = (hk, cn, en, ja) => { const l = getLang(); if (l === 'ja') return ja || en || hk; return l === 'en' ? en : (l === 'cn' ? cn : hk); };
 
   function getActiveScriptId() {
     if (typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined' && SCRIPT_PREFS.at(scriptIdx)) {
@@ -118,8 +119,8 @@ PluginManager.define('quiz_ordered_fill', (() => {
     btn.style.background = isPlayingSentence ? '#FEE2E2' : '#FFFFFF';
     btn.style.color = isPlayingSentence ? '#B91C1C' : '#B45309';
     btn.textContent = isPlayingSentence
-      ? t('⏹️ 停止朗讀', '⏹️ 停止朗读', '⏹️ Stop')
-      : t('🔊 朗讀本輪完整句子', '🔊 朗读本轮完整句子', '🔊 Listen Sentence');
+      ? t('⏹️ 停止朗讀', '⏹️ 停止朗读', '⏹️ Stop', '⏹️ 停止')
+      : t('🔊 朗讀本輪完整句子', '🔊 朗读本轮完整句子', '🔊 Listen Sentence', '🔊 この文を聞く');
   }
 
   function playCurrentRoundSentence() {
@@ -476,8 +477,8 @@ PluginManager.define('quiz_ordered_fill', (() => {
     if (footerBox) {
       if (!submitted) {
         footerBox.innerHTML = `
-          <button type="button" id="of-btn-clear" class="qz-hdr-btn" style="padding:10px 12px !important;min-height:auto !important;border-radius:12px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px !important;font-weight:800;cursor:pointer;">↩️ ${t('清空重填', '清空重填', 'Clear')}</button>
-          <button type="button" id="of-btn-submit" class="qz-hdr-btn" ${allFilled ? '' : 'disabled'} style="flex:1;padding:10px !important;min-height:auto !important;border-radius:12px;border:none;background:${allFilled ? '#16A34A' : '#CBD5E1'};color:#FFF;font-size:14px !important;font-weight:900;cursor:${allFilled ? 'pointer' : 'not-allowed'};">✅ ${t('提交檢查', '提交检查', 'Submit')}</button>
+          <button type="button" id="of-btn-clear" class="qz-hdr-btn" style="padding:10px 12px !important;min-height:auto !important;border-radius:12px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px !important;font-weight:800;cursor:pointer;">↩️ ${t('清空重填', '清空重填', 'Clear', 'やり直す')}</button>
+          <button type="button" id="of-btn-submit" class="qz-hdr-btn" ${allFilled ? '' : 'disabled'} style="flex:1;padding:10px !important;min-height:auto !important;border-radius:12px;border:none;background:${allFilled ? '#16A34A' : '#CBD5E1'};color:#FFF;font-size:14px !important;font-weight:900;cursor:${allFilled ? 'pointer' : 'not-allowed'};">✅ ${t('提交檢查', '提交检查', 'Submit', '答え合わせ')}</button>
         `;
         footerBox.querySelector('#of-btn-clear').onclick = () => {
           clearAutoTimer();
@@ -487,14 +488,14 @@ PluginManager.define('quiz_ordered_fill', (() => {
         footerBox.querySelector('#of-btn-submit').onclick = () => { clearAutoTimer(); performSubmit(); };
       } else if (allCorrect) {
         footerBox.innerHTML = isLastRound
-          ? `<button type="button" id="of-btn-pass" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#16A34A;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">🏆 ${t('全篇過關領獎繼續', '全篇过关领奖继续', 'Complete Story Quiz')}</button>`
+          ? `<button type="button" id="of-btn-pass" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#16A34A;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">🏆 ${t('全篇過關領獎繼續', '全篇过关领奖继续', 'Complete Story Quiz', '全問クリア！次へ')}</button>`
           : `<button type="button" id="of-btn-next-round" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#0284C7;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">➡️ ${t(`立即進入第 ${currentRoundIdx + 2}/${rounds.length} 輪`, `立即进入第 ${currentRoundIdx + 2}/${rounds.length} 轮`, `Next Round (${currentRoundIdx + 2}/${rounds.length})`)}</button>`;
         const passBtn = footerBox.querySelector('#of-btn-pass');
         if (passBtn) passBtn.onclick = () => finishWholeQuiz();
         const nextBtn = footerBox.querySelector('#of-btn-next-round');
         if (nextBtn) nextBtn.onclick = () => { loadRound(currentRoundIdx + 1); renderRoundShell(); };
       } else {
-        footerBox.innerHTML = `<button type="button" id="of-btn-retry" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#DC2626;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">🔄 ${t('重新測試（隨機換詞）', '重新测试（随机换词）', 'Retry Round')}</button>`;
+        footerBox.innerHTML = `<button type="button" id="of-btn-retry" class="qz-hdr-btn" style="flex:1;padding:11px !important;min-height:auto !important;border-radius:12px;border:none;background:#DC2626;color:#FFF;font-size:15px !important;font-weight:900;cursor:pointer;">🔄 ${t('重新測試（隨機換詞）', '重新测试（随机换词）', 'Retry Round', 'もう一度挑戦')}</button>`;
         footerBox.querySelector('#of-btn-retry').onclick = () => { loadRound(currentRoundIdx); renderRoundShell(); };
       }
     }
@@ -507,7 +508,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
         score: 100,
         rightCount: totalTargetWords,
         total: totalTargetWords,
-        taskLabel: t('順序詞彙闖關', '顺序词汇闯关', 'Ordered Word Fill')
+        taskLabel: t('順序詞彙闖關', '顺序词汇闯关', 'Ordered Word Fill', '順番ことばチャレンジ')
       });
     }
   }
@@ -581,7 +582,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:14px !important;font-weight:900;color:#78350F;white-space:nowrap;">🎯 ${t('順序詞彙闖關', '顺序词汇闯关', 'Ordered Word Fill')}</span>
             <span id="of-progress-badge" style="background:#FEF3C7;border:1px solid #F59E0B;color:#B45309;font-size:11px !important;font-weight:900;padding:2px 8px;border-radius:99px;white-space:nowrap;"></span>
-            <button type="button" id="of-btn-auto-toggle" class="qz-hdr-btn" title="${t('點擊切換自動或手動提交', '点击切换自动或手动提交', 'Toggle Auto / Manual mode')}" style="padding:2px 8px !important;min-height:auto !important;border-radius:99px;border:1.5px solid ${getCfg().autoAdvance !== false ? '#16A34A' : '#94A3B8'};background:${getCfg().autoAdvance !== false ? '#DCFCE7' : '#F1F5F9'};color:${getCfg().autoAdvance !== false ? '#15803D' : '#475569'};font-size:11px !important;font-weight:900;cursor:pointer;white-space:nowrap;">${getCfg().autoAdvance !== false ? t('⚡自動', '⚡自动', '⚡Auto') : t('👆手動', '👆手动', '👆Manual')}</button>
+            <button type="button" id="of-btn-auto-toggle" class="qz-hdr-btn" title="${t('點擊切換自動或手動提交', '点击切换自动或手动提交', 'Toggle Auto / Manual mode')}" style="padding:2px 8px !important;min-height:auto !important;border-radius:99px;border:1.5px solid ${getCfg().autoAdvance !== false ? '#16A34A' : '#94A3B8'};background:${getCfg().autoAdvance !== false ? '#DCFCE7' : '#F1F5F9'};color:${getCfg().autoAdvance !== false ? '#15803D' : '#475569'};font-size:11px !important;font-weight:900;cursor:pointer;white-space:nowrap;">${getCfg().autoAdvance !== false ? t('⚡自動', '⚡自动', '⚡Auto', '⚡自動') : t('👆手動', '👆手动', '👆Manual', '👆手動')}</button>
           </div>
           <button type="button" id="of-btn-close" class="qz-hdr-btn" style="border:none;background:#F1F5F9;color:#64748B;border-radius:99px;width:28px;height:28px !important;min-height:28px !important;padding:0 !important;font-size:13px !important;font-weight:bold;cursor:pointer;flex-shrink:0;">✕</button>
         </div>
