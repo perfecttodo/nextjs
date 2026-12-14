@@ -86,7 +86,15 @@ function hydrateCompactTrack(trData) {
     };
     if (wa) {
       const wFile = /^[a-f0-9]{8,32}$/i.test(wa) ? `${wa}.mp3` : wa;
-      const activeLangDir = (typeof langCode !== 'undefined' && langCode) ? langCode : ((typeof vId !== 'undefined' && vId) ? vId : 'hk');
+      const _bcpMap = { 'zh-hk': 'hk', 'zh-tw': 'tw', 'zh-cn': 'cn', 'en-us': 'en', 'ja-jp': 'ja' };
+      const _audioPrefix = (typeof trData.audioUrl === 'string' && trData.audioUrl.includes('/'))
+        ? trData.audioUrl.replace(/^\/+/, '').split('/')[0]
+        : '';
+      const activeLangDir = trData.wordsSubDir
+        || ((typeof langCode !== 'undefined' && langCode) ? langCode : '')
+        || _audioPrefix
+        || _bcpMap[String(trData.lang || '').toLowerCase()]
+        || 'hk';
       const normalizedWFile = (wFile && !String(wFile).includes('/')) ? `${activeLangDir}/${wFile}` : wFile;
       obj.wordAudio = resolveReadingAsset('wordsDir', normalizedWFile);
     }
