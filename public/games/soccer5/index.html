@@ -1,0 +1,289 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"><title>Soccer 5 - 擬真草皮回合制足球</title><style>*{box-sizing:border-box;margin:0;padding:0;user-select:none}body{background:#090d16;color:#f8fafc;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;overflow:hidden;touch-action:none}.hud{width:100%;max-width:960px;display:flex;justify-content:space-between;align-items:center;padding:10px 18px;background:#1e293b;border-radius:12px 12px 0 0;border-bottom:2px solid #334155;gap:10px;flex-wrap:wrap}.scoreboard{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:800}.team-blue{color:#38bdf8}.team-red{color:#f87171}.score-num{background:#020617;padding:4px 14px;border-radius:8px}.turn-badge{padding:4px 12px;border-radius:20px;font-size:14px;font-weight:700;background:#0284c7;color:#fff}.turn-badge.red{background:#dc2626}.turn-badge.wait{background:#475569}.controls{display:flex;gap:6px}button,select{background:#334155;color:#f8fafc;border:1px solid #475569;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}.canvas-wrap{position:relative;width:100%;max-width:960px;aspect-ratio:16/10;background:#14532d;border-radius:0 0 12px 12px;box-shadow:0 20px 50px rgba(0,0,0,0.7);overflow:hidden}canvas{width:100%;height:100%;display:block;cursor:pointer}.overlay{position:absolute;inset:0;background:rgba(9,13,22,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px;z-index:10}.overlay.hidden{display:none}.btn-primary{background:#22c55e;color:#052e16;border:none;padding:12px 28px;font-size:18px;font-weight:800;border-radius:10px;cursor:pointer}:fullscreen{background:#090d16;width:100vw;height:100vh;display:flex;flex-direction:column;justify-content:center}:fullscreen .hud{max-width:100%;border-radius:0}:fullscreen .canvas-wrap{max-width:100%;max-height:calc(100vh - 54px);width:auto;height:100%;margin:0 auto;border-radius:0}</style></head><body><div class="hud"><div class="scoreboard"><span class="team-blue">藍隊</span><span class="score-num"><span id="scoreBlue">0</span> : <span id="scoreRed">0</span></span><span class="team-red" id="redLabel">紅隊 (AI)</span><span id="turnBadge" class="turn-badge">輪到藍隊出手</span></div><div class="controls"><select id="modeSelect"><option value="ai-normal">單人 vs 電腦 (普通)</option><option value="ai-hard">單人 vs 電腦 (困難)</option><option value="2p">雙人輪流對戰</option></select><select id="formSelect"><option value="balanced">陣型: 1-2-2</option><option value="attack">陣型: 1-1-3</option><option value="defense">陣型: 1-3-1</option></select><button id="soundBtn">音效: 開</button><button id="fsBtn">全屏</button><button id="resetBtn">重開</button></div></div><div class="canvas-wrap"><canvas id="gameCanvas" width="960" height="600"></canvas><div id="overlay" class="overlay"><h1 id="overlayTitle">SOCCER 5 專業球場版</h1><p id="overlayDesc">點擊<b>己方任意球員</b>向後拖曳蓄力射門，白色虛線預判球路！<br>每回合限時 <b>12 秒</b>，率先攻入 <b>3 球</b> 獲勝。</p><button id="startBtn" class="btn-primary">開始比賽</button></div></div><script>
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d'),W=960,H=600;
+const PITCH={x:64,y:52,w:W-128,h:H-104},GOAL_H=156,GOAL_TOP=(H-GOAL_H)/2,GOAL_BOT=(H+GOAL_H)/2,GOAL_D=34,WIN_SCORE=3,TURN_LIMIT=12;
+let soundEnabled=true,audioCtx=null,state='MENU',currentTurn='blue',turnTimer=TURN_LIMIT,aiThinkTimer=0,mode='ai-normal',formation='balanced',score={blue:0,red:0},shakeTime=0,shakeIntensity=0,particles=[],ballTrail=[],goalBannerTimer=0,lastScorer='';
+const ball={x:W/2,y:H/2,z:0,vx:0,vy:0,vz:0,r:13,mass:1,rollX:0,rollY:0,spin:0};let players=[];
+const drag={active:false,pointerId:null,startX:0,startY:0,currX:0,currY:0,targetPlayer:null};
+
+// 預先生成程序化真實草皮顆粒紋理
+const grassPattern=(()=>{
+  const c=document.createElement('canvas');c.width=96;c.height=96;const g=c.getContext('2d');
+  for(let y=0;y<96;y+=2)for(let x=0;x<96;x+=2){
+    const v=Math.random();
+    g.fillStyle=v>0.5?'rgba(255,255,255,0.035)':'rgba(0,0,0,0.045)';
+    g.fillRect(x,y,2,2);
+  }
+  return ctx.createPattern(c,'repeat');
+})();
+
+function playTone(f,type,dur,vol=0.15){if(!soundEnabled)return;if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(f,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(f*0.4,audioCtx.currentTime+dur);g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);}
+function updateTurnBadge(){const b=document.getElementById('turnBadge');if(state==='MOVING'){b.textContent='物理演算中...';b.className='turn-badge wait';}else if(currentTurn==='blue'){b.textContent=`輪到藍隊 (${Math.ceil(turnTimer)}s)`;b.className='turn-badge';}else{b.textContent=mode==='2p'?`輪到紅隊 (${Math.ceil(turnTimer)}s)`:'電腦思考中...';b.className='turn-badge red';}}
+function createTeam(team){const isB=team==='blue',dir=isB?1:-1,bx=isB?PITCH.x:PITCH.x+PITCH.w,L={balanced:[{x:bx+dir*34,y:H/2,role:'gk'},{x:bx+dir*145,y:H*0.3,role:'def'},{x:bx+dir*145,y:H*0.7,role:'def'},{x:bx+dir*280,y:H*0.37,role:'fwd'},{x:bx+dir*280,y:H*0.63,role:'fwd'}],attack:[{x:bx+dir*34,y:H/2,role:'gk'},{x:bx+dir*145,y:H/2,role:'def'},{x:bx+dir*300,y:H*0.25,role:'fwd'},{x:bx+dir*325,y:H/2,role:'fwd'},{x:bx+dir*300,y:H*0.75,role:'fwd'}],defense:[{x:bx+dir*34,y:H/2,role:'gk'},{x:bx+dir*130,y:H*0.25,role:'def'},{x:bx+dir*130,y:H/2,role:'def'},{x:bx+dir*130,y:H*0.75,role:'def'},{x:bx+dir*275,y:H/2,role:'fwd'}]};return L[formation].map((f,i)=>({id:`${team}-${i}`,team,role:f.role,num:i+1,x:f.x,y:f.y,vx:0,vy:0,r:20,mass:2.6}));}
+function resetPositions(kt='blue'){ball.x=W/2+(kt==='blue'?-22:(kt==='red'?22:0));ball.y=H/2;ball.z=0;ball.vx=0;ball.vy=0;ball.vz=0;ball.spin=0;ballTrail=[];players=[...createTeam('blue'),...createTeam('red')];currentTurn=kt;turnTimer=TURN_LIMIT;aiThinkTimer=0.75;drag.active=false;drag.targetPlayer=null;updateTurnBadge();}
+function switchTurn(){currentTurn=currentTurn==='blue'?'red':'blue';turnTimer=TURN_LIMIT;aiThinkTimer=mode==='ai-hard'?0.55:0.85;state='AIMING';updateTurnBadge();}
+function canvasCoords(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height)};}
+function isHumanTurn(){return currentTurn==='blue'||(currentTurn==='red'&&mode==='2p');}
+canvas.addEventListener('pointerdown',e=>{if(state!=='AIMING'||!isHumanTurn()||drag.active)return;const pos=canvasCoords(e);let picked=null,md=38;for(const p of players){if(p.team!==currentTurn)continue;const d=Math.hypot(p.x-pos.x,p.y-pos.y);if(d<md){md=d;picked=p;}}if(!picked)return;drag.active=true;drag.pointerId=e.pointerId;drag.startX=picked.x;drag.startY=picked.y;drag.currX=pos.x;drag.currY=pos.y;drag.targetPlayer=picked;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!drag.active||e.pointerId!==drag.pointerId)return;const pos=canvasCoords(e);drag.currX=pos.x;drag.currY=pos.y;});
+function releaseDrag(e){if(!drag.active||e.pointerId!==drag.pointerId)return;const dx=drag.startX-drag.currX,dy=drag.startY-drag.currY,dist=Math.hypot(dx,dy);if(dist>12&&drag.targetPlayer){const pw=Math.min(dist,165)/165,spd=580+pw*1350,ang=Math.atan2(dy,dx);drag.targetPlayer.vx=Math.cos(ang)*spd;drag.targetPlayer.vy=Math.sin(ang)*spd;playTone(260+pw*240,'triangle',0.14,0.2);if(pw>0.78){shakeIntensity=5;shakeTime=0.12;}state='MOVING';updateTurnBadge();}drag.active=false;drag.targetPlayer=null;}
+canvas.addEventListener('pointerup',releaseDrag);canvas.addEventListener('pointercancel',releaseDrag);
+function executeSmartAITurn(){const isH=mode==='ai-hard',reds=players.filter(p=>p.team==='red'),bgX=PITCH.x,bgY=H/2+(isH?(Math.random()-0.5)*65:(Math.random()-0.5)*120),inD=ball.x>W*0.62;let bp=null,bs=-Infinity,ba=0,bpw=0.85;for(const p of reds){const tx=inD?W*0.35:bgX,ty=inD?(ball.y<H/2?PITCH.y+75:PITCH.y+PITCH.h-75):bgY,sa=Math.atan2(ty-ball.y,tx-ball.x),hx=ball.x-Math.cos(sa)*(ball.r+p.r*0.7),hy=ball.y-Math.sin(sa)*(ball.r+p.r*0.7),d=Math.hypot(hx-p.x,hy-p.y),da=Math.atan2(hy-p.y,hx-p.x),tog=Math.atan2(H/2-ball.y,(PITCH.x+PITCH.w)-ball.x),ad=Math.abs(Math.atan2(Math.sin(da-tog),Math.cos(da-tog)));let es=-d;if(ad<0.55)es-=650;if(p.role==='gk'&&d>160)es-=320;if(es>bs){bs=es;bp=p;ba=da+(isH?0:(Math.random()-0.5)*0.14);bpw=Math.min(1,Math.max(0.6,d/260+0.4));}}if(bp){const spd=560+bpw*1280;bp.vx=Math.cos(ba)*spd;bp.vy=Math.sin(ba)*spd;playTone(230,'triangle',0.14,0.18);state='MOVING';updateTurnBadge();}}
+function spawnParticles(x,y,c,n=24){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=80+Math.random()*280;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.6,maxLife:0.6,color:c,r:3.5});}}
+function resolveCircleCollision(a,b,rest=0.88){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),md=a.r+b.r;if(d===0||d>=md)return false;const nx=dx/d,ny=dy/d,ov=md-d,tm=a.mass+b.mass;a.x-=nx*ov*(b.mass/tm);a.y-=ny*ov*(b.mass/tm);b.x+=nx*ov*(a.mass/tm);b.y+=ny*ov*(a.mass/tm);const vn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(vn>0)return true;const j=-(1+rest)*vn/(1/a.mass+1/b.mass);a.vx-=(j*nx)/a.mass;a.vy-=(j*ny)/a.mass;b.vx+=(j*nx)/b.mass;b.vy+=(j*ny)/b.mass;return true;}
+function update(dt){
+  if(shakeTime>0)shakeTime=Math.max(0,shakeTime-dt);
+  for(let i=particles.length-1;i>=0;i--){const pt=particles[i];pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.life-=dt;if(pt.life<=0)particles.splice(i,1);}
+  if(state==='GOAL'){goalBannerTimer-=dt;if(goalBannerTimer<=0){if(score.blue>=WIN_SCORE||score.red>=WIN_SCORE){state='GAMEOVER';document.getElementById('overlayTitle').textContent=score.blue>=WIN_SCORE?'藍隊獲勝！':'紅隊獲勝！';document.getElementById('overlayDesc').textContent=`最終比分 ${score.blue} : ${score.red}`;document.getElementById('startBtn').textContent='再玩一局';document.getElementById('overlay').classList.remove('hidden');}else{state='AIMING';resetPositions(lastScorer==='blue'?'red':'blue');}}return;}
+  if(state==='AIMING'){if(isHumanTurn()){turnTimer-=dt;updateTurnBadge();if(turnTimer<=0){drag.active=false;drag.targetPlayer=null;switchTurn();}}else{aiThinkTimer-=dt;if(aiThinkTimer<=0)executeSmartAITurn();}return;}
+  if(state!=='MOVING')return;
+  const steps=4, sdt=dt/steps;
+  let ms=0;
+  for(let sStep=0;sStep<steps;sStep++){
+    for(const p of players){
+      p.x+=p.vx*sdt;p.y+=p.vy*sdt;
+      p.vx*=Math.pow(0.14,sdt);p.vy*=Math.pow(0.14,sdt);
+      if(p.x-p.r<PITCH.x){p.x=PITCH.x+p.r;p.vx=Math.abs(p.vx)*0.78;}
+      else if(p.x+p.r>PITCH.x+PITCH.w){p.x=PITCH.x+PITCH.w-p.r;p.vx=-Math.abs(p.vx)*0.78;}
+      if(p.y-p.r<PITCH.y){p.y=PITCH.y+p.r;p.vy=Math.abs(p.vy)*0.78;}
+      else if(p.y+p.r>PITCH.y+PITCH.h){p.y=PITCH.y+PITCH.h-p.r;p.vy=-Math.abs(p.vy)*0.78;}
+    }
+    ball.x+=ball.vx*sdt;ball.y+=ball.vy*sdt;
+    // 真實球面滾動距離累積（弧長 = 位移）
+    ball.rollX+=ball.vx*sdt;ball.rollY+=ball.vy*sdt;
+    // Z 軸空中重力與草皮彈跳
+    if(ball.z>0||ball.vz>0){
+      ball.z+=ball.vz*sdt;ball.vz-=880*sdt;
+      if(ball.z<=0){
+        ball.z=0;
+        if(Math.abs(ball.vz)>75){ball.vz=-ball.vz*0.52;ball.vx*=0.92;ball.vy*=0.92;playTone(170,'sine',0.04,0.07);}
+        else ball.vz=0;
+      }
+    }
+    // 空中阻力極小，貼地滾動時草皮摩擦力真實作用
+    const bSpd=Math.hypot(ball.vx,ball.vy);
+    const inAir=ball.z>1;
+    const bDamp=inAir?Math.pow(0.82,sdt):(bSpd>300?Math.pow(0.55,sdt):(bSpd>70?Math.pow(0.34,sdt):Math.pow(0.09,sdt)));
+    ball.vx*=bDamp;ball.vy*=bDamp;
+    // 馬格努斯微弧線效應
+    if(bSpd>180&&Math.abs(ball.spin)>0.1){
+      const curve=ball.spin*0.42*sdt;
+      const nx=-ball.vy/bSpd, ny=ball.vx/bSpd;
+      ball.vx+=nx*curve*bSpd;ball.vy+=ny*curve*bSpd;
+      ball.spin*=Math.pow(0.4,sdt);
+    }
+    if(ball.y-ball.r<PITCH.y){ball.y=PITCH.y+ball.r;ball.vy=Math.abs(ball.vy)*0.92;ball.spin*=-0.6;}
+    else if(ball.y+ball.r>PITCH.y+PITCH.h){ball.y=PITCH.y+PITCH.h-ball.r;ball.vy=-Math.abs(ball.vy)*0.92;ball.spin*=-0.6;}
+    const inGoalMouth = ball.y > GOAL_TOP + ball.r * 0.35 && ball.y < GOAL_BOT - ball.r * 0.35;
+    if (ball.x - ball.r < PITCH.x) {
+      if (inGoalMouth || ball.x < PITCH.x) {
+        if (ball.y - ball.r < GOAL_TOP) { ball.y = GOAL_TOP + ball.r; ball.vy = Math.abs(ball.vy) * 0.4; }
+        if (ball.y + ball.r > GOAL_BOT) { ball.y = GOAL_BOT - ball.r; ball.vy = -Math.abs(ball.vy) * 0.4; }
+        if (ball.x <= PITCH.x - GOAL_D * 0.55) {
+          ball.x = PITCH.x - GOAL_D * 0.55;
+          ball.vx = 0; ball.vy = 0;
+          handleGoal('red');
+          return;
+        }
+        if (ball.vx > -180) ball.vx = -180;
+      } else {
+        ball.x = PITCH.x + ball.r;
+        ball.vx = Math.abs(ball.vx) * 0.92;
+      }
+    } else if (ball.x + ball.r > PITCH.x + PITCH.w) {
+      if (inGoalMouth || ball.x > PITCH.x + PITCH.w) {
+        if (ball.y - ball.r < GOAL_TOP) { ball.y = GOAL_TOP + ball.r; ball.vy = Math.abs(ball.vy) * 0.4; }
+        if (ball.y + ball.r > GOAL_BOT) { ball.y = GOAL_BOT - ball.r; ball.vy = -Math.abs(ball.vy) * 0.4; }
+        if (ball.x >= PITCH.x + PITCH.w + GOAL_D * 0.55) {
+          ball.x = PITCH.x + PITCH.w + GOAL_D * 0.55;
+          ball.vx = 0; ball.vy = 0;
+          handleGoal('blue');
+          return;
+        }
+        if (ball.vx < 180) ball.vx = 180;
+      } else {
+        ball.x = PITCH.x + PITCH.w - ball.r;
+        ball.vx = -Math.abs(ball.vx) * 0.92;
+      }
+    }
+    for(const p of players){
+      if(ball.z<22&&resolveCircleCollision(p,ball,1.18)){
+        const relAng=Math.atan2(ball.y-p.y,ball.x-p.x);
+        const tangentVel=Math.cos(relAng)*p.vy-Math.sin(relAng)*p.vx;
+        ball.spin=Math.max(-2.5,Math.min(2.5,tangentVel*0.004));
+        const hitSpd=Math.hypot(ball.vx,ball.vy);
+        if(hitSpd>580&&ball.z===0)ball.vz=Math.min(240,(hitSpd-520)*0.26);
+        playTone(300+Math.min(hitSpd*0.3,340),'triangle',0.08,0.18);
+      }
+    }
+    for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++)resolveCircleCollision(players[i],players[j],0.78);
+  }
+  if(Math.hypot(ball.vx,ball.vy)>260){ballTrail.push({x:ball.x,y:ball.y,z:ball.z});if(ballTrail.length>10)ballTrail.shift();}else if(ballTrail.length>0)ballTrail.shift();
+  ms=Math.hypot(ball.vx,ball.vy);
+  for(const p of players)ms=Math.max(ms,Math.hypot(p.vx,p.vy));
+  if(ms<10&&ball.z===0&&ball.x>=PITCH.x&&ball.x<=PITCH.x+PITCH.w){ball.vx=0;ball.vy=0;ball.spin=0;for(const p of players){p.vx=0;p.vy=0;}switchTurn();}
+}
+function handleGoal(s){state='GOAL';lastScorer=s;goalBannerTimer=1.6;score[s]++;document.getElementById('scoreBlue').textContent=score.blue;document.getElementById('scoreRed').textContent=score.red;shakeIntensity=12;shakeTime=0.35;spawnParticles(ball.x,ball.y,s==='blue'?'#38bdf8':'#f87171',45);playTone(540,'triangle',0.35,0.25);updateTurnBadge();}
+function drawRealisticPitch(){
+  // 場外深色跑道與草皮緩衝區
+  ctx.fillStyle='#0b2918';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#14532d';ctx.fillRect(PITCH.x-24,PITCH.y-24,PITCH.w+48,PITCH.h+48);
+
+  // 12 條割草機雙向明暗草皮條紋
+  const stripes=12,sw=PITCH.w/stripes;
+  for(let i=0;i<stripes;i++){
+    ctx.fillStyle=i%2===0?'#1b7a3d':'#166934';
+    ctx.fillRect(PITCH.x+i*sw,PITCH.y,sw,PITCH.h);
+  }
+  // 疊加真實草葉細微顆粒紋理
+  ctx.fillStyle=grassPattern;
+  ctx.fillRect(PITCH.x-24,PITCH.y-24,PITCH.w+48,PITCH.h+48);
+
+  // 場邊專業廣告看板裝飾（上下兩側）
+  ctx.fillStyle='#0f172a';
+  ctx.fillRect(PITCH.x+40,PITCH.y-20,PITCH.w-80,10);
+  ctx.fillRect(PITCH.x+40,PITCH.y+PITCH.h+10,PITCH.w-80,10);
+  for(let i=0;i<6;i++){
+    ctx.fillStyle=i%2===0?'#0284c7':'#dc2626';
+    const bx=PITCH.x+44+i*((PITCH.w-88)/6),bw=(PITCH.w-88)/6-4;
+    ctx.fillRect(bx,PITCH.y-18,bw,6);
+    ctx.fillRect(bx,PITCH.y+PITCH.h+12,bw,6);
+  }
+
+  // 標準 FIFA 球場白色標線
+  ctx.strokeStyle='rgba(255,255,255,0.88)';ctx.lineWidth=2.5;
+  ctx.strokeRect(PITCH.x,PITCH.y,PITCH.w,PITCH.h);
+
+  // 中線、中圈與開球點
+  ctx.beginPath();ctx.moveTo(W/2,PITCH.y);ctx.lineTo(W/2,PITCH.y+PITCH.h);ctx.stroke();
+  ctx.beginPath();ctx.arc(W/2,H/2,68,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.arc(W/2,H/2,4,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+
+  // 左側大禁區、小禁區、十二碼點與罰球弧
+  ctx.strokeRect(PITCH.x,H/2-145,126,290);
+  ctx.strokeRect(PITCH.x,H/2-88,46,176);
+  ctx.beginPath();ctx.arc(PITCH.x+88,H/2,3.5,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(PITCH.x+88,H/2,58,-0.82,0.82);ctx.stroke();
+
+  // 右側大禁區、小禁區、十二碼點與罰球弧
+  ctx.strokeRect(PITCH.x+PITCH.w-126,H/2-145,126,290);
+  ctx.strokeRect(PITCH.x+PITCH.w-46,H/2-88,46,176);
+  ctx.beginPath();ctx.arc(PITCH.x+PITCH.w-88,H/2,3.5,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(PITCH.x+PITCH.w-88,H/2,58,Math.PI-0.82,Math.PI+0.82);ctx.stroke();
+
+  // 四個角球區小圓弧
+  const cr=14;
+  ctx.beginPath();ctx.arc(PITCH.x,PITCH.y,cr,0,Math.PI/2);ctx.stroke();
+  ctx.beginPath();ctx.arc(PITCH.x+PITCH.w,PITCH.y,cr,Math.PI/2,Math.PI);ctx.stroke();
+  ctx.beginPath();ctx.arc(PITCH.x+PITCH.w,PITCH.y+PITCH.h,cr,Math.PI,Math.PI*1.5);ctx.stroke();
+  ctx.beginPath();ctx.arc(PITCH.x,PITCH.y+PITCH.h,cr,Math.PI*1.5,Math.PI*2);ctx.stroke();
+
+  // 左右擬真網格球門
+  drawGoalNet(PITCH.x-GOAL_D,GOAL_TOP,GOAL_D,GOAL_H,true);
+  drawGoalNet(PITCH.x+PITCH.w,GOAL_TOP,GOAL_D,GOAL_H,false);
+
+  // 夜間體育場聚光燈柔和暗角
+  const vig=ctx.createRadialGradient(W/2,H/2,240,W/2,H/2,560);
+  vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(0,0,0,0.34)');
+  ctx.fillStyle=vig;ctx.fillRect(0,0,W,H);
+}
+
+function drawGoalNet(gx,gy,gw,gh,isLeft){
+  ctx.fillStyle='rgba(15,23,42,0.35)';ctx.fillRect(gx,gy,gw,gh);
+  ctx.save();ctx.beginPath();ctx.rect(gx,gy,gw,gh);ctx.clip();
+  ctx.strokeStyle='rgba(255,255,255,0.28)';ctx.lineWidth=1;
+  for(let x=gx;x<=gx+gw;x+=7){ctx.beginPath();ctx.moveTo(x,gy);ctx.lineTo(x,gy+gh);ctx.stroke();}
+  for(let y=gy;y<=gy+gh;y+=7){ctx.beginPath();ctx.moveTo(gx,y);ctx.lineTo(gx+gw,y);ctx.stroke();}
+  ctx.restore();
+  ctx.strokeStyle='#e2e8f0';ctx.lineWidth=3;ctx.strokeRect(gx,gy,gw,gh);
+  // 門柱圓點高光
+  const postX=isLeft?gx+gw:gx;
+  ctx.fillStyle='#ffffff';
+  ctx.beginPath();ctx.arc(postX,gy,4.5,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(postX,gy+gh,4.5,0,Math.PI*2);ctx.fill();
+}
+
+function drawAimPrediction(p,ang,pw){
+  const rl=150+pw*260,dx=Math.cos(ang),dy=Math.sin(ang);
+  ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+dx*rl,p.y+dy*rl);
+  ctx.strokeStyle=pw>0.78?'#ef4444':'#fde047';ctx.lineWidth=4.5;ctx.lineCap='round';ctx.stroke();
+  const tbx=ball.x-p.x,tby=ball.y-p.y,proj=tbx*dx+tby*dy,hr=p.r+ball.r;
+  if(proj>0&&proj<rl+hr){const psq=(tbx*tbx+tby*tby)-proj*proj;if(psq<hr*hr){const id=proj-Math.sqrt(hr*hr-psq),ba=Math.atan2(ball.y-(p.y+dy*id),ball.x-(p.x+dx*id));ctx.save();ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(ball.x+Math.cos(ba)*(130+pw*210),ball.y+Math.sin(ba)*(130+pw*210));ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=3;ctx.stroke();ctx.restore();}}
+}
+
+function draw(){
+  ctx.save();if(shakeTime>0)ctx.translate((Math.random()-0.5)*shakeIntensity*2,(Math.random()-0.5)*shakeIntensity*2);
+  drawRealisticPitch();
+  if(drag.active&&drag.targetPlayer){const dx=drag.startX-drag.currX,dy=drag.startY-drag.currY,d=Math.min(Math.hypot(dx,dy),165);if(d>12)drawAimPrediction(drag.targetPlayer,Math.atan2(dy,dx),d/165);}
+  for(let i=0;i<ballTrail.length;i++){const t=ballTrail[i],r=(i+1)/ballTrail.length;ctx.beginPath();ctx.arc(t.x,t.y,ball.r*r*0.85,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${r*0.28})`;ctx.fill();}
+
+  for(const p of players){
+    // 柔和地面陰影
+    ctx.beginPath();ctx.arc(p.x+2,p.y+3,p.r,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,0.38)';ctx.fill();
+    if(state==='AIMING'&&p.team===currentTurn){const r=Math.max(0,turnTimer/TURN_LIMIT);ctx.beginPath();ctx.arc(p.x,p.y,p.r+6,-Math.PI/2,-Math.PI/2+Math.PI*2*r);ctx.strokeStyle=p===drag.targetPlayer?'#fde047':'rgba(253,224,71,0.7)';ctx.lineWidth=p===drag.targetPlayer?3.5:2.2;ctx.stroke();}
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=p.team==='blue'?'#0284c7':'#dc2626';ctx.fill();
+    ctx.lineWidth=2.5;ctx.strokeStyle=p.role==='gk'?'#fde047':'#ffffff';ctx.stroke();
+    // 球員背號
+    ctx.fillStyle='#ffffff';ctx.font='700 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.num,p.x,p.y+0.5);
+  }
+
+  // 真實地面投影（隨球彈跳高度分離並縮放）
+  const zScale=1+ball.z*0.012, renderR=ball.r*zScale, renderY=ball.y-ball.z*0.55;
+  const shScale=Math.max(0.55,1-ball.z*0.008);
+  ctx.beginPath();ctx.ellipse(ball.x+2+ball.z*0.35,ball.y+3+ball.z*0.35,ball.r*shScale,ball.r*0.85*shScale,0,0,Math.PI*2);
+  ctx.fillStyle=`rgba(0,0,0,${0.42*shScale})`;ctx.fill();
+
+  // 立體球體光影
+  const bGrad=ctx.createRadialGradient(ball.x-renderR*0.35,renderY-renderR*0.35,renderR*0.1,ball.x,renderY,renderR);
+  bGrad.addColorStop(0,'#ffffff');bGrad.addColorStop(0.68,'#e2e8f0');bGrad.addColorStop(1,'#64748b');
+  ctx.beginPath();ctx.arc(ball.x,renderY,renderR,0,Math.PI*2);ctx.fillStyle=bGrad;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#1e293b';ctx.stroke();
+
+  // 真 3D 球面五邊形翻滾投影（模擬球面經緯度滾動，而非平面自轉）
+  ctx.save();ctx.beginPath();ctx.arc(ball.x,renderY,renderR-0.8,0,Math.PI*2);ctx.clip();
+  ctx.fillStyle='#1e293b';
+  const period=renderR*2.4;
+  for(let gy=-1;gy<=1;gy++){
+    for(let gx=-1;gx<=1;gx++){
+      const ox=((ball.rollX%period)+period)%period - period/2 + gx*period;
+      const oy=((ball.rollY%period)+period)%period - period/2 + gy*period;
+      const dist=Math.hypot(ox,oy);
+      if(dist<renderR*1.15){
+        const foreshorten=Math.max(0.25,Math.cos((dist/renderR)*(Math.PI*0.42)));
+        const ang=Math.atan2(oy,ox);
+        ctx.save();ctx.translate(ball.x+ox*0.85,renderY+oy*0.85);ctx.rotate(ang);
+        ctx.beginPath();ctx.ellipse(0,0,renderR*0.28*foreshorten,renderR*0.28,0,0,Math.PI*2);ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+  ctx.restore();
+
+  for(const pt of particles){ctx.globalAlpha=Math.max(0,pt.life/pt.maxLife);ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r,0,Math.PI*2);ctx.fillStyle=pt.color;ctx.fill();}
+  ctx.globalAlpha=1;
+  if(state==='GOAL'){ctx.fillStyle='rgba(9,13,22,0.82)';ctx.fillRect(0,H/2-48,W,96);ctx.fillStyle=lastScorer==='blue'?'#38bdf8':'#f87171';ctx.font='900 44px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('GOAL!! 進球得分！',W/2,H/2);}
+  ctx.restore();
+}
+
+function startNewMatch(){score={blue:0,red:0};document.getElementById('scoreBlue').textContent='0';document.getElementById('scoreRed').textContent='0';document.getElementById('overlay').classList.add('hidden');resetPositions('blue');state='AIMING';updateTurnBadge();}
+document.getElementById('startBtn').addEventListener('click',startNewMatch);document.getElementById('resetBtn').addEventListener('click',startNewMatch);
+document.getElementById('modeSelect').addEventListener('change',e=>{mode=e.target.value;document.getElementById('redLabel').textContent=mode==='2p'?'紅隊 (P2)':'紅隊 (AI)';startNewMatch();});
+document.getElementById('formSelect').addEventListener('change',e=>{formation=e.target.value;startNewMatch();});
+document.getElementById('soundBtn').addEventListener('click',e=>{soundEnabled=!soundEnabled;e.target.textContent=`音效: ${soundEnabled?'開':'關'}`;});
+let lastTime=performance.now();
+function resizeHiDPI(){
+  const dpr=Math.min(window.devicePixelRatio||1, 3);
+  const rect=canvas.getBoundingClientRect();
+  if(rect.width>0&&rect.height>0){
+    const targetW=Math.round(rect.width*dpr);
+    const targetH=Math.round(rect.height*dpr);
+    if(canvas.width!==targetW||canvas.height!==targetH){
+      canvas.width=targetW;
+      canvas.height=targetH;
+    }
+    ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+  }
+}
+window.addEventListener("resize",resizeHiDPI);
+
+function loop(now){resizeHiDPI();const dt=Math.min((now-lastTime)/1000,0.05);lastTime=now;update(dt);draw();requestAnimationFrame(loop);}
+resetPositions('blue');requestAnimationFrame(loop);
+const fsBtn=document.getElementById("fsBtn");fsBtn.addEventListener("click",()=>{if(!document.fullscreenElement){document.documentElement.requestFullscreen().catch(()=>{});}else{document.exitFullscreen();}});document.addEventListener("fullscreenchange",()=>{fsBtn.textContent=document.fullscreenElement?"退出全屏":"全屏";setTimeout(resizeHiDPI,60);});</script></body></html>
