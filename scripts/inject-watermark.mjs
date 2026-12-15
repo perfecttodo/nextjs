@@ -45,7 +45,7 @@ function mountWatermark(brandCfg) {
   function getInfo() {
     var docLang = (document.documentElement.lang || "").toLowerCase();
     var isEn = docLang ? !docLang.startsWith("zh") : !/[\u4e00-\u9fa5]/.test((document.title || "") + ((document.body && document.body.innerText) || "").slice(0, 200));
-    return [isEn ? brandCfg.en : brandCfg.zh, location.hostname || "localhost"];
+    return [isEn ? brandCfg.en : brandCfg.zh, location.hostname.replace(/\./g,'+') || "localhost"];
   }
 
   function startEffects(el) {
