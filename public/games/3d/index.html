@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>3D 中文詞語／成語麻將拼字</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #12182b; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; }
+    #top-panel {
+      position: absolute; top: env(safe-area-inset-top, 8px); left: 50%; transform: translateX(-50%);
+      width: 94%; max-width: 680px; display: flex; flex-direction: column; gap: 6px; z-index: 30;
+    }
+    #token-box {
+      display: flex; gap: 6px; background: rgba(18, 24, 43, 0.85); padding: 6px 8px;
+      border-radius: 10px; border: 1px solid rgba(255, 215, 0, 0.45);
+    }
+    #token-input {
+      flex: 1; background: #fdfbf7; border: none; border-radius: 6px; padding: 6px 10px;
+      font-size: 13px; color: #1a1a2e; outline: none;
+    }
+    #reset-btn {
+      background: #c0392b; color: #fff; border: 1px solid #ffd700; border-radius: 6px;
+      padding: 6px 12px; font-weight: bold; font-size: 13px; cursor: pointer; white-space: nowrap;
+    }
+    #hud-row { display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+    .badge {
+      background: rgba(0,0,0,0.65); color: #ffd700; padding: 4px 10px; border-radius: 12px;
+      font-size: 12px; border: 1px solid rgba(255,215,0,0.35);
+    }
+    #ui-hint { color: #f0e6d2; font-size: 12px; text-shadow: 0 2px 4px #000; }
+    #action-bar {
+      position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%);
+      display: none; flex-wrap: wrap; justify-content: center; gap: 8px; width: 92%; z-index: 35;
+    }
+    .act-btn {
+      padding: 9px 16px; border-radius: 8px; border: 2px solid #ffd700; font-weight: bold;
+      font-size: 15px; color: #fff; background: #b02a1e; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.8); animation: pulse 1.2s infinite;
+    }
+    .btn-pass { background: #4a5568; border-color: #cbd5e0; animation: none; font-size: 14px; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    #skill-dock {
+      position: absolute; bottom: calc(env(safe-area-inset-bottom, 8px) + 6px);
+      left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 20;
+    }
+    .skill-card {
+      width: 104px; padding: 6px; border-radius: 6px; cursor: pointer;
+      background: #f4ebd9; color: #2b2118; border: 2px solid #8c6239;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.6); transition: transform 0.2s; user-select: none; text-align: center;
+    }
+    .skill-card.active { transform: translateY(-8px) scale(1.04); border-color: #ffd700; box-shadow: 0 0 15px rgba(255,215,0,0.9); }
+    .skill-title { font-weight: bold; font-size: 12px; border-bottom: 1px dashed #8c6239; padding-bottom: 2px; }
+    .skill-buff { color: #b02a1e; font-size: 10px; font-weight: bold; margin-top: 2px; }
+    #banner {
+      position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6);
+      font-size: 42px; font-weight: 900; color: #ffd700; text-shadow: 0 4px 16px #000, 0 0 24px #c0392b;
+      pointer-events: none; opacity: 0; transition: all 0.25s ease-out; z-index: 40; white-space: nowrap;
+    }
+    #banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="top-panel">
+    <div id="token-box">
+      <input id="token-input" type="text" value="一帆風順, 龍馬精神, 風和日麗, 畫龍點睛, 心想事成, 步步高升, 錦上添花, 萬事如意, 鳥語花香, 水到渠成" placeholder="輸入中文詞語或成語，以逗號分隔..." />
+      <button id="reset-btn">生成牌局</button>
+    </div>
+    <div id="hud-row">
+      <div class="badge" id="score-badge">得分：0</div>
+      <div id="ui-hint">湊出詞庫中的詞語即可得分！</div>
+      <div class="badge" id="wall-counter">牌山：--</div>
+    </div>
+  </div>
+  <div id="action-bar"></div>
+  <div id="banner"></div>
+  <div id="skill-dock"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x12182b);
+    scene.fog = new THREE.FogExp2(0x12182b, 0.02);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    const baseCamPos = new THREE.Vector3(0, 15.5, 16.2);
+    const lookTarget = new THREE.Vector3(0, 0, 1.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 0.9);
+    dirLight.position.set(5, 18, 8);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const tableGroup = new THREE.Group();
+    const cloth = new THREE.Mesh(
+      new THREE.BoxGeometry(16, 0.4, 16),
+      new THREE.MeshStandardMaterial({ color: 0x165b3e, roughness: 0.85 })
+    );
+    cloth.receiveShadow = true;
+    tableGroup.add(cloth);
+
+    const matWood = new THREE.MeshStandardMaterial({ color: 0x3d2414, roughness: 0.6 });
+    new Array(
+      { pos: new Array(0, 0.1, -8.3), size: new Array(17.2, 0.7, 0.6) },
+      { pos: new Array(0, 0.1, 8.3),  size: new Array(17.2, 0.7, 0.6) },
+      { pos: new Array(-8.3, 0.1, 0), size: new Array(0.6, 0.7, 16) },
+      { pos: new Array(8.3, 0.1, 0),  size: new Array(0.6, 0.7, 16) }
+    ).forEach(cfg => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(...cfg.size), matWood);
+      b.position.set(...cfg.pos); b.castShadow = true; b.receiveShadow = true;
+      tableGroup.add(b);
+    });
+    scene.add(tableGroup);
+    const textureCache = {};
+    function getCharTexture(char, isHead = false) {
+      const key = `${char}_${isHead}`;
+      if (textureCache[key]) return textureCache[key];
+      const canvas = document.createElement('canvas');
+      canvas.width = 128; canvas.height = 192;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#fdfbf7'; ctx.fillRect(0, 0, 128, 192);
+      ctx.strokeStyle = isHead ? '#d4af37' : '#e0d8c8';
+      ctx.lineWidth = isHead ? 8 : 5;
+      ctx.strokeRect(8, 8, 112, 176);
+
+      // 繪製楷體大字
+      ctx.fillStyle = isHead ? '#b02a1e' : '#1a202c';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = "900 96px \"PingFang TC\", \"Microsoft JhengHei\", sans-serif";
+      ctx.fillText(char, 64, 96);
+
+      // 右下角標示是否為詞首字
+      if (isHead) {
+        ctx.fillStyle = '#b02a1e';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('首', 102, 164);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return (textureCache[key] = tex);
+    }
+
+    const TILE_W = 0.62, TILE_H = 0.90, TILE_D = 0.40;
+    const tileGeo = new THREE.BoxGeometry(TILE_W, TILE_H, TILE_D);
+    const rimGeo = new THREE.BoxGeometry(TILE_W + 0.08, TILE_H + 0.08, TILE_D + 0.08);
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.3 });
+    const backMat = new THREE.MeshStandardMaterial({ color: 0x1e824c, roughness: 0.4 });
+
+    function createTileMesh(tileData) {
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: getCharTexture(tileData.char, tileData.isHead), roughness: 0.25
+      });
+      const mesh = new THREE.Mesh(tileGeo, new Array(sideMat, sideMat, sideMat, sideMat, frontMat, backMat));
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      const rimMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, side: THREE.BackSide, transparent: true, opacity: 0 });
+      const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+      mesh.add(rimMesh);
+      mesh.rotation.order = "YXZ"; mesh.userData = { ...tileData, rimMesh, targetPos: new THREE.Vector3(), targetRot: new THREE.Euler(0, 0, 0, "YXZ") };
+      return mesh;
+    }
+
+    let wordList = new Array();
+    let headChars = new Set();
+    let allTileMeshes = new Array();
+    let wallMeshes = new Array();
+
+    function parseWordsAndBuildDeck() {
+      const raw = document.getElementById('token-input').value;
+      wordList = raw.split(/[,，、\s\n]+/).map(w => w.trim()).filter(w => w.length >= 2);
+      if (wordList.length === 0) wordList = new Array('一帆風順', '龍馬精神', '風和日麗', '心想事成');
+
+      headChars = new Set();
+      let charPool = new Array();
+      // 將每個詞語拆成單字並複製多份，確保牌山充足（目標約 80~120 張）
+      const repeat = Math.max(3, Math.ceil(96 / wordList.join('').length));
+      wordList.forEach((word, wIdx) => {
+        const chars = Array.from(word);
+        headChars.add(chars.at(0));
+        for (let r = 0; r < repeat; r++) {
+          chars.forEach((ch, cIdx) => {
+            charPool.push({
+              char: ch,
+              isHead: headChars.has(ch),
+              sortKey: ch.charCodeAt(0),
+              wordHint: word
+            });
+          });
+        }
+      });
+
+      // 洗牌
+      for (let i = charPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = charPool.at(i);
+        charPool.splice(i, 1, charPool.at(j));
+        charPool.splice(j, 1, tmp);
+      }
+      return charPool;
+    }
+
+    // 檢查給定的一組手牌物件中，是否能拼出詞庫裡的任何完整詞語
+    function findFormableWords(tileMeshes, requiredTile = null) {
+      const matches = new Array();
+      wordList.forEach(word => {
+        const needed = Array.from(word);
+        if (requiredTile && !needed.includes(requiredTile.userData.char)) return;
+
+        const pool = new Array(...tileMeshes);
+        const picked = new Array();
+        let ok = true;
+
+        // 若有指定必須包含的牌（如搶AI的牌），優先扣除它
+        if (requiredTile) {
+          const reqIdx = needed.indexOf(requiredTile.userData.char);
+          needed.splice(reqIdx, 1);
+          picked.push(requiredTile);
+          const inPoolIdx = pool.indexOf(requiredTile);
+          if (inPoolIdx !== -1) pool.splice(inPoolIdx, 1);
+        }
+
+        for (const ch of needed) {
+          const foundIdx = pool.findIndex(m => m.userData.char === ch);
+          if (foundIdx === -1) { ok = false; break; }
+          picked.push(pool.at(foundIdx));
+          pool.splice(foundIdx, 1);
+        }
+        if (ok) matches.push({ word, tiles: picked });
+      });
+      return matches;
+    }
+
+    // Roguelike 拼字增益卡
+    const skills = new Array(
+      { id: 'head', name: '詞首共鳴', buff: '詞首字發紅光 +50分' },
+      { id: 'match', name: '靈感透視', buff: '可湊詞字牌發金光' },
+      { id: 'tutor', name: '神來一筆', buff: '點擊直接摸進關鍵字' }
+    );
+    let activeSkill = null;
+    const dock = document.getElementById('skill-dock');
+    skills.forEach(sk => {
+      const card = document.createElement('div');
+      card.className = 'skill-card';
+      card.innerHTML = `<div class="skill-title">${sk.name}</div><div class="skill-buff">★ ${sk.buff}</div>`;
+      card.addEventListener('click', () => {
+        if (sk.id === 'tutor') {
+          drawHelpfulTile();
+          return;
+        }
+        document.querySelectorAll('.skill-card').forEach(c => c.classList.remove('active'));
+        activeSkill = (activeSkill && activeSkill.id === sk.id) ? null : (card.classList.add('active'), sk);
+        updateRimHighlights();
+      });
+      dock.appendChild(card);
+    });
+        const hands = new Array(new Array(), new Array(), new Array(), new Array());
+    const melds = new Array(new Array(), new Array(), new Array(), new Array());
+    const rivers = new Array(new Array(), new Array(), new Array(), new Array());
+    let currentTurn = 0, phase = 'IDLE', selectedTile = null, score = 0;
+    let isPortrait = window.innerHeight > window.innerWidth;
+
+    function showBanner(text) {
+      const el = document.getElementById('banner');
+      el.textContent = text; el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1100);
+    }
+
+    function updateHUD() {
+      document.getElementById('wall-counter').textContent = `牌山：${wallMeshes.length} 張`;
+      document.getElementById('score-badge').textContent = `得分：${score}`;
+    }
+
+    function updateRimHighlights() {
+      const pHand = hands.at(0);
+      const usefulChars = new Set();
+      if (activeSkill && activeSkill.id === 'match') {
+        wordList.forEach(w => {
+          const chars = Array.from(w);
+          const have = chars.filter(c => pHand.some(m => m.userData.char === c));
+          if (have.length >= chars.length - 1) have.forEach(c => usefulChars.add(c));
+        });
+      }
+      pHand.forEach(m => {
+        let glowColor = 0;
+        if (activeSkill && activeSkill.id === 'head' && m.userData.isHead) glowColor = 0xff3b30;
+        if (activeSkill && activeSkill.id === 'match' && usefulChars.has(m.userData.char)) glowColor = 0xffd700;
+        m.userData.isGlowing = glowColor !== 0;
+        if (glowColor !== 0) m.userData.rimMesh.material.color.setHex(glowColor);
+        else m.userData.rimMesh.material.opacity = 0;
+      });
+    }
+
+    function updateCameraBounds() {
+      isPortrait = window.innerHeight > window.innerWidth;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      if (isPortrait) { camera.fov = 52; baseCamPos.set(0, 18.8, 18.2); lookTarget.set(0, 0, 2.2); }
+      else { camera.fov = 42; baseCamPos.set(0, 15.5, 16.2); lookTarget.set(0, 0, 1.2); }
+      camera.updateProjectionMatrix();
+    }
+
+    function layoutAllHands() {
+      const pHand = hands.at(0), count = pHand.length, gap = 0.04;
+      if (isPortrait && count > 7) {
+        const backCount = Math.ceil(count / 2), frontCount = count - backCount, scale = 1.22;
+        pHand.forEach((m, idx) => {
+          m.scale.set(scale, scale, scale);
+          const isBack = idx < backCount, rIdx = isBack ? idx : idx - backCount, rTot = isBack ? backCount : frontCount;
+          const startX = -(rTot * (TILE_W * scale + gap)) / 2 + (TILE_W * scale) / 2;
+          const baseY = isBack ? 1.75 : 1.12, baseZ = isBack ? 6.15 : 7.20;
+          const isSel = m === selectedTile;
+          m.userData.targetPos.set(startX + rIdx * (TILE_W * scale + gap), isSel ? baseY + 0.42 : baseY, isSel ? baseZ - 0.22 : baseZ);
+          m.userData.targetRot.set(-0.72, 0, 0);
+        });
+      } else {
+        const startX = -(count * (TILE_W + gap)) / 2 + TILE_W / 2 - (melds.at(0).length * 0.9);
+        pHand.forEach((m, idx) => {
+          m.scale.set(1.12, 1.12, 1.12);
+          const isSel = m === selectedTile;
+          m.userData.targetPos.set(startX + idx * (TILE_W + gap), isSel ? 1.3 : 0.9, isSel ? 6.65 : 6.9);
+          m.userData.targetRot.set(-0.68, 0, 0);
+        });
+      }
+
+      let meldX = 4.2, meldZ = 6.8;
+      melds.at(0).forEach((group, gIdx) => {
+        if (gIdx > 0 && gIdx % 2 === 0) { meldX = 4.2; meldZ -= 1.05; }
+        group.forEach(m => {
+          m.scale.set(0.95, 0.95, 0.95);
+          m.userData.isGlowing = false; m.userData.rimMesh.material.opacity = 0;
+          m.userData.targetPos.set(meldX, 0.2 + TILE_D / 2, meldZ);
+          m.userData.targetRot.set(-Math.PI / 2, 0, 0);
+          meldX += TILE_W * 0.96;
+        });
+        meldX += 0.2;
+      });
+
+      const aiConfigs = new Array(
+        { seat: 1, pos: new Array(7.1, 0.65, 0),  dir: new Array(0, -1), rotY: -Math.PI / 2 },
+        { seat: 2, pos: new Array(0, 0.65, -7.1), dir: new Array(-1, 0), rotY: Math.PI },
+        { seat: 3, pos: new Array(-7.1, 0.65, 0), dir: new Array(0, 1),  rotY: Math.PI / 2 }
+      );
+      aiConfigs.forEach(cfg => {
+        const arr = hands.at(cfg.seat);
+        arr.forEach((m, idx) => {
+          const off = (idx - arr.length / 2) * (TILE_W + 0.02);
+          m.userData.targetPos.set(cfg.pos.at(0) + cfg.dir.at(0) * off, cfg.pos.at(1), cfg.pos.at(2) + cfg.dir.at(1) * off);
+          m.userData.targetRot.set(0, cfg.rotY, 0);
+        });
+      });
+      updateRimHighlights();
+    }
+    function placeInRiver(seat, tileMesh) {
+      const idx = rivers.at(seat).length;
+      const col = idx % 6, row = Math.floor(idx / 6);
+      const u = (col - 2.5) * (TILE_W + 0.03), v = 1.35 + row * (TILE_H + 0.03);
+      tileMesh.scale.set(0.95, 0.95, 0.95);
+      tileMesh.userData.isGlowing = false; tileMesh.userData.rimMesh.material.opacity = 0;
+
+      if (seat === 0) { tileMesh.userData.targetPos.set(u, 0.2 + TILE_D / 2, v); tileMesh.userData.targetRot.set(-Math.PI / 2, 0, 0); }
+      if (seat === 1) { tileMesh.userData.targetPos.set(v, 0.2 + TILE_D / 2, -u); tileMesh.userData.targetRot.set(-Math.PI / 2, 0, Math.PI / 2); }
+      if (seat === 2) { tileMesh.userData.targetPos.set(-u, 0.2 + TILE_D / 2, -v); tileMesh.userData.targetRot.set(-Math.PI / 2, 0, Math.PI); }
+      if (seat === 3) { tileMesh.userData.targetPos.set(-v, 0.2 + TILE_D / 2, u); tileMesh.userData.targetRot.set(-Math.PI / 2, 0, -Math.PI / 2); }
+      rivers.at(seat).push(tileMesh);
+    }
+
+    function startNewGame() {
+      allTileMeshes.forEach(m => scene.remove(m));
+      allTileMeshes = new Array(); wallMeshes = new Array();
+      for (let s = 0; s < 4; s++) { hands.splice(s, 1, new Array()); melds.splice(s, 1, new Array()); rivers.splice(s, 1, new Array()); }
+      score = 0; selectedTile = null; hideActionBar();
+
+      const deck = parseWordsAndBuildDeck();
+      const sideConfigs = new Array(
+        { dir: new Array(1, 0),  pos: new Array(0, 0, -6.2), rotY: 0 },
+        { dir: new Array(0, 1),  pos: new Array(6.2, 0, 0),  rotY: -Math.PI / 2 },
+        { dir: new Array(-1, 0), pos: new Array(0, 0, 5.2),  rotY: Math.PI },
+        { dir: new Array(0, -1), pos: new Array(-6.2, 0, 0), rotY: Math.PI / 2 }
+      );
+      const perSide = Math.ceil(deck.length / 8);
+      let idx = 0;
+      sideConfigs.forEach(cfg => {
+        for (let col = 0; col < perSide && idx < deck.length; col++) {
+          const offset = (col - perSide / 2) * (TILE_W + 0.02);
+          for (let layer = 1; layer >= 0 && idx < deck.length; layer--) {
+            const m = createTileMesh(deck.at(idx++));
+            m.position.set(cfg.pos.at(0) + cfg.dir.at(0) * offset, 0.2 + TILE_D / 2 + layer * TILE_D, cfg.pos.at(2) + cfg.dir.at(1) * offset);
+            m.rotation.set(Math.PI / 2, cfg.rotY, 0);
+            m.userData.targetPos.copy(m.position); m.userData.targetRot.copy(m.rotation);
+            scene.add(m); wallMeshes.push(m); allTileMeshes.push(m);
+          }
+        }
+      });
+
+      for (let r = 0; r < 9; r++) {
+        for (let s = 0; s < 4; s++) if (wallMeshes.length > 0) hands.at(s).push(wallMeshes.shift());
+      }
+      hands.at(0).sort((a, b) => a.userData.sortKey - b.userData.sortKey);
+      updateCameraBounds();
+      drawTileForSeat(0);
+    }
+
+    function drawHelpfulTile() {
+      if (phase !== 'PLAYER_DISCARD' || wallMeshes.length === 0) return;
+      const pChars = hands.at(0).map(m => m.userData.char);
+      let targetChar = null;
+      for (const w of wordList) {
+        const missing = Array.from(w).filter(c => !pChars.includes(c));
+        if (missing.length === 1) { targetChar = missing.at(0); break; }
+      }
+      const wallIdx = targetChar ? wallMeshes.findIndex(m => m.userData.char === targetChar) : 0;
+      const picked = wallMeshes.splice(wallIdx === -1 ? 0 : wallIdx, 1).at(0);
+      hands.at(0).push(picked);
+      showBanner(`神來一筆：【${picked.userData.char}】`);
+      updateHUD(); layoutAllHands(); checkPlayerWordMatches(null, -1);
+    }
+
+    function drawTileForSeat(seat) {
+      if (wallMeshes.length === 0) { showBanner(`牌山已空！總分 ${score}`); phase = 'END'; return; }
+      currentTurn = seat;
+      while (hands.at(seat).length < 9 && wallMeshes.length > 0) hands.at(seat).push(wallMeshes.shift());
+      if (hands.at(seat).length === 9 && wallMeshes.length > 0) hands.at(seat).push(wallMeshes.shift());
+
+      updateHUD(); layoutAllHands();
+      if (seat === 0) {
+        phase = 'PLAYER_DISCARD';
+        document.getElementById('ui-hint').textContent = '輪到你！可點擊湊詞或打出一張不需要的字';
+        checkPlayerWordMatches(null, -1);
+      } else {
+        phase = 'AI_THINKING';
+        document.getElementById('ui-hint').textContent = `電腦玩家 ${seat} 思考中...`;
+        setTimeout(() => {
+          const discardIdx = Math.floor(Math.random() * hands.at(seat).length);
+          const tile = hands.at(seat).splice(discardIdx, 1).at(0);
+          placeInRiver(seat, tile);
+          layoutAllHands();
+          checkPlayerWordMatches(tile, seat);
+        }, 450);
+      }
+    }
+    function checkPlayerWordMatches(riverTile, fromSeat) {
+      const pool = riverTile ? new Array(...hands.at(0), riverTile) : hands.at(0);
+      const matches = findFormableWords(pool, riverTile);
+      const actionBar = document.getElementById('action-bar');
+      actionBar.innerHTML = '';
+
+      if (matches.length > 0) {
+        matches.slice(0, 3).forEach(m => {
+          const btn = document.createElement('button');
+          btn.className = 'act-btn';
+          btn.textContent = `${riverTile ? '搶字' : ''}湊詞：【${m.word}】`;
+          btn.onclick = () => {
+            actionBar.style.display = 'none';
+            if (riverTile && fromSeat !== -1) rivers.at(fromSeat).pop();
+            hands.splice(0, 1, hands.at(0).filter(t => !m.tiles.includes(t)));
+            const ordered = Array.from(m.word).map(ch => m.tiles.find(t => t.userData.char === ch));
+            melds.at(0).push(ordered);
+
+            const bonus = (activeSkill && activeSkill.id === 'head') ? 150 : 100;
+            score += m.word.length * bonus;
+            updateHUD(); showBanner(`成功湊出【${m.word}】+${m.word.length * bonus}分！`);
+            layoutAllHands();
+
+            if (hands.at(0).length === 0) {
+              showBanner(`清光手牌大獲全勝！總分 ${score}`); phase = 'END';
+            } else {
+              phase = 'PLAYER_DISCARD';
+              document.getElementById('ui-hint').textContent = '湊詞成功！請打出一張牌結束回合';
+              checkPlayerWordMatches(null, -1);
+            }
+          };
+          actionBar.appendChild(btn);
+        });
+
+        if (riverTile) {
+          phase = 'CLAIM_WAIT';
+          const passBtn = document.createElement('button');
+          passBtn.className = 'act-btn btn-pass'; passBtn.textContent = '過';
+          passBtn.onclick = () => { actionBar.style.display = 'none'; drawTileForSeat((fromSeat + 1) % 4); };
+          actionBar.appendChild(passBtn);
+        }
+        actionBar.style.display = 'flex';
+      } else if (riverTile) {
+        drawTileForSeat((fromSeat + 1) % 4);
+      }
+    }
+
+    function hideActionBar() { document.getElementById('action-bar').style.display = 'none'; }
+
+    const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+    let touchStartY = 0;
+
+    function playerDiscard(tileMesh) {
+      if (phase !== 'PLAYER_DISCARD') return;
+      hideActionBar();
+      hands.splice(0, 1, hands.at(0).filter(m => m !== tileMesh));
+      if (selectedTile === tileMesh) selectedTile = null;
+      placeInRiver(0, tileMesh);
+      hands.at(0).sort((a, b) => a.userData.sortKey - b.userData.sortKey);
+      layoutAllHands();
+      drawTileForSeat(1);
+    }
+
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#skill-dock') || e.target.closest('#action-bar') || e.target.closest('#top-panel')) return;
+      touchStartY = e.clientY;
+      pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(hands.at(0));
+      if (hits.length > 0 && phase === 'PLAYER_DISCARD') {
+        const hit = hits.at(0).object;
+        selectedTile === hit ? playerDiscard(hit) : (selectedTile = hit, layoutAllHands());
+      } else {
+        selectedTile = null; layoutAllHands();
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (selectedTile && phase === 'PLAYER_DISCARD' && (touchStartY - e.clientY) > 40) playerDiscard(selectedTile);
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', startNewGame);
+
+    let tiltX = 0, tiltY = 0;
+    window.addEventListener('pointermove', (e) => {
+      tiltX = ((e.clientX / window.innerWidth) - 0.5) * 1.4;
+      tiltY = ((e.clientY / window.innerHeight) - 0.5) * 0.9;
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      allTileMeshes.forEach(obj => {
+        obj.position.lerp(obj.userData.targetPos, 0.22);
+        obj.rotation.x += (obj.userData.targetRot.x - obj.rotation.x) * 0.22;
+        obj.rotation.y += (obj.userData.targetRot.y - obj.rotation.y) * 0.22;
+        obj.rotation.z += (obj.userData.targetRot.z - obj.rotation.z) * 0.22;
+        if (obj.userData.isGlowing) obj.userData.rimMesh.material.opacity = 0.55 + Math.sin(t * 5) * 0.3;
+      });
+      camera.position.x += (baseCamPos.x + tiltX - camera.position.x) * 0.08;
+      camera.position.y += (baseCamPos.y - tiltY - camera.position.y) * 0.08;
+      camera.position.z += (baseCamPos.z - camera.position.z) * 0.08;
+      camera.lookAt(lookTarget);
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      updateCameraBounds(); layoutAllHands(); renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    startNewGame();
+  </script>
+</body>
+</html>
