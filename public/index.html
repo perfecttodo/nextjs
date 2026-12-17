@@ -50,13 +50,13 @@ input[type=radio]{display:none}
 <input type="radio" name="l" id="l-tc" checked><input type="radio" name="l" id="l-sc"><input type="radio" name="l" id="l-en"><input type="radio" name="l" id="l-ja">
 <div class="tabs"><label for="l-tc" data-s="1">繁體</label><label for="l-sc" data-s="1">简体</label><label for="l-en" data-s="1">English</label><label for="l-ja" data-s="1">日本語</label></div>
 <div class="desc">
-<p class="tc">Tayino - Happy Reader 專為多孩家庭設計，免註冊登入即可直接閱讀，全本機隱私保存，支援粵語、國語、普通話、英語四語切換與繁簡顯示。孩子可透過「點哪讀哪」、慢速調節與逐詞高亮輕鬆認字；父母與兄姊更可錄製專屬陪讀音頻，並可選透過 Google Drive 跨設備備份家庭錄音。</p>
-<p class="sc">Tayino - Happy Reader 专为多孩家庭设计，免注册登录即可直接阅读，全本地隐私保存，支持粤语、国语、普通话、英语四语切换与繁简显示。孩子可通过“点哪读哪”、慢速调节与逐词高亮轻松认字；父母与兄姐更可录制专属陪读音频，并可选通过 Google Drive 跨设备备份家庭录音。</p>
-<p class="en">Tayino - Happy Reader is a free, no-login-required interactive multilingual story reader for families. Supports Cantonese, Taiwanese Mandarin, Putonghua, and English with instant script switching, Tap-to-Read, slow speeds, local family read-along recordings, and optional Google Drive backup.</p>
-<p class="ja">Tayino - Happy Reader は、お子様のいるご家庭向けの無料・登録不要の多言語インタラクティブ絵本リーダーです。広東語・台湾華語・普通話・英語の即時切り替えや「タッチで朗読」、再生速度調整、単語ハイライトに対応。ご家族の声で読み聞かせ録音もでき、Google ドライブでのバックアップも可能です。</p>
+<p class="tc">Tayino - Happy Reader 專為多孩家庭設計，免註冊登入即可直接閱讀，全本機隱私保存，支援粵語、國語、普通話、英語、日語五語切換與繁簡顯示。孩子可透過「點哪讀哪」、慢速調節與逐詞高亮輕鬆認字；父母與兄姊更可錄製專屬陪讀音頻，並可選透過 Google Drive 跨設備備份家庭錄音。</p>
+<p class="sc">Tayino - Happy Reader 专为多孩家庭设计，免注册登录即可直接阅读，全本地隐私保存，支持粤语、国语、普通话、英语、日语五语切换与繁简显示。孩子可通过“点哪读哪”、慢速调节与逐词高亮轻松认字；父母与兄姐更可录制专属陪读音频，并可选通过 Google Drive 跨设备备份家庭录音。</p>
+<p class="en">Tayino - Happy Reader is a free, no-login-required interactive multilingual story reader for families. Supports Cantonese, Taiwanese Mandarin, Putonghua, English, and Japanese with instant script switching, Tap-to-Read, slow speeds, local family read-along recordings, and optional Google Drive backup.</p>
+<p class="ja">Tayino - Happy Reader は、お子様のいるご家庭向けの無料・登録不要の多言語インタラクティブ絵本リーダーです。広東語・台湾華語・普通話・英語・日本語の即時切り替えや「タッチで朗読」、再生速度調整、単語ハイライトに対応。ご家族の声で読み聞かせ録音もでき、Google ドライブでのバックアップも可能です。</p>
 </div>
 <div class="feats" id="uiFeats">
-<span class="feat" data-tts="1">🗣️ 粵 · 國 · 普 · 英四語</span>
+<span class="feat" data-tts="1">🗣️ 粵 · 國 · 普 · 英 · 日五語</span>
 <span class="feat">👆 點哪讀哪 · 逐詞高亮</span>
 <span class="feat">🎙️ 家庭專屬伴讀錄音</span>
 <span class="feat">🔒 免註冊 · 本機隱私保存</span>
@@ -72,10 +72,10 @@ input[type=radio]{display:none}
   else if(l==="zh-cn"||l==="zh-sg"||l.includes("hans"))document.getElementById("l-sc").checked=true;
 
   var I18N={
-    tc:{tag:"專為多孩家庭設計的多語互動點讀繪本",go:"開始進入 · Enter →",note:"完全免費 · 無廣告干擾 · 打開即讀",feats:["🗣️ 粵 · 國 · 普 · 英四語","👆 點哪讀哪 · 逐詞高亮","🎙️ 家庭專屬伴讀錄音","🔒 免註冊 · 本機隱私保存"],tts:"歡迎來到快樂小讀者"},
-    sc:{tag:"专为多孩家庭设计的多语互动点读绘本",go:"开始进入 · Enter →",note:"完全免费 · 无广告干扰 · 打开即读",feats:["🗣️ 粤 · 国 · 普 · 英四语","👆 点哪读哪 · 逐词高亮","🎙️ 家庭专属伴读录音","🔒 免注册 · 本地隐私保存"],tts:"欢迎来到快乐小读者"},
-    en:{tag:"Interactive Multilingual Story Reader for Families",go:"Start Reading →",note:"100% Free · No Ads · Instant Access",feats:["🗣️ 4 Languages & Scripts","👆 Tap-to-Read & Highlight","🎙️ Family Read-Along Audio","🔒 No Login · Local Privacy"],tts:"Welcome to Happy Reader"},
-    ja:{tag:"家族みんなで楽しめる多言語インタラクティブ絵本",go:"読み始める · Start →",note:"完全無料 · 広告なし · 登録不要ですぐ使える",feats:["🗣️ 4言語・簡繁即時切替","👆 タッチ朗読＆ハイライト","🎙️ 家族の読み聞かせ録音","🔒 登録不要・端末内保存"],tts:"ハッピーリーダーへようこそ"}
+    tc:{tag:"專為多孩家庭設計的多語互動點讀繪本",go:"開始進入 · Enter →",note:"完全免費 · 無廣告干擾 · 打開即讀",feats:["🗣️ 粵 · 國 · 普 · 英 · 日五語","👆 點哪讀哪 · 逐詞高亮","🎙️ 家庭專屬伴讀錄音","🔒 免註冊 · 本機隱私保存"],tts:"歡迎來到快樂小讀者"},
+    sc:{tag:"专为多孩家庭设计的多语互动点读绘本",go:"开始进入 · Enter →",note:"完全免费 · 无广告干扰 · 打开即读",feats:["🗣️ 粤 · 国 · 普 · 英 · 日五语","👆 点哪读哪 · 逐词高亮","🎙️ 家庭专属伴读录音","🔒 免注册 · 本地隐私保存"],tts:"欢迎来到快乐小读者"},
+    en:{tag:"Interactive Multilingual Story Reader for Families",go:"Start Reading →",note:"100% Free · No Ads · Instant Access",feats:["🗣️ 5 Languages & Scripts","👆 Tap-to-Read & Highlight","🎙️ Family Read-Along Audio","🔒 No Login · Local Privacy"],tts:"Welcome to Happy Reader"},
+    ja:{tag:"家族みんなで楽しめる多言語インタラクティブ絵本",go:"読み始める · Start →",note:"完全無料 · 広告なし · 登録不要ですぐ使える",feats:["🗣️ 5言語・簡繁即時切替","👆 タッチ朗読＆ハイライト","🎙️ 家族の読み聞かせ録音","🔒 登録不要・端末内保存"],tts:"ハッピーリーダーへようこそ"}
   };
 
   function getLang(){
