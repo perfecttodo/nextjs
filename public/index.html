@@ -5,54 +5,115 @@
 <title>Tayino - Happy Reader · 快樂小讀者</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
 <style>
-:root{--bg:#FAF8F5;--text:#1C1917;--sub:#57534E;--muted:#A8A29E;--accent:#EA580C;--pill:#F1ECE6}
+:root{--bg:#FAF8F5;--card:rgba(255,255,255,.85);--text:#1C1917;--sub:#57534E;--muted:#78716C;--accent:#EA580C;--accent-light:#FFF7ED;--pill:#F1ECE6;--border:rgba(234,88,12,.16)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang TC","PingFang SC",sans-serif;background:var(--bg);background-image:radial-gradient(circle at 50% 0%,rgba(251,146,60,.22) 0%,transparent 65%);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px 68px;text-align:center}
-.wrap{max-width:540px;width:100%}
-.brand{display:inline-block;font-size:13px;font-weight:700;letter-spacing:1.5px;color:var(--accent);background:rgba(234,88,12,.08);padding:5px 14px;border-radius:999px;margin-bottom:18px}
-.icon{font-size:68px;display:inline-block;cursor:pointer;margin-bottom:12px;animation:flt 3.2s ease-in-out infinite;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang HK","PingFang TC","PingFang SC",sans-serif;background-color:var(--bg);background-image:radial-gradient(circle at 50% -5%,rgba(251,146,60,.25) 0%,transparent 58%),radial-gradient(rgba(234,88,12,.09) 1px,transparent 1px);background-size:100% 100%,22px 22px;color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:34px 20px 64px;text-align:center}
+.wrap{max-width:680px;width:100%;background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:30px;padding:36px 32px 32px;box-shadow:0 24px 60px -15px rgba(28,25,23,.1),0 0 0 1px rgba(255,255,255,.75) inset;animation:cardIn .55s cubic-bezier(.16,1,.3,1)}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.brand{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:1.4px;color:var(--accent);background:var(--accent-light);border:1px solid rgba(234,88,12,.18);padding:5px 15px;border-radius:999px;margin-bottom:16px}
+.icon{font-size:66px;display:inline-block;cursor:pointer;margin-bottom:8px;filter:drop-shadow(0 10px 16px rgba(234,88,12,.22));animation:flt 3.4s ease-in-out infinite;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
 .icon.boing{animation:boing .55s cubic-bezier(.34,1.56,.64,1)}
 @keyframes flt{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 @keyframes boing{0%{transform:scale(1)}30%{transform:scale(1.25,.78)}50%{transform:scale(.85,1.18)}70%{transform:scale(1.08,.94)}100%{transform:scale(1)}}
-h1{font-size:36px;font-weight:800;letter-spacing:-0.5px;margin-bottom:6px}
-.tag{font-size:17px;color:var(--sub);margin-bottom:26px}
+h1{font-size:34px;font-weight:800;letter-spacing:-0.6px;margin-bottom:6px;background:linear-gradient(135deg,#1C1917 30%,#7C2D12 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.tag{font-size:16px;font-weight:500;color:var(--sub);margin-bottom:20px}
 input[type=radio]{display:none}
-.tabs{display:inline-flex;background:var(--pill);padding:5px;border-radius:999px;margin-bottom:22px}
-.tabs label{font-size:14.5px;font-weight:600;color:var(--sub);padding:7px 20px;border-radius:999px;cursor:pointer;transition:all .25s}
-#l-tc:checked~.tabs label[for=l-tc],#l-sc:checked~.tabs label[for=l-sc],#l-en:checked~.tabs label[for=l-en]{background:#fff;color:var(--text);box-shadow:0 3px 8px rgba(0,0,0,.08)}
-.desc{font-size:17px;line-height:1.8;color:var(--sub);margin-bottom:36px;min-height:145px}
-.desc p{margin-bottom:14px;animation:sw .35s ease}
+.tabs{display:inline-flex;background:var(--pill);padding:4px;border-radius:999px;margin-bottom:18px;box-shadow:inset 0 1px 3px rgba(0,0,0,.05)}
+.tabs label{font-size:13.5px;font-weight:600;color:var(--muted);padding:6px 18px;border-radius:999px;cursor:pointer;transition:all .24s cubic-bezier(.16,1,.3,1)}
+.tabs label:hover{color:var(--text)}
+#l-tc:checked~.tabs label[for=l-tc],#l-sc:checked~.tabs label[for=l-sc],#l-en:checked~.tabs label[for=l-en],#l-ja:checked~.tabs label[for=l-ja]{background:#fff;color:var(--accent);box-shadow:0 3px 10px rgba(28,25,23,.08)}
+.desc{max-width:560px;margin:0 auto 20px;font-size:15.5px;line-height:1.8;color:var(--sub);min-height:110px}
+.desc p{display:none;animation:sw .35s cubic-bezier(.16,1,.3,1)}
 @keyframes sw{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-#l-tc:checked~.desc .tc,#l-sc:checked~.desc .sc,#l-en:checked~.desc .en{display:block}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:280px;background:linear-gradient(135deg,#F97316,#EA580C);color:#fff;font-size:18px;font-weight:700;padding:17px 32px;border-radius:18px;text-decoration:none;box-shadow:0 12px 24px -6px rgba(234,88,12,.42);transition:transform .2s}
-.btn:hover{transform:translateY(-3px) scale(1.02)}
-.note{margin-top:18px;font-size:14px;color:var(--muted)}
-.legal{position:fixed;bottom:14px;right:18px;font-size:13px;color:var(--muted)}
-.legal a{color:var(--muted);text-decoration:none}
-.legal a:hover{color:var(--sub);text-decoration:underline}
+#l-tc:checked~.desc .tc,#l-sc:checked~.desc .sc,#l-en:checked~.desc .en,#l-ja:checked~.desc .ja{display:block}
+.feats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:24px}
+.feat{font-size:12.5px;font-weight:600;color:var(--sub);background:rgba(255,255,255,.92);border:1px solid rgba(28,25,23,.07);padding:5px 12px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.02);cursor:pointer;transition:all .2s ease}
+.feat:hover{border-color:rgba(234,88,12,.35);color:var(--accent);transform:translateY(-1.5px)}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:300px;background:linear-gradient(135deg,#F97316,#EA580C);color:#fff;font-size:17.5px;font-weight:700;padding:16px 30px;border-radius:18px;text-decoration:none;box-shadow:0 12px 26px -6px rgba(234,88,12,.45);transition:transform .24s cubic-bezier(.34,1.56,.64,1),box-shadow .24s}
+.btn::after{content:"";position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.32),transparent);transform:skewX(-20deg);animation:shim 3.8s infinite}
+@keyframes shim{0%,60%{left:-100%}100%{left:160%}}
+.btn:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 16px 32px -6px rgba(234,88,12,.55)}
+.btn:active{transform:scale(.98)}
+.note{margin-top:13px;font-size:13px;font-weight:500;color:var(--muted)}
+.legal{margin-top:22px;font-size:12.5px;color:var(--muted)}
+.legal a{color:var(--muted);text-decoration:none;transition:color .2s}
+.legal a:hover{color:var(--accent);text-decoration:underline}
+@media(max-width:560px){body{padding:18px 14px 52px}.wrap{padding:26px 16px 24px;border-radius:24px}h1{font-size:26px}.tag{font-size:14px}.desc{font-size:14.5px;min-height:132px}.feat{font-size:11.5px;padding:4px 10px}}
 </style>
 </head>
 <body>
 <main class="wrap">
-<div class="brand">快樂小讀者 · INTERACTIVE STORY READER</div>
-<div><span class="icon" id="bk">📚</span></div>
+<div class="brand" id="uiBrand">✨ 快樂小讀者 · INTERACTIVE STORY READER</div>
+<div><span class="icon" id="bk" title="點我試試音效">📚</span></div>
 <h1>Tayino - Happy Reader</h1>
-<div class="tag">專為多孩家庭設計的多語互動點讀繪本</div>
-<input type="radio" name="l" id="l-tc" checked><input type="radio" name="l" id="l-sc"><input type="radio" name="l" id="l-en">
-<div class="tabs" style="display:none"><label for="l-tc" data-s="1">繁體</label><label for="l-sc" data-s="1">简体</label><label for="l-en" data-s="1">English</label></div>
+<div class="tag" id="uiTag">專為多孩家庭設計的多語互動點讀繪本</div>
+<input type="radio" name="l" id="l-tc" checked><input type="radio" name="l" id="l-sc"><input type="radio" name="l" id="l-en"><input type="radio" name="l" id="l-ja">
+<div class="tabs"><label for="l-tc" data-s="1">繁體</label><label for="l-sc" data-s="1">简体</label><label for="l-en" data-s="1">English</label><label for="l-ja" data-s="1">日本語</label></div>
 <div class="desc">
 <p class="tc">Tayino - Happy Reader 專為多孩家庭設計，免註冊登入即可直接閱讀，全本機隱私保存，支援粵語、國語、普通話、英語四語切換與繁簡顯示。孩子可透過「點哪讀哪」、慢速調節與逐詞高亮輕鬆認字；父母與兄姊更可錄製專屬陪讀音頻，並可選透過 Google Drive 跨設備備份家庭錄音。</p>
-<p class="sc" style="display:none">Tayino - Happy Reader 专为多孩家庭设计，免注册登录即可直接阅读，全本地隐私保存，支持粤语、国语、普通话、英语四语切换与繁简显示。孩子可通过“点哪读哪”、慢速调节与逐词高亮轻松认字；父母与兄姐更可录制专属陪读音频，并可选通过 Google Drive 跨设备备份家庭录音。</p>
+<p class="sc">Tayino - Happy Reader 专为多孩家庭设计，免注册登录即可直接阅读，全本地隐私保存，支持粤语、国语、普通话、英语四语切换与繁简显示。孩子可通过“点哪读哪”、慢速调节与逐词高亮轻松认字；父母与兄姐更可录制专属陪读音频，并可选通过 Google Drive 跨设备备份家庭录音。</p>
 <p class="en">Tayino - Happy Reader is a free, no-login-required interactive multilingual story reader for families. Supports Cantonese, Taiwanese Mandarin, Putonghua, and English with instant script switching, Tap-to-Read, slow speeds, local family read-along recordings, and optional Google Drive backup.</p>
+<p class="ja">Tayino - Happy Reader は、お子様のいるご家庭向けの無料・登録不要の多言語インタラクティブ絵本リーダーです。広東語・台湾華語・普通話・英語の即時切り替えや「タッチで朗読」、再生速度調整、単語ハイライトに対応。ご家族の声で読み聞かせ録音もでき、Google ドライブでのバックアップも可能です。</p>
+</div>
+<div class="feats" id="uiFeats">
+<span class="feat" data-tts="1">🗣️ 粵 · 國 · 普 · 英四語</span>
+<span class="feat">👆 點哪讀哪 · 逐詞高亮</span>
+<span class="feat">🎙️ 家庭專屬伴讀錄音</span>
+<span class="feat">🔒 免註冊 · 本機隱私保存</span>
 </div>
 <a href="reading" class="btn" id="go">開始進入 · Enter &rarr;</a>
-<div class="note">粵 · 國 · 普 · 英 ｜ 免註冊直接進入</div>
+<div class="note" id="uiNote">完全免費 · 無廣告干擾 · 打開即讀</div>
 </main>
 <footer class="legal"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
 <script>
-(function(){var l=(navigator.language||"").toLowerCase();if(l.startsWith("en"))document.getElementById("l-en").checked=true;else if(l==="zh-cn"||l==="zh-sg"||l.includes("hans"))document.getElementById("l-sc").checked=true})();
-(function(){var A=window.AudioContext||window.webkitAudioContext,c=null;function g(){if(!c&&A)c=new A;if(c&&c.state==="suspended")c.resume();return c}function t(f,y,d,w,v){var a=g();if(!a)return;var n=a.currentTime+(w||0),o=a.createOscillator(),u=a.createGain();o.type=y||"sine";o.frequency.setValueAtTime(f,n);u.gain.setValueAtTime(.001,n);u.gain.exponentialRampToValueAtTime(v||.12,n+.015);u.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(u);u.connect(a.destination);o.start(n);o.stop(n+d+.02)}document.querySelectorAll("[data-s]").forEach(function(e){e.addEventListener("click",function(){t(587.33,"sine",.12,0,.1);t(880,"sine",.16,.045,.08)})});var b=document.getElementById("bk");if(b)b.addEventListener("click",function(){[523.25,659.25,783.99,1046.5].forEach(function(f,i){t(f,"triangle",.24,i*.06,.11)});b.classList.remove("boing");void b.offsetWidth;b.classList.add("boing")});var e=document.getElementById("go");if(e)e.addEventListener("click",function(v){v.preventDefault();[523.25,659.25,783.99,1046.5].forEach(function(f,i){t(f,i===3?"triangle":"sine",.4,i*.03,.1)});setTimeout(function(){window.location.href=e.getAttribute("href")},180)})})();
+(function(){
+  var l=(navigator.language||"").toLowerCase();
+  if(l.startsWith("ja"))document.getElementById("l-ja").checked=true;else if(l.startsWith("en"))document.getElementById("l-en").checked=true;
+  else if(l==="zh-cn"||l==="zh-sg"||l.includes("hans"))document.getElementById("l-sc").checked=true;
+
+  var I18N={
+    tc:{tag:"專為多孩家庭設計的多語互動點讀繪本",go:"開始進入 · Enter →",note:"完全免費 · 無廣告干擾 · 打開即讀",feats:["🗣️ 粵 · 國 · 普 · 英四語","👆 點哪讀哪 · 逐詞高亮","🎙️ 家庭專屬伴讀錄音","🔒 免註冊 · 本機隱私保存"],tts:"歡迎來到快樂小讀者"},
+    sc:{tag:"专为多孩家庭设计的多语互动点读绘本",go:"开始进入 · Enter →",note:"完全免费 · 无广告干扰 · 打开即读",feats:["🗣️ 粤 · 国 · 普 · 英四语","👆 点哪读哪 · 逐词高亮","🎙️ 家庭专属伴读录音","🔒 免注册 · 本地隐私保存"],tts:"欢迎来到快乐小读者"},
+    en:{tag:"Interactive Multilingual Story Reader for Families",go:"Start Reading →",note:"100% Free · No Ads · Instant Access",feats:["🗣️ 4 Languages & Scripts","👆 Tap-to-Read & Highlight","🎙️ Family Read-Along Audio","🔒 No Login · Local Privacy"],tts:"Welcome to Happy Reader"},
+    ja:{tag:"家族みんなで楽しめる多言語インタラクティブ絵本",go:"読み始める · Start →",note:"完全無料 · 広告なし · 登録不要ですぐ使える",feats:["🗣️ 4言語・簡繁即時切替","👆 タッチ朗読＆ハイライト","🎙️ 家族の読み聞かせ録音","🔒 登録不要・端末内保存"],tts:"ハッピーリーダーへようこそ"}
+  };
+
+  function getLang(){
+    if(document.getElementById("l-ja")&&document.getElementById("l-ja").checked)return "ja";if(document.getElementById("l-en").checked)return "en";
+    if(document.getElementById("l-sc").checked)return "sc";
+    return "tc";
+  }
+
+  function syncAllLang(){
+    var k=getLang(),d=I18N[k];
+    document.getElementById("uiTag").textContent=d.tag;
+    document.getElementById("go").textContent=d.go;
+    document.getElementById("uiNote").textContent=d.note;
+    var fs=document.querySelectorAll("#uiFeats .feat");
+    d.feats.forEach(function(txt,idx){if(fs[idx])fs[idx].textContent=txt;});
+  }
+  syncAllLang();
+  ["l-tc","l-sc","l-en","l-ja"].forEach(function(id){document.getElementById(id).addEventListener("change",syncAllLang);});
+
+  var A=window.AudioContext||window.webkitAudioContext,c=null;
+  function g(){if(!c&&A)c=new A;if(c&&c.state==="suspended")c.resume();return c}
+  function t(f,y,d,w,v){var a=g();if(!a)return;var n=a.currentTime+(w||0),o=a.createOscillator(),u=a.createGain();o.type=y||"sine";o.frequency.setValueAtTime(f,n);u.gain.setValueAtTime(.001,n);u.gain.exponentialRampToValueAtTime(v||.12,n+.015);u.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(u);u.connect(a.destination);o.start(n);o.stop(n+d+.02)}
+  document.querySelectorAll("[data-s]").forEach(function(e){e.addEventListener("click",function(){t(587.33,"sine",.12,0,.1);t(880,"sine",.16,.045,.08)})});
+  document.querySelectorAll("#uiFeats .feat").forEach(function(el,idx){
+    el.addEventListener("click",function(){
+      t(659.25+idx*110,"triangle",.15,0,.09);
+      if(el.dataset.tts&&window.speechSynthesis){
+        try{window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(I18N[getLang()].tts);var gl=getLang();u.lang=gl==="ja"?"ja-JP":(gl==="en"?"en-US":(gl==="sc"?"zh-CN":"zh-HK"));window.speechSynthesis.speak(u);}catch(err){}
+      }
+    });
+  });
+  var b=document.getElementById("bk");
+  if(b)b.addEventListener("click",function(){[523.25,659.25,783.99,1046.5].forEach(function(f,i){t(f,"triangle",.24,i*.06,.11)});b.classList.remove("boing");void b.offsetWidth;b.classList.add("boing")});
+  var e=document.getElementById("go");
+  if(e)e.addEventListener("click",function(v){v.preventDefault();[523.25,659.25,783.99,1046.5].forEach(function(f,i){t(f,i===3?"triangle":"sine",.4,i*.03,.1)});setTimeout(function(){window.location.href=e.getAttribute("href")},180)});
+})();
 </script>
 <script src="env-config.js"></script>
+<script src="yt-showcase.js" defer></script>
 </body>
 </html>
