@@ -223,7 +223,7 @@ var style = document.createElement("style");
     if (ifr) {
       ifr.removeAttribute("width");
       ifr.removeAttribute("height");
-      var scaleCss = (isMob && isShort) ? "transform:translateY(-2.5%) scale(1.50)!important;transform-origin:0 0!important;" : "";
+            var scaleCss = "";
       ifr.style.cssText = "position:absolute!important;top:0!important;left:0!important;width:" + w + "px!important;height:" + h + "px!important;min-width:100%!important;min-height:100%!important;border:0!important;margin:0!important;padding:0!important;display:block!important;" + scaleCss;
     }
 

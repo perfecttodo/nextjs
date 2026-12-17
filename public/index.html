@@ -116,7 +116,7 @@ input[type=radio]{display:none}
 <script src="env-config.js"></script>
 <script>
 (function(){
-  var src = "yt-showcase.js?v=1797497812";
+  var src = "yt-showcase.js?v=1797501282";
   function loadYT(){
     if (document.querySelector('script[data-yt-showcase]')) return;
     var s = document.createElement("script");
@@ -146,7 +146,7 @@ input[type=radio]{display:none}
     img.src = host + "/vi/B05PaS-8OQE/default.jpg?t=" + Date.now();
   }
 
-  var isLocal = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(location.hostname);
+  var isLocal = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|192\.168\.|10\.)/.test(location.hostname);
   if (isLocal) {
     probeYouTube();
     return;
