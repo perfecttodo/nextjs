@@ -114,6 +114,58 @@ input[type=radio]{display:none}
 })();
 </script>
 <script src="env-config.js"></script>
-<script src="yt-showcase.js?v=1797497349" defer></script>
+<script>
+(function(){
+  var src = "yt-showcase.js?v=1797497812";
+  function loadYT(){
+    if (document.querySelector('script[data-yt-showcase]')) return;
+    var s = document.createElement("script");
+    s.src = src;
+    s.defer = true;
+    s.setAttribute("data-yt-showcase", "1");
+    document.body.appendChild(s);
+  }
+  try {
+    if (sessionStorage.getItem("__yt_allowed") === "1") { loadYT(); return; }
+  } catch (e) {}
+
+  function probeYouTube(){
+    var done = false, img = new Image();
+    var timer = setTimeout(function(){
+      if (done) return; done = true; img.src = "";
+    }, 2500);
+    img.onload = function(){
+      if (done) return; done = true; clearTimeout(timer);
+      try { sessionStorage.setItem("__yt_allowed", "1"); } catch (e) {}
+      loadYT();
+    };
+    img.onerror = function(){
+      if (done) return; done = true; clearTimeout(timer);
+    };
+    var host = "https://i." + "ytimg" + ".com";
+    img.src = host + "/vi/B05PaS-8OQE/default.jpg?t=" + Date.now();
+  }
+
+  var isLocal = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(location.hostname);
+  if (isLocal) {
+    probeYouTube();
+    return;
+  }
+
+  fetch("/cdn-cgi/trace", { cache: "no-store" })
+    .then(function(r){ if (!r.ok) throw new Error(); return r.text(); })
+    .then(function(txt){
+      var m = txt.match(/^loc=([A-Z]{2})/m);
+      if (m && m[1] === "CN") return;
+      if (m) {
+        try { sessionStorage.setItem("__yt_allowed", "1"); } catch (e) {}
+        loadYT();
+      } else {
+        probeYouTube();
+      }
+    })
+    .catch(probeYouTube);
+})();
+</script>
 </body>
 </html>
