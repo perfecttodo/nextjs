@@ -176,6 +176,7 @@
       if (data.event === "onStateChange") {
         if (data.info === 1) { isPlaying = true; showStateIcon("▶", false); }
         else if (data.info === 2) { isPlaying = false; showStateIcon("⏸", true); }
+        else if (data.info === 0 && modal.classList.contains("open") && YT_VIDEOS.length > 1) { stepVideo(1); }
       }
     } catch (err) {}
   });
@@ -249,9 +250,17 @@
 
     var ifrEl = document.getElementById("ytPlayerIfr");
     if (ifrEl) {
-      ifrEl.onload = function () {
-        try { ifrEl.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*"); } catch (err) {}
-      };
+      var subAttempts = 0;
+      var subTimer = setInterval(function () {
+        if (!ifrEl.contentWindow || !modal.classList.contains("open") || ++subAttempts > 12) {
+          clearInterval(subTimer);
+          return;
+        }
+        try {
+          ifrEl.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*");
+          ifrEl.contentWindow.postMessage(JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"] }), "*");
+        } catch (err) {}
+      }, 400);
     }
     var tapLayer = document.getElementById("ytTapLayer");
     if (tapLayer) tapLayer.onclick = function (e) { e.stopPropagation(); togglePlay(); };
