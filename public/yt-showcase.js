@@ -71,7 +71,7 @@
     ".yt-card:hover .yt-play{transform:scale(1.15);background:#EA580C}",
     ".yt-badge{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:999px;background:rgba(28,25,23,.75);backdrop-filter:blur(6px);color:#fff;font-size:10.5px;font-weight:600}",
     ".yt-title{padding:9px 4px 2px;font-size:13px;font-weight:700;color:#1C1917;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
-    ".yt-modal{position:fixed;inset:0;z-index:2147483645;background:#09090B;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility .25s}",
+    ".yt-modal{position:fixed;inset:0;z-index:2147483645;background:radial-gradient(circle at 50% 25%,rgba(234,88,12,.18) 0%,rgba(24,20,18,.92) 55%,rgba(10,10,12,.97) 100%);backdrop-filter:blur(22px) saturate(135%);-webkit-backdrop-filter:blur(22px) saturate(135%);display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:opacity .28s ease,visibility .28s;overflow:hidden}",".yt-ambient{position:absolute;inset:-15%;z-index:0;background-size:cover;background-position:center;filter:blur(58px) brightness(.42) saturate(1.45);transform:scale(1.15);opacity:.85;pointer-events:none;transition:background-image .5s ease,opacity .4s ease}",".yt-stage-row,.yt-swipe-tip,.yt-pills{position:relative;z-index:2}",
     ".yt-modal.open{opacity:1;visibility:visible}",
     ".yt-stage-row{display:flex;align-items:center;justify-content:center;width:100%;height:100%;gap:16px}",
     ".yt-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1C1917;border-radius:20px;padding:10px;box-shadow:0 24px 60px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.15)}",
@@ -118,7 +118,7 @@
   var modal = document.createElement("div");
   modal.className = "yt-modal";
   modal.innerHTML =
-    '<button class="yt-close" title="關閉 (ESC)">✕</button>' +
+    '<div class="yt-ambient" id="ytAmbient"></div><button class="yt-close" title="關閉 (ESC)">✕</button>' +
     '<div class="yt-stage-row">' +
     '  <button class="yt-nav" id="ytPrev" title="上一部">‹</button>' +
     '  <div class="yt-stage" id="ytStage">' +
@@ -207,7 +207,7 @@
     if (mobBar) mobBar.style.width = isMob ? "100%" : (w + "px");
 
     if (isMob) {
-      stage.style.cssText = "width:100vw!important;max-width:100vw!important;height:100dvh!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;background:#09090B!important;border-radius:0!important;padding:54px 14px 18px!important;box-sizing:border-box!important;box-shadow:none!important;";
+      stage.style.cssText = "width:100vw!important;max-width:100vw!important;height:100dvh!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;background:transparent!important;border-radius:0!important;padding:54px 14px 18px!important;box-sizing:border-box!important;box-shadow:none!important;";
     } else {
       stage.style.cssText = "width:" + (w + 20) + "px!important;max-width:96vw!important;height:auto!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;background:#1C1917!important;border-radius:20px!important;padding:10px!important;box-sizing:border-box!important;box-shadow:0 24px 60px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.15)!important;";
     }
@@ -241,6 +241,8 @@
     var lang = getLang(), t = I18N[lang], v = YT_VIDEOS[idx], meta = v[lang] || v.tc;
 
     fitVideoBox(v.isShort);
+    var ambEl = document.getElementById("ytAmbient");
+    if (ambEl) ambEl.style.backgroundImage = "url(" + YT_IMG_BASE + v.id + "/hqdefault.jpg)";
     var boxEl = document.getElementById("ytFrameBox");
     boxEl.innerHTML =
       '<iframe id="ytPlayerIfr" src="' + YT_EMBED_BASE + v.id +
