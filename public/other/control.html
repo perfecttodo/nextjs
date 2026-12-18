@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>服務控制面板</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: #f4f5f7; }
+    .card { background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); width: 340px; text-align: center; }
+    h2 { margin-top: 0; color: #1f2937; font-size: 20px; }
+    input { width: 100%; padding: 10px; margin: 12px 0; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+    .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+    button { flex: 1; padding: 10px; border: none; border-radius: 6px; color: #fff; font-size: 15px; cursor: pointer; font-weight: 500; }
+    .btn-primary { background: #2563eb; width: 100%; }
+    .btn-enable { background: #10b981; }
+    .btn-disable { background: #ef4444; }
+    button:hover { opacity: 0.9; }
+    .log { margin-top: 18px; font-size: 13px; color: #4b5563; word-break: break-all; min-height: 20px; }
+    .reset { margin-top: 15px; font-size: 12px; color: #9ca3af; cursor: pointer; text-decoration: underline; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <!-- 初始化密碼介面 -->
+    <div id="setup-view" class="hidden">
+      <h2>初始化管理員密碼</h2>
+      <input type="password" id="init-pwd" placeholder="請設定管理員密碼">
+      <button class="btn-primary" onclick="savePassword()">儲存並進入</button>
+    </div>
+
+    <!-- 控制操作介面 -->
+    <div id="control-view" class="hidden">
+      <h2>服務控制面板</h2>
+      <input type="password" id="verify-pwd" placeholder="請輸入管理員密碼以確認操作">
+      <div class="btn-group">
+        <button class="btn-enable" onclick="triggerAction('enable')">Enable</button>
+        <button class="btn-disable" onclick="triggerAction('disable')">Disable</button>
+      </div>
+      <div class="log" id="status-log">等待操作...</div>
+      <div class="reset" onclick="resetPassword()">重設管理員密碼</div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'admin_ctrl_pwd';
+
+    function init() {
+      const savedPwd = localStorage.getItem(STORAGE_KEY);
+      document.getElementById('setup-view').classList.toggle('hidden', !!savedPwd);
+      document.getElementById('control-view').classList.toggle('hidden', !savedPwd);
+    }
+
+    function savePassword() {
+      const pwd = document.getElementById('init-pwd').value.trim();
+      if (!pwd) return alert('密碼不能為空！');
+      localStorage.setItem(STORAGE_KEY, pwd);
+      document.getElementById('init-pwd').value = '';
+      init();
+    }
+
+    function resetPassword() {
+      if (confirm('確定要清除目前密碼並重新設定嗎？')) {
+        localStorage.removeItem(STORAGE_KEY);
+        document.getElementById('verify-pwd').value = '';
+        init();
+      }
+    }
+
+    async function triggerAction(action) {
+      const pwdInput = document.getElementById('verify-pwd');
+      const inputPwd = pwdInput.value;
+      pwdInput.value = '';
+
+      const savedPwd = localStorage.getItem(STORAGE_KEY);
+      const logEl = document.getElementById('status-log');
+
+      if (inputPwd !== savedPwd) {
+        logEl.style.color = '#ef4444';
+        logEl.textContent = '❌ 密碼錯誤，拒絕執行！';
+        return;
+      }
+
+      const actionLabel = action === 'enable' ? 'Enable' : 'Disable';
+      const url = action === 'enable' 
+        ? 'http://localhost:5001/enable?coin=30' 
+        : 'http://localhost:5001/disable';
+
+      logEl.style.color = '#2563eb';
+      logEl.textContent = `⏳ 正在執行 ${actionLabel} 指令...`;
+
+      try {
+        const res = await fetch(url);
+        const text = await res.text();
+        logEl.style.color = '#10b981';
+        logEl.textContent = `✅ ${actionLabel} 執行成功${text ? '：' + text : ''}`;
+      } catch (err) {
+        logEl.style.color = '#ef4444';
+        logEl.textContent = `❌ ${actionLabel} 請求失敗（無法連線至本地服務或跨域受阻）`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

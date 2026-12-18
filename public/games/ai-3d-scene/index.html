@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 自然语言 3D 场景控制器 (Three.js 0.187.0)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #121417; color: #e2e8f0; display: flex; height: 100vh; overflow: hidden; }
+    #canvas-container { flex: 1; position: relative; height: 100%; }
+    #hud-tip { position: absolute; top: 12px; left: 12px; background: rgba(18, 20, 23, 0.78); border: 1px solid #2d3748; padding: 8px 12px; border-radius: 6px; font-size: 12px; color: #a0aec0; pointer-events: none; }
+    #sidebar { width: 420px; background: #1a1d24; border-left: 1px solid #2d3748; display: flex; flex-direction: column; padding: 14px; gap: 12px; overflow-y: auto; }
+    h2 { font-size: 16px; color: #38bdf8; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 11px; background: #0284c7; color: #fff; padding: 2px 6px; border-radius: 4px; }
+    .panel-box { background: #222630; border: 1px solid #334155; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .panel-title { font-size: 12px; font-weight: bold; color: #94a3b8; display: flex; justify-content: space-between; }
+    select, input, textarea, button { background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 4px; padding: 8px; font-size: 13px; }
+    textarea { resize: vertical; min-height: 64px; font-family: inherit; }
+    button { background: #0284c7; border: none; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+    button:hover { background: #0369a1; }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    .quick-cmds { display: flex; flex-wrap: wrap; gap: 6px; }
+    .quick-cmds button { font-size: 11px; padding: 4px 8px; font-weight: normal; }
+    pre { background: #0b0f19; border: 1px solid #1e293b; border-radius: 4px; padding: 8px; font-size: 11px; font-family: ui-monospace, Menlo, monospace; color: #34d399; max-height: 170px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+    #log-list { max-height: 170px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .log-item { padding: 5px 8px; border-radius: 4px; background: #0f172a; border-left: 3px solid #38bdf8; }
+    .log-item.error { border-left-color: #ef4444; color: #fca5a5; background: rgba(127, 29, 29, 0.25); }
+    .log-item.success { border-left-color: #22c55e; color: #bbf7d0; }
+    .log-item.warn { border-left-color: #f59e0b; color: #fde68a; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://jsdelivr.net",
+      "three/addons/": "https://jsdelivr.net"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-container">
+    <div id="hud-tip">🖱️ 左键旋转 | 右键平移 | 滚轮缩放 | Three.js v0.187.0</div>
+  </div>
+  <div id="sidebar">
+    <h2>AI 3D 场景控制台 <span class="badge">Function Calling</span></h2>
+    <div class="panel-box">
+      <div class="panel-title"><span>1. AI 调度引擎模式</span></div>
+      <select id="ai-mode">
+        <option value="mock">本地模拟工具调用模式 (无需后端直接体验)</option>
+        <option value="backend">真实大模型后端代理模式 (POST /api/ai/scene-tools)</option>
+      </select>
+      <input id="backend-url" type="text" value="/api/ai/scene-tools" placeholder="后端代理接口地址" style="display:none;" />
+    </div>
+    <div class="panel-box">
+      <div class="panel-title"><span>2. 自然语言指令</span></div>
+      <textarea id="prompt-input" placeholder="例如：创建一个红色的立方体在 (0, 1, 0)，再创建一个蓝色球体在 (2, 1, 0)"></textarea>
+      <div class="quick-cmds">
+        <button class="secondary" data-cmd="创建一个红色的立方体，位置在 (0, 1, 0)">+ 红色立方体</button>
+        <button class="secondary" data-cmd="创建一个绿色的球体在 (2.5, 1, 0)">+ 绿色球体</button>
+        <button class="secondary" data-cmd="创建一个黄色圆柱体在 (-2.5, 1, 0)">+ 黄色圆柱</button>
+        <button class="secondary" data-cmd="把 obj_1 的颜色改成紫色">改 obj_1 紫色</button>
+        <button class="secondary" data-cmd="把 obj_1 移动到 (0, 2.5, 0) 并缩放到 1.5 倍">移动并缩放 obj_1</button>
+        <button class="danger" data-cmd="清空场景">清空场景</button>
+      </div>
+      <button id="send-btn">执行自然语言指令 (Enter)</button>
+    </div>
+    <div class="panel-box">
+      <div class="panel-title"><span>3. 场景状态快照 (JSON)</span><span id="obj-count">0 / 30 物体</span></div>
+      <pre id="scene-json">[]</pre>
+    </div>
+    <div class="panel-box" style="flex:1;">
+      <div class="panel-title"><span>4. Function Calling 执行日志</span><button id="clear-log-btn" class="secondary" style="padding:2px 6px;font-size:11px;">清日志</button></div>
+      <div id="log-list"></div>
+    </div>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const SECURITY_LIMITS = {
+      MAX_OBJECTS_TOTAL: 30, MAX_BATCH_CALLS: 5,
+      MIN_POS: -20, MAX_POS: 20, MIN_SCALE: 0.1, MAX_SCALE: 5.0,
+      ALLOWED_SHAPES: ['box', 'sphere', 'cylinder']
+    };
+
+    const TOOL_SCHEMAS = [
+      { type: 'function', function: { name: 'create_object', description: '创建立方体、球体或圆柱体', parameters: { type: 'object', properties: { shape: { type: 'string', enum: ['box', 'sphere', 'cylinder'] }, color: { type: 'string' }, position: { type: 'array', items: { type: 'number' } }, scale: { type: 'array', items: { type: 'number' } } }, required: ['shape'] } } },
+      { type: 'function', function: { name: 'update_color', description: '修改指定 ID 物体颜色', parameters: { type: 'object', properties: { id: { type: 'string' }, color: { type: 'string' } }, required: ['id', 'color'] } } },
+      { type: 'function', function: { name: 'transform_object', description: '移动或缩放指定 ID 物体', parameters: { type: 'object', properties: { id: { type: 'string' }, position: { type: 'array', items: { type: 'number' } }, scale: { type: 'array', items: { type: 'number' } } }, required: ['id'] } } },
+      { type: 'function', function: { name: 'clear_scene', description: '清空场景所有物体', parameters: { type: 'object', properties: {} } } }
+    ];
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x121417);
+    const camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 200);
+    camera.position.set(6, 6, 8);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+    dirLight.position.set(8, 14, 10);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+    scene.add(new THREE.GridHelper(20, 20, 0x334155, 0x1e293b));
+    scene.add(new THREE.AxesHelper(2));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+    (function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();
+    let idCounter = 1;
+    const sceneRegistry = new Map();
+
+    function getSceneStateJSON() {
+      const list = [];
+      for (const { meta } of sceneRegistry.values()) list.push({ ...meta });
+      return list;
+    }
+
+    function syncSceneUI() {
+      const state = getSceneStateJSON();
+      document.getElementById('scene-json').textContent = JSON.stringify(state, null, 2);
+      document.getElementById('obj-count').textContent = `${state.length} / ${SECURITY_LIMITS.MAX_OBJECTS_TOTAL} 物体`;
+    }
+
+    function appendLog(message, type = 'info') {
+      const logList = document.getElementById('log-list');
+      const div = document.createElement('div');
+      div.className = `log-item ${type}`;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logList.prepend(div);
+    }
+
+    function validateVec3(arr, min, max, defaultVal) {
+      if (arr === undefined) return [...defaultVal];
+      if (!Array.isArray(arr) || arr.length !== 3) throw new Error(`向量必须为长度3的数组`);
+      return arr.map((v) => {
+        if (typeof v !== 'number' || Number.isNaN(v) || !Number.isFinite(v)) throw new Error(`无效数字: ${v}`);
+        if (v < min || v > max) throw new Error(`数值 ${v} 超出安全范围 [${min}, ${max}]`);
+        return Number(v.toFixed(3));
+      });
+    }
+
+    function validateColor(colorStr, defaultColor = '#38bdf8') {
+      if (!colorStr) return defaultColor;
+      if (typeof colorStr !== 'string' || colorStr.length > 32) throw new Error('颜色参数非法');
+      if (!/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/.test(colorStr.trim())) throw new Error(`不支持的颜色格式: "${colorStr}"`);
+      const c = new THREE.Color();
+      c.setStyle(colorStr.trim());
+      return '#' + c.getHexString();
+    }
+
+    const TOOL_HANDLERS = Object.freeze({
+      create_object(args) {
+        if (sceneRegistry.size >= SECURITY_LIMITS.MAX_OBJECTS_TOTAL) throw new Error(`已达场景最大物体上限 (${SECURITY_LIMITS.MAX_OBJECTS_TOTAL})`);
+        const shape = String(args?.shape || '').toLowerCase();
+        if (!SECURITY_LIMITS.ALLOWED_SHAPES.includes(shape)) throw new Error(`非法几何体类型 "${shape}"`);
+        const color = validateColor(args?.color, '#38bdf8');
+        const position = validateVec3(args?.position, SECURITY_LIMITS.MIN_POS, SECURITY_LIMITS.MAX_POS, [0, 0.5, 0]);
+        const scale = validateVec3(args?.scale, SECURITY_LIMITS.MIN_SCALE, SECURITY_LIMITS.MAX_SCALE, [1, 1, 1]);
+
+        let geometry;
+        if (shape === 'box') geometry = new THREE.BoxGeometry(1, 1, 1);
+        else if (shape === 'sphere') geometry = new THREE.SphereGeometry(0.6, 32, 24);
+        else if (shape === 'cylinder') geometry = new THREE.CylinderGeometry(0.5, 0.5, 1.2, 32);
+
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.1 }));
+        mesh.position.set(...position);
+        mesh.scale.set(...scale);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+
+        const id = `obj_${idCounter++}`;
+        mesh.name = id;
+        scene.add(mesh);
+        sceneRegistry.set(id, { meta: { id, shape, color, position, scale }, mesh });
+        return `创建成功: ${id} (${shape}, 颜色 ${color})`;
+      },
+      update_color(args) {
+        const id = String(args?.id || '').trim();
+        const entry = sceneRegistry.get(id);
+        if (!entry) throw new Error(`未找到物体: "${id}"`);
+        const color = validateColor(args?.color);
+        entry.mesh.material.color.setStyle(color);
+        entry.meta.color = color;
+        return `已将 ${id} 颜色修改为 ${color}`;
+      },
+      transform_object(args) {
+        const id = String(args?.id || '').trim();
+        const entry = sceneRegistry.get(id);
+        if (!entry) throw new Error(`未找到物体: "${id}"`);
+        const actions = [];
+        if (args?.position !== undefined) {
+          const pos = validateVec3(args.position, SECURITY_LIMITS.MIN_POS, SECURITY_LIMITS.MAX_POS, entry.meta.position);
+          entry.mesh.position.set(...pos);
+          entry.meta.position = pos;
+          actions.push(`位置 [${pos.join(', ')}]`);
+        }
+        if (args?.scale !== undefined) {
+          const scl = validateVec3(args.scale, SECURITY_LIMITS.MIN_SCALE, SECURITY_LIMITS.MAX_SCALE, entry.meta.scale);
+          entry.mesh.scale.set(...scl);
+          entry.meta.scale = scl;
+          actions.push(`缩放 [${scl.join(', ')}]`);
+        }
+        if (actions.length === 0) throw new Error('至少需要提供 position 或 scale');
+        return `${id} 变换完成: ${actions.join('，')}`;
+      },
+      clear_scene() {
+        const count = sceneRegistry.size;
+        for (const { mesh } of sceneRegistry.values()) {
+          scene.remove(mesh);
+          mesh.geometry.dispose();
+          mesh.material.dispose();
+        }
+        sceneRegistry.clear();
+        idCounter = 1;
+        return `已清空场景（移除 ${count} 个物体）`;
+      }
+    });
+
+    function executeToolCalls(toolCalls) {
+      if (!Array.isArray(toolCalls) || toolCalls.length === 0) { appendLog('AI 未返回可执行工具调用', 'warn'); return; }
+      if (toolCalls.length > SECURITY_LIMITS.MAX_BATCH_CALLS) { appendLog(`安全拦截：单次调用数 (${toolCalls.length}) 超上限`, 'error'); return; }
+      for (const call of toolCalls) {
+        const fnName = call?.function?.name;
+        if (!fnName || !Object.hasOwn(TOOL_HANDLERS, fnName)) { appendLog(`安全拦截：非法工具名 "${fnName}"`, 'error'); continue; }
+        let parsedArgs = {};
+        try {
+          const raw = call?.function?.arguments;
+          parsedArgs = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw || {});
+        } catch (e) { appendLog(`参数 JSON 解析失败 (${fnName})`, 'error'); continue; }
+        try {
+          appendLog(`[${fnName}] ${TOOL_HANDLERS[fnName](parsedArgs)}`, 'success');
+        } catch (err) {
+          appendLog(`[${fnName}] 校验/执行失败: ${err.message}`, 'error');
+        }
+      }
+      syncSceneUI();
+    }
