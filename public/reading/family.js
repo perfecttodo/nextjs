@@ -108,7 +108,80 @@ const FamilyManager = (() => {
     }
   }
 
+
+  function verifyParentForMemberChange(actionLabel) {
+    const lockEnabled = (typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('parent_lock'));
+    if (!lockEnabled) return Promise.resolve(true);
+
+    const savedPin = (localStorage.getItem('reading_parent_pin_v1') || '').trim();
+    const hasPin = /^\d{4,6}$/.test(savedPin);
+    const vId = (typeof VOICE_PREFS !== 'undefined' && typeof voiceIdx !== 'undefined') ? (VOICE_PREFS.at(voiceIdx)?.id || 'hk') : 'hk';
+    const sId = (typeof SCRIPT_PREFS !== 'undefined' && typeof scriptIdx !== 'undefined') ? (SCRIPT_PREFS.at(scriptIdx)?.id || 'hk') : 'hk';
+    const isEn = (typeof isNonChineseVoice === 'function' ? isNonChineseVoice(vId) : vId === 'en') && vId !== 'ja';
+    const isJa = vId === 'ja';
+    const isCn = sId === 'cn';
+    const tr = (hk, cn, en, ja) => isJa ? (ja || en) : (isEn ? en : (isCn ? cn : hk));
+
+    return new Promise((resolve) => {
+      document.getElementById('modal-fam-pin-lock')?.remove();
+      const a = Math.floor(Math.random() * 8) + 12;
+      const b = Math.floor(Math.random() * 4) + 6;
+      const mathAns = String(a * b);
+
+      const overlay = document.createElement('div');
+      overlay.id = 'modal-fam-pin-lock';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:100999;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML = `
+        <div style="background:#FFFDF7;border:2.5px solid #F59E0B;border-radius:20px;max-width:340px;width:100%;padding:20px 18px;box-shadow:0 22px 45px rgba(0,0,0,0.35);text-align:center;">
+          <div style="font-size:34px;margin-bottom:4px;">🛡️🔒</div>
+          <h3 style="margin:0 0 6px;font-size:17px;font-weight:900;color:#78350F;">${tr('家長安全驗證', '家长安全验证', 'Parent Verification', '保護者セキュリティ確認')}</h3>
+          <p style="margin:0 0 12px;font-size:13px;color:#92400E;line-height:1.45;">
+            ${tr('需家長授權才能', '需家长授权才能', 'Parent approval required to ', '保護者確認が必要です：')}<strong>${actionLabel}</strong><br>
+            <span style="font-size:11px;color:#B45309;">${tr('（防止小朋友私自新建帳號或修改輔導員權限）', '（防止小朋友私自新建账号或修改辅导员权限）', '(Prevents kids from creating bypass accounts)', '（お子さまによる新規アカウント作成を防止します）')}</span>
+          </p>
+          <div style="background:#FEF3C7;border:1.5px solid #FDE68A;border-radius:12px;padding:9px;margin-bottom:10px;font-size:15px;font-weight:900;color:#78350F;">
+            ${hasPin ? tr('🔑 請輸入 4～6 位家長密碼', '🔑 请输入 4～6 位家长密码', '🔑 Enter 4–6 digit Parent PIN', '🔑 4〜6桁の保護者PINを入力') : `🧮 ${tr('請計算驗證題', '请计算验证题', 'Solve', '計算確認')}: ${a} × ${b} = ?`}
+          </div>
+          <input id="fam-pin-inp" type="password" inputmode="numeric" maxlength="6" placeholder="${hasPin ? tr('輸入家長密碼', '输入家长密码', 'Enter PIN', 'PINを入力') : tr('輸入答案', '输入答案', 'Answer', '答え')}"
+            style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #F59E0B;background:#FFF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;">
+          <div id="fam-pin-err" style="min-height:18px;font-size:12px;font-weight:800;color:#DC2626;margin-bottom:8px;"></div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="fam-pin-cancel" style="flex:1;padding:9px;border-radius:11px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">${tr('取消', '取消', 'Cancel', 'キャンセル')}</button>
+            <button type="button" id="fam-pin-ok" style="flex:1;padding:9px;border-radius:11px;border:none;background:#D97706;color:#FFF;font-size:13px;font-weight:900;cursor:pointer;">${tr('確認解鎖', '确认解锁', 'Verify', '確認')}</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+      const inp = overlay.querySelector('#fam-pin-inp');
+      const err = overlay.querySelector('#fam-pin-err');
+      setTimeout(() => inp && inp.focus(), 40);
+
+      const close = (ok) => { overlay.remove(); resolve(ok); };
+      const submit = () => {
+        const val = (inp.value || '').trim();
+        const pass = hasPin ? (val === savedPin) : (val === mathAns);
+        if (pass) {
+          close(true);
+        } else {
+          err.textContent = hasPin ? tr('❌ 家長密碼錯誤，無法操作', '❌ 家长密码错误，无法操作', '❌ Incorrect PIN', '❌ PINが違います') : tr('❌ 答案不正確，請重試', '❌ 答案不正确，请重试', '❌ Wrong answer', '❌ 答えが違います');
+          inp.value = '';
+          inp.focus();
+        }
+      };
+
+      overlay.querySelector('#fam-pin-ok').onclick = submit;
+      overlay.querySelector('#fam-pin-cancel').onclick = () => close(false);
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') submit();
+        else if (e.key === 'Escape') close(false);
+      };
+    });
+  }
+
   async function addCustomMember() {
+    const ok = await verifyParentForMemberChange('新增家庭成員');
+    if (!ok) return null;
     const res = await CustomUI.showMemberEditor({ isEdit: false });
     if (!res || res.action !== 'save') return null;
     const list = getMembers();
@@ -131,6 +204,8 @@ const FamilyManager = (() => {
   }
 
   async function editCurrentMember() {
+    const ok = await verifyParentForMemberChange('編輯或刪除家庭成員');
+    if (!ok) return null;
     const list = getMembers();
     // 優先允許從所有成員中選擇或編輯當前學習者/在線輔導者
     const cur = getActiveMember();
