@@ -1,5 +1,5 @@
-import os, json, glob, math, wave, struct, subprocess
-from PIL import Image, ImageEnhance
+import os, json, glob, math, random, wave, struct, subprocess
+from PIL import Image, ImageDraw, ImageEnhance
 
 STORY_JSON = "public/reading/stories/story_001_cn.json"
 SCENES_DIR = "stories/story_001/scenes"
@@ -40,27 +40,20 @@ def parse_exact_paragraphs(story_json_path):
         sdata = json.load(f)
 
     raw_tokens = sdata.get("tokens", [])
-    paragraphs = []
-    cur = []
-
+    paragraphs, cur = [], []
     for it in raw_tokens:
-        # 遇到 [0] 分隔符則切出一個完整段落（第0段為標題，第1~3段為正文三句）
         if isinstance(it, list) and len(it) == 1 and it[0] == 0:
             if cur:
                 paragraphs.append(cur)
                 cur = []
             continue
-
         if isinstance(it, list) and len(it) >= 5 and isinstance(it[0], str):
             text = it[0].strip()
-            # 精準使用索引 3 與 4 作為 story_001_exact.mp3 的起訖毫秒
             start_sec = float(it[3]) / 1000.0
             end_sec = float(it[4]) / 1000.0
             cur.append({"text": text, "start": start_sec, "end": end_sec})
-
     if cur:
         paragraphs.append(cur)
-
     return paragraphs
 
 def generate_warm_bgm(out_wav, duration_sec):
@@ -112,6 +105,112 @@ def create_bottom_gradient_bar(width, height, bar_height=155):
     return grad
 
 BOTTOM_GRADIENT = create_bottom_gradient_bar(W, H, bar_height=155)
+
+class ForestAmbientFX:
+    """動態森林特效引擎：雙翼扇動的小蝴蝶 + 飄浮晨光微粒 + 蒲公英絨毛"""
+    def __init__(self, width, height, seed=42):
+        self.w = width
+        self.h = height
+        rng = random.Random(seed)
+
+        # 1. 初始化 4 隻不同色彩與飛行軌跡的小蝴蝶
+        butterfly_palettes = [
+            ((255, 224, 102), (245, 166, 35)),  # 暖黃粉蝶
+            ((162, 217, 255), (92, 168, 230)),  # 天藍小蝶
+            ((255, 196, 214), (235, 130, 165)), # 櫻花粉蝶
+            ((255, 240, 165), (230, 185, 75)),  # 奶油金蝶
+        ]
+        self.butterflies = []
+        for i in range(4):
+            c_main, c_edge = butterfly_palettes[i % len(butterfly_palettes)]
+            self.butterflies.append({
+                "x0": rng.uniform(0.12, 0.88) * width,
+                "y0": rng.uniform(0.18, 0.62) * height,
+                "vx": rng.choice([-1, 1]) * rng.uniform(28, 52),   # 水平飄移速度 (px/s)
+                "amp_y": rng.uniform(18, 36),                      # 上下波浪幅度
+                "freq_y": rng.uniform(1.2, 2.1),                   # 上下起伏頻率
+                "flap_freq": rng.uniform(7.5, 10.5),               # 翅膀每秒扇動次數
+                "phase": rng.uniform(0, math.pi * 2),
+                "size": rng.uniform(11, 15),
+                "c_main": c_main,
+                "c_edge": c_edge,
+            })
+
+        # 2. 初始化 24 顆金色晨光微粒
+        self.motes = []
+        for _ in range(24):
+            self.motes.append({
+                "x0": rng.uniform(0, width),
+                "y0": rng.uniform(0, height * 0.85),
+                "vx": rng.uniform(-8, 12),
+                "vy": rng.uniform(-14, -5),  # 緩慢向上飄浮
+                "r": rng.uniform(2.0, 4.8),
+                "phase": rng.uniform(0, math.pi * 2),
+                "twinkle": rng.uniform(1.5, 3.2),
+            })
+
+        # 3. 初始化 8 朵隨風飄舞的蒲公英絨毛
+        self.dandelions = []
+        for _ in range(8):
+            self.dandelions.append({
+                "x0": rng.uniform(0, width),
+                "y0": rng.uniform(0.1, 0.7) * height,
+                "vx": rng.uniform(22, 42),
+                "vy": rng.uniform(-6, 8),
+                "amp": rng.uniform(8, 16),
+                "phase": rng.uniform(0, math.pi * 2),
+            })
+
+    def render_on_frame(self, rgb_frame, t_sec, is_title=False):
+        overlay = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+
+        # 繪製金色晨光微粒
+        for m in self.motes:
+            x = (m["x0"] + m["vx"] * t_sec + math.sin(t_sec * 1.1 + m["phase"]) * 10) % self.w
+            y = (m["y0"] + m["vy"] * t_sec) % (self.h * 0.85)
+            alpha = int(75 + 65 * math.sin(t_sec * m["twinkle"] + m["phase"]))
+            r = m["r"]
+            draw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 246, 195, alpha))
+
+        # 繪製蒲公英絨毛
+        for d in self.dandelions:
+            x = (d["x0"] + d["vx"] * t_sec) % self.w
+            y = (d["y0"] + d["vy"] * t_sec + math.sin(t_sec * 1.6 + d["phase"]) * d["amp"]) % (self.h * 0.82)
+            # 細小十字絨毛 + 中心種子
+            draw.line([(x - 5, y - 4), (x + 5, y + 4)], fill=(255, 255, 255, 145), width=1)
+            draw.line([(x - 5, y + 4), (x + 5, y - 4)], fill=(255, 255, 255, 145), width=1)
+            draw.line([(x, y - 6), (x, y + 6)], fill=(255, 255, 255, 145), width=1)
+            draw.ellipse([x - 1.5, y + 4, x + 1.5, y + 7], fill=(235, 225, 200, 190))
+
+        # 繪製扇動雙翼的小蝴蝶（封面壓暗頁減少數量避免干擾大標題）
+        active_butterflies = self.butterflies[:2] if is_title else self.butterflies
+        for b in active_butterflies:
+            bx = (b["x0"] + b["vx"] * t_sec) % self.w
+            by = b["y0"] + math.sin(t_sec * b["freq_y"] + b["phase"]) * b["amp_y"]
+            # 翅膀開合係數 (0.25 ~ 1.0)
+            flap = 0.25 + 0.75 * abs(math.sin(t_sec * b["flap_freq"] + b["phase"]))
+            sz = b["size"]
+            w_span = sz * flap
+            tilt = math.sin(t_sec * b["freq_y"] + b["phase"]) * 0.25
+
+            c_fill = (*b["c_main"], 230)
+            c_out = (*b["c_edge"], 245)
+
+            # 左上翼 & 右上翼
+            draw.ellipse([bx - w_span * 1.15, by - sz * 0.95, bx, by + sz * 0.1], fill=c_fill, outline=c_out, width=1)
+            draw.ellipse([bx, by - sz * 0.95, bx + w_span * 1.15, by + sz * 0.1], fill=c_fill, outline=c_out, width=1)
+            # 左下翼 & 右下翼
+            draw.ellipse([bx - w_span * 0.85, by, bx, by + sz * 0.75], fill=c_fill, outline=c_out, width=1)
+            draw.ellipse([bx, by, bx + w_span * 0.85, by + sz * 0.75], fill=c_fill, outline=c_out, width=1)
+            # 蝴蝶小身體與觸角
+            draw.line([(bx, by - sz * 0.55), (bx, by + sz * 0.65)], fill=(85, 60, 45, 240), width=2)
+            draw.line([(bx, by - sz * 0.55), (bx - 3, by - sz * 0.85)], fill=(85, 60, 45, 220), width=1)
+            draw.line([(bx, by - sz * 0.55), (bx + 3, by - sz * 0.85)], fill=(85, 60, 45, 220), width=1)
+
+        rgba = rgb_frame.convert("RGBA")
+        rgba.alpha_composite(overlay)
+        return rgba.convert("RGB")
 
 def prep_image(path, darken=False):
     im = Image.open(path).convert("RGB")
@@ -169,7 +268,6 @@ def main():
     title_tks = paragraphs[0]
     body_paras = paragraphs[1:4]
 
-    # 計算標題與 3 段正文的無縫畫面切換點
     title_end = (title_tks[-1]["end"] + body_paras[0][0]["start"]) / 2.0
     scenes_meta = []
     for i, p_tks in enumerate(body_paras):
@@ -180,7 +278,6 @@ def main():
             ed = total_dur + 0.5
         scenes_meta.append({"tokens": p_tks, "start": st, "end": ed})
 
-    # 1. 生成 ASS 字幕
     ass_header = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1280
@@ -203,11 +300,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             k_line = build_spotlight_text(s["tokens"], aligned_st)
             f.write(f"Dialogue: 0,{format_ass_time(s['start'])},{format_ass_time(s['end'])},SubStyle,,0,0,0,,{k_line}\n")
 
-    # 2. 生成溫馨八音盒 BGM
     full_video_dur = scenes_meta[-1]["end"]
     generate_warm_bgm(BGM_WAV, full_video_dur)
 
-    # 3. 準備高解析度畫面分段
     scene1_img = find_scene_img(1)
     title_bg = COVER_IMG if os.path.exists(COVER_IMG) else scene1_img
     segments = [{"im": prep_image(title_bg, darken=True), "dur": title_end, "z0": 1.0, "z1": 1.05, "is_title": True}]
@@ -238,16 +333,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     ]
 
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    ambient_fx = ForestAmbientFX(W, H, seed=2026)
+
     fade_frames = int(round(0.4 * FPS))
     seg_frames_list = []
+    global_frame_idx = 0
+
     for seg in segments:
         n = max(1, int(round(seg["dur"] * FPS)))
         frames = []
         for f in range(n):
+            t_sec = global_frame_idx / float(FPS)
             frame = render_subpixel_zoom(seg["im"], f / max(1, n - 1), seg["z0"], seg["z1"])
+            # 疊加動態蝴蝶、晨光微粒與蒲公英
+            frame = ambient_fx.render_on_frame(frame, t_sec, is_title=seg["is_title"])
             if not seg["is_title"]:
                 frame = apply_subtitle_bar(frame)
             frames.append(frame)
+            global_frame_idx += 1
         seg_frames_list.append(frames)
 
     for idx, frames in enumerate(seg_frames_list):
@@ -273,7 +376,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if ret != 0:
         raise RuntimeError(f"FFmpeg 執行失敗 (exit code {ret})")
 
-    print(f"✅ 毫秒級精準同步影片已生成: {OUT_MP4}")
+    print(f"✅ 動態蝴蝶＋晨光微粒版繪本影片已生成: {OUT_MP4}")
 
 if __name__ == "__main__":
     main()
