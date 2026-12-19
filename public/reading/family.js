@@ -203,24 +203,80 @@ const FamilyManager = (() => {
     return newMember;
   }
 
-  async function editCurrentMember() {
+  function pickMemberToManage(list) {
+    return new Promise((resolve) => {
+      document.getElementById('modal-pick-manage-member')?.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'modal-pick-manage-member';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+      const rowsHtml = list.map(m => {
+        const badge = m.canTutor
+          ? '<span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:#FEF3C7;color:#92400E;">🎓 輔導員</span>'
+          : '<span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:#E0F2FE;color:#0369A1;">🧒 學習者</span>';
+        return `<button type="button" data-pick-mid="${m.id}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;border-radius:12px;border:1.5px solid #E2E8F0;background:#FFF;cursor:pointer;text-align:left;">
+          <span style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:900;color:#1E293B;">
+            <span style="font-size:22px;">${m.avatar || '🧒'}</span>
+            <span>${m.name}</span>
+          </span>
+          ${badge}
+        </button>`;
+      }).join('');
+
+      overlay.innerHTML = `
+        <div style="background:#FFFDF7;border:2px solid #DDD6FE;border-radius:20px;max-width:360px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,0.28);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="font-size:16px;color:#4C1D95;">👨‍👩‍👧‍👦 選擇要編輯或刪除的成員</strong>
+            <button type="button" id="pmm-close" style="border:none;background:#F1F5F9;border-radius:99px;width:28px;height:28px;font-weight:900;cursor:pointer;">✕</button>
+          </div>
+          <p style="margin:0 0 10px;font-size:12px;color:#64748B;">點擊任意小朋友或輔導員，即可修改資料或刪除多餘成員：</p>
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">${rowsHtml}</div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+      const close = (val) => { overlay.remove(); resolve(val); };
+      overlay.querySelector('#pmm-close').onclick = () => close(null);
+      overlay.onclick = (e) => { if (e.target === overlay) close(null); };
+      overlay.querySelectorAll('[data-pick-mid]').forEach(btn => {
+        btn.onclick = () => close(btn.dataset.pickMid);
+      });
+    });
+  }
+
+  async function editCurrentMember(targetMemberId) {
     const ok = await verifyParentForMemberChange('編輯或刪除家庭成員');
     if (!ok) return null;
     const list = getMembers();
-    // 優先允許從所有成員中選擇或編輯當前學習者/在線輔導者
-    const cur = getActiveMember();
-    const idx = list.findIndex(m => m.id === cur.id);
-    if (idx === -1) return null;
+    if (list.length === 0) return null;
 
-    const res = await CustomUI.showMemberEditor({ isEdit: true, member: cur, canDelete: list.length > 1 });
+    let chosenId = targetMemberId;
+    if (!chosenId) {
+      if (list.length === 1) {
+        chosenId = list[0].id;
+      } else {
+        chosenId = await pickMemberToManage(list);
+        if (!chosenId) return null;
+      }
+    }
+
+    const idx = list.findIndex(m => m.id === chosenId);
+    if (idx === -1) return null;
+    const targetMember = list[idx];
+
+    const res = await CustomUI.showMemberEditor({ isEdit: true, member: targetMember, canDelete: list.length > 1 });
     if (!res) return null;
 
     if (res.action === 'delete') {
       list.splice(idx, 1);
       saveMembers(list);
-      CustomUI.showToast(`🗑️ 已刪除成員：${cur.name}`);
-      const nextMember = list.at(0) || getMembers().at(0);
-      return nextMember ? setActiveMember(nextMember.id) : null;
+      if (localStorage.getItem(ACTIVE_TUTOR_KEY) === targetMember.id) {
+        const nextTutor = list.find(m => m.canTutor);
+        localStorage.setItem(ACTIVE_TUTOR_KEY, nextTutor ? nextTutor.id : '');
+      }
+      CustomUI.showToast(`🗑️ 已刪除成員：${targetMember.avatar || ''} ${targetMember.name}`);
+      const nextLearner = list.find(m => !m.canTutor) || list.at(0);
+      return nextLearner ? setActiveMember(nextLearner.id) : null;
     }
 
     if (res.action === 'save') {
