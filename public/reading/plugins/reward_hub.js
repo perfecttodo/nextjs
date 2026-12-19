@@ -470,6 +470,8 @@ PluginManager.define('reward_hub', (() => {
           }).join('') +
         '</div>';
       }
+    } else if (activeTab === 'parent_award') {
+      bodyHtml = '<div id="rh-parent-award-slot"></div>';
     } else if (activeTab === 'quests') {
       bodyHtml = '<div id="reward-hub-quests-slot"></div>';
     } else {
@@ -501,6 +503,7 @@ PluginManager.define('reward_hub', (() => {
         '<div style="display:flex;gap:6px;padding:10px 16px 0;background:#FFFBEB;border-bottom:1px solid #FDE68A;">' +
           [
             { id: 'gifts', label: '🎁 ' + t('禮物商店', '礼物商店', 'Gift Shop') },
+      { id: 'parent_award', label: '🏅 ' + t('家長頒獎', '家长颁奖', 'Parent Award') },
             { id: 'quests', label: '🚀 ' + t('賺金幣任務', '赚金币任务', 'Daily Quests') },
             { id: 'logs', label: '📜 ' + t('金幣明細', '金币明细', 'Coin History') }
           ].map(tb => {
@@ -512,6 +515,25 @@ PluginManager.define('reward_hub', (() => {
       '</div>';
 
     document.body.appendChild(overlay);
+    if (activeTab === 'parent_award') {
+      const awardSlot = overlay.querySelector('#rh-parent-award-slot');
+      if (awardSlot) {
+        const renderNow = () => {
+          if (window.ParentBehaviorRewardPlugin && typeof window.ParentBehaviorRewardPlugin.renderAwardPanel === 'function') {
+            window.ParentBehaviorRewardPlugin.renderAwardPanel(awardSlot);
+          }
+        };
+        if (window.ParentBehaviorRewardPlugin) {
+          renderNow();
+        } else {
+          awardSlot.innerHTML = '<div style="text-align:center;padding:20px;color:#64748B;font-size:13px;">⏳ 正在載入家長頒獎台...</div>';
+          const sc = document.createElement('script');
+          sc.src = './plugins/parent_behavior_reward.js?v=' + Date.now();
+          sc.onload = renderNow;
+          document.head.appendChild(sc);
+        }
+      }
+    }
     overlay.querySelector('#rhCloseModal')?.addEventListener('click', closeHubModal);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) closeHubModal(); });
 
