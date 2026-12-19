@@ -186,7 +186,7 @@
     window.addEventListener("pointerdown", unlockIosAudio, { passive: true });
     window.addEventListener("touchstart", unlockIosAudio, { passive: true });
     const SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
-    const state = { word: null, playedIndex: -1, activeCharIdx: 0, wordGroups: [], activeGroupIdx: 0, completedGroups: new Set(), customAudioMap: {}, audioBase: "", audioMode: "auto", speechLang: "zh-HK", soundFolder: "Cantonese", tipIndex: -1, autoTips: true, points: [], trackPoints: [], isDrawing: false, drawPoints: [], playingId: 0, currentAudio: null };
+    const state = { word: null, playedIndex: -1, activeCharIdx: 0, charCompletedSet: new Set(), wordGroups: [], activeGroupIdx: 0, completedGroups: new Set(), customAudioMap: {}, audioBase: "", audioMode: "auto", speechLang: "zh-HK", soundFolder: "Cantonese", tipIndex: -1, autoTips: true, points: [], trackPoints: [], isDrawing: false, drawPoints: [], playingId: 0, currentAudio: null };
     const svgEl = document.getElementById("stroke-svg"), layerGrid = document.getElementById("layer-grid"), layerWhite = document.getElementById("layer-white"), layerPlayed = document.getElementById("layer-played"), layerTip = document.getElementById("layer-tip"), maskEl = document.getElementById("stroke-mask"), layerDrawing = document.getElementById("layer-ink-dots"), liveInkLine = document.getElementById("live-ink-line"), penCursor = document.getElementById("pen-cursor"), layerTrack = document.getElementById("layer-track"), wordDisplay = document.getElementById("word-display"), groupBar = document.getElementById("group-bar"), statusMsg = document.getElementById("status-msg"), progressEl = document.getElementById("stroke-progress"); let wrongMoveDist = 0, lastMovePt = null, liveInkPts = [], totalDrawnLen = 0;
 
     function createSvgElement(tag, attrs = {}) {
@@ -427,7 +427,7 @@
           word.chs.push(chData);
         } catch { missingChars.push(c); }
       }
-      state.word = word; state.activeCharIdx = 0; state.activeCharIdx = 0; state.playedIndex = -1; state.points = []; state.drawPoints = []; state.trackPoints = []; liveInkPts = [];
+      state.word = word; state.activeCharIdx = 0; state.charCompletedSet = new Set(); state.playedIndex = -1; state.points = []; state.drawPoints = []; state.trackPoints = []; liveInkPts = [];
       if (missingChars.length > 0) setStatus(t("missing", { chars: missingChars.join(", ") }), true);
       else if (word.chs.length > 0) setStatus("請沿著橘色光圈起點開始規範書寫", false);
       updateTipIndex(); renderAll();
@@ -460,7 +460,7 @@
       word.chs.forEach((ch, idx) => {
         const span = document.createElement("span");
         span.textContent = ch.ch;
-        if (state.playedIndex + 1 >= ch.end) span.classList.add("done");
+        if (state.charCompletedSet.has(idx)) span.classList.add("done");
         if (idx === state.activeCharIdx) span.classList.add("active");
         span.onclick = () => selectChar(idx);
         wordDisplay.appendChild(span);
@@ -663,27 +663,29 @@
         const completedChar = state.word.chs.find((c) => c.end === state.playedIndex + 1);
         if (completedChar) {
           state.trackPoints = [];
+          state.charCompletedSet.add(state.activeCharIdx);
           const curGrp = state.wordGroups[state.activeGroupIdx];
-          const isLastCharOfGrp = state.playedIndex + 1 >= state.word.stroke.length;
+          const allCharsInGrpDone = state.charCompletedSet.size >= state.word.chs.length;
           const hasGroupAudio = Boolean(curGrp && (state.customAudioMap[curGrp] || (state.audioBase && !state.customAudioMap[completedChar.ch])));
           const hasCharAudio = Boolean(state.customAudioMap[completedChar.ch] || !hasGroupAudio);
           const mode = state.audioMode;
 
-          if (isLastCharOfGrp) {
+          if (allCharsInGrpDone) {
             state.completedGroups.add(state.activeGroupIdx);
             renderGroupBar();
+            const nextUnfinishedGrp = state.wordGroups.findIndex((_, idx) => !state.completedGroups.has(idx));
+            const allGroupsDone = nextUnfinishedGrp === -1;
+
             const afterAudioDone = () => {
-              if (state.activeGroupIdx + 1 < state.wordGroups.length) {
-                setTimeout(() => switchGroup(state.activeGroupIdx + 1), 400);
+              if (!allGroupsDone) {
+                setTimeout(() => switchGroup(nextUnfinishedGrp), 400);
+              } else {
+                setStatus(t("allComplete", { tot: state.wordGroups.length }), false);
+                notifyParentCompleted();
               }
             };
-            if (state.activeGroupIdx + 1 < state.wordGroups.length) {
-              setStatus("🎉 本組完成！正在播放讀音...", false);
-            } else {
-              setStatus(t("allComplete", { tot: state.wordGroups.length }), false);
-              notifyParentCompleted();
-            }
 
+            setStatus(t("grpComplete"), false);
             if (mode === "both" && hasGroupAudio) {
               playAudio(completedChar.ch, () => setTimeout(() => playAudio(curGrp, afterAudioDone), 250));
             } else if ((mode === "group" || (mode === "auto" && hasGroupAudio)) && hasGroupAudio) {
@@ -692,9 +694,11 @@
               playAudio(completedChar.ch, afterAudioDone);
             }
           } else {
+            let nextUnfinishedChar = state.word.chs.findIndex((_, idx) => !state.charCompletedSet.has(idx));
+            if (nextUnfinishedChar === -1) nextUnfinishedChar = state.activeCharIdx + 1;
             const goNextChar = () => {
-              if (state.activeCharIdx + 1 < state.word.chs.length) {
-                setTimeout(() => selectChar(state.activeCharIdx + 1), 450);
+              if (nextUnfinishedChar < state.word.chs.length) {
+                setTimeout(() => selectChar(nextUnfinishedChar), 450);
               }
             };
             if (mode === "char" || mode === "both" || (mode === "auto" && hasCharAudio)) {
@@ -741,6 +745,7 @@
       state.playingId = 0;
       state.isDrawing = false;
       state.activeCharIdx = 0;
+      state.charCompletedSet = new Set();
       state.playedIndex = -1;
       state.points = [];
       state.drawPoints = [];
