@@ -1,0 +1,67 @@
+{
+  "story_id": "story_001",
+  "title": "小兔子找朋友",
+  "art_style_anchor": "children's storybook illustration style, soft watercolor and colored pencil texture, warm morning sunlight, cozy pastel palette, consistent character design",
+  "characters": [
+    {
+      "id": "char_01",
+      "name": "小兔子",
+      "role": "protagonist",
+      "species": "White Cottontail Rabbit",
+      "age_stage": "Child (approx. 5-6 years old)",
+      "appearance": {
+        "fur_color": "Soft creamy white fur with light pink inner ears and rosy cheeks",
+        "facial_features": "Big sparkling dark brown eyes, twitching tiny pink nose, cheerful gentle smile, very long upright fluffy white ears",
+        "clothing": "Sky-blue denim overalls with two yellow wooden buttons over a cream short-sleeve shirt, carrying a small woven straw satchel",
+        "body_type": "Small, chubby, cute childlike proportions"
+      },
+      "character_prompt_en": "a cute little anthropomorphized white rabbit child, very long upright fluffy white ears with soft pink insides, big sparkling dark brown eyes, rosy cheeks, tiny pink nose, cheerful smile, wearing sky-blue denim overalls with yellow wooden buttons over a cream shirt, small woven straw satchel, small chubby proportions, consistent character design",
+      "character_prompt_zh": "一隻可愛的擬人化小白兔幼童，有一對非常長且直立的毛茸茸白耳朵（內側淡粉色），圓亮深棕色大眼睛，粉嫩臉頰，小小粉紅鼻子，溫暖開朗的笑容，身穿天藍色牛仔吊帶褲配黃色木扣、內搭米白色短袖上衣，背著小草編斜背包，身材圓潤嬌小"
+    },
+    {
+      "id": "char_02",
+      "name": "小松鼠",
+      "role": "supporting",
+      "species": "Red Squirrel",
+      "age_stage": "Child (approx. 5-6 years old)",
+      "appearance": {
+        "fur_color": "Warm orange-brown fur with a cream belly and big fluffy curled tail",
+        "facial_features": "Round bright chestnut eyes, cute tiny nose, cheerful buck-toothed smile, tufted pointy ears",
+        "clothing": "Cozy red knitted scarf wrapped around the neck",
+        "body_type": "Small, nimble, toddler-sized woodland proportions"
+      },
+      "character_prompt_en": "a cute little anthropomorphized orange-brown squirrel child, big fluffy curled tail, tufted pointy ears, round bright chestnut eyes, rosy cheeks, happy playful smile, wearing a cozy red knitted scarf around the neck, toddler-sized proportions, consistent character design",
+      "character_prompt_zh": "一隻可愛的擬人化橘棕色小松鼠幼童，有著蓬鬆捲曲的大尾巴與尖尖的絨毛耳朵，圓亮栗色大眼睛，粉嫩臉頰，活潑開心的笑容，脖子上圍著一條溫暖的紅色針織小圍巾，幼童比例"
+    },
+    {
+      "id": "char_03",
+      "name": "小刺蝟",
+      "role": "supporting",
+      "species": "Woodland Hedgehog",
+      "age_stage": "Child (approx. 4-5 years old)",
+      "appearance": {
+        "fur_color": "Soft light-brown spines on back with a creamy beige face and tummy",
+        "facial_features": "Round shiny black button eyes, tiny dark nose, shy sweet smile",
+        "clothing": "A tiny fresh green oak leaf worn as a hat on top of head",
+        "body_type": "Round, chubby, petite toddler proportions"
+      },
+      "character_prompt_en": "a cute little anthropomorphized woodland hedgehog child, soft light-brown spines, creamy beige face and belly, shiny round black button eyes, tiny dark nose, sweet gentle smile, wearing a tiny fresh green leaf as a hat on head, round chubby petite proportions, consistent character design",
+      "character_prompt_zh": "一隻可愛的擬人化森林小刺蝟幼童，背上有柔和的淺棕色小刺，米黃色臉龐與圓肚子，黑亮圓溜溜的紐扣大眼睛，小小黑鼻子，甜美溫柔的笑容，頭頂戴著一片新鮮的綠色小樹葉當帽子，圓滾滾嬌小比例"
+    },
+    {
+      "id": "char_04",
+      "name": "小黃鳥",
+      "role": "supporting",
+      "species": "Yellow Songbird",
+      "age_stage": "Chick / Young bird",
+      "appearance": {
+        "fur_color": "Sunny warm yellow feathers with soft orange wing tips and a tiny tuft on head",
+        "facial_features": "Big expressive dark eyes, rosy cheeks, small cheerful orange beak",
+        "clothing": "Tiny sky-blue ribbon bow tied around neck",
+        "body_type": "Plump, small, cute baby bird proportions"
+      },
+      "character_prompt_en": "a cute little yellow songbird chick, sunny warm yellow feathers with soft orange wing tips, tiny feather tuft on head, big expressive dark eyes, rosy cheeks, small cheerful orange beak, wearing a tiny sky-blue ribbon bow around neck, plump cute baby bird proportions, consistent character design",
+      "character_prompt_zh": "一隻可愛的黃色小鳴鳥幼雛，有著溫暖陽光的黃色羽毛與淡淡橘色翅尖，頭頂有一撮小呆毛，靈動的大黑眼睛，粉嫩臉頰，小小橘色嘴巴，脖子上繫著一個迷你的天藍色小蝴蝶結，圓滾滾可愛小鳥比例"
+    }
+  ]
+}

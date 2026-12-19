@@ -1,0 +1,52 @@
+{
+  "story_id": "story_001",
+  "title": "小兔子找朋友",
+  "aspect_ratio": "16:9",
+  "art_style_anchor": "children's storybook illustration style, soft watercolor and colored pencil texture, warm morning sunlight, cozy pastel palette, consistent character design",
+  "scenes": [
+    {
+      "scene_id": "scene_01",
+      "sequence": 1,
+      "narration_tw": "從前，有一隻好可愛的小兔子，牠有一對長長的耳朵。",
+      "narration_cn": "从前，有一只好可爱的小兔子，牠有一对长长的耳朵。",
+      "characters_present": [
+        "char_01"
+      ],
+      "camera_shot": "Medium close-up shot, eye-level angle",
+      "scene_description_zh": "清晨陽光灑在草地木屋前，可愛的小白兔站在盛開的野花叢旁，開心地歪著頭，豎起一對長長的毛茸茸白耳朵，臉上帶著溫暖笑容。",
+      "image_prompt": "Medium close-up shot, eye-level angle, a cute little anthropomorphized white rabbit child, very long upright fluffy white ears with soft pink insides, big sparkling dark brown eyes, rosy cheeks, tiny pink nose, cheerful smile, wearing sky-blue denim overalls with yellow wooden buttons over a cream shirt, small chubby proportions, standing beside blooming wildflowers in front of a cozy wooden cottage meadow, soft golden morning rays, children's storybook illustration style, soft watercolor and colored pencil texture, warm morning sunlight, cozy pastel palette, consistent character design --ar 16:9",
+      "negative_prompt": "blurry, deformed, extra ears, short ears, realistic photo, 3d render, dark shadows, scary, text, watermark",
+      "image_path": "stories/story_001/scenes/scene_01.png"
+    },
+    {
+      "scene_id": "scene_02",
+      "sequence": 2,
+      "narration_tw": "每天早上，牠都會去森林裡面找不同的小動物一起玩。",
+      "narration_cn": "每天早上，牠都会去森林里面找不同的小动物一起玩。",
+      "characters_present": [
+        "char_01",
+        "char_02"
+      ],
+      "camera_shot": "Wide full shot, dynamic walking composition",
+      "scene_description_zh": "陽光透過翠綠樹冠灑下斑駁光影，小兔子背著小草編斜背包，沿著森林小徑蹦蹦跳跳向前走，前方樹樁與草地上有戴紅圍巾的小松鼠、戴綠葉帽的小刺蝟和黃色小鳥正揮手迎接牠。",
+      "image_prompt": "Wide full shot, dynamic composition, a cute little anthropomorphized white rabbit child, very long upright fluffy white ears with soft pink insides, big sparkling dark brown eyes, rosy cheeks, wearing sky-blue denim overalls with yellow wooden buttons over a cream shirt, carrying a small woven straw satchel, hopping happily along a sunlit forest trail, greeting a group of cute baby woodland animal friends including a fluffy orange squirrel wearing a tiny red scarf, a chubby brown hedgehog with a small green leaf hat, and a cheerful yellow little bird waving beside a mossy tree stump, dappled sunlight through lush green trees, children's storybook illustration style, soft watercolor and colored pencil texture, warm morning sunlight, cozy pastel palette, consistent character design --ar 16:9",
+      "negative_prompt": "blurry, deformed, extra limbs, realistic photo, 3d render, dark gloomy forest, scary, text, watermark",
+      "image_path": "stories/story_001/scenes/scene_02.webp"
+    },
+    {
+      "scene_id": "scene_03",
+      "sequence": 3,
+      "narration_tw": "大家都很喜歡和小兔子做朋友，整個森林都充滿了笑聲。",
+      "narration_cn": "大家都很喜欢和小兔子做朋友，整个森林都充满了笑声。",
+      "characters_present": [
+        "char_01",
+        "char_02"
+      ],
+      "camera_shot": "Medium wide group shot, warm joyful atmosphere",
+      "scene_description_zh": "在森林裡陽光燦爛的野餐草地上，小兔子和小松鼠、小刺蝟、黃色小鳥圍成一圈開懷大笑，有的在拍手、有的在轉圈玩耍，空氣中彷彿洋溢著歡樂的笑聲。",
+      "image_prompt": "Medium wide group shot, warm joyful atmosphere, a cute little anthropomorphized white rabbit child, very long upright fluffy white ears with soft pink insides, big sparkling dark brown eyes, rosy cheeks, wearing sky-blue denim overalls with yellow wooden buttons over a cream shirt, sitting and laughing together in a circle on a sunny forest clearing with a group of cute baby woodland animal friends including a fluffy orange squirrel wearing a tiny red scarf, a chubby brown hedgehog with a small green leaf hat, and a cheerful yellow little bird clapping and dancing joyfully, floating dandelion seeds and butterflies in warm golden light, children's storybook illustration style, soft watercolor and colored pencil texture, warm morning sunlight, cozy pastel palette, consistent character design --ar 16:9",
+      "negative_prompt": "blurry, deformed, sad expressions, fighting, realistic photo, 3d render, dark shadows, text, watermark",
+      "image_path": "stories/story_001/scenes/scene_03.png"
+    }
+  ]
+}
