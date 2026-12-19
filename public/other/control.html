@@ -8,10 +8,13 @@
     body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: #f4f5f7; }
     .card { background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); width: 340px; text-align: center; }
     h2 { margin-top: 0; color: #1f2937; font-size: 20px; }
-    input { width: 100%; padding: 10px; margin: 12px 0; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+    input { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+    .field-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+    .field-row label { font-size: 14px; color: #374151; white-space: nowrap; font-weight: 500; }
+    .field-row input { margin: 0; }
     .btn-group { display: flex; gap: 10px; margin-top: 15px; }
     button { flex: 1; padding: 10px; border: none; border-radius: 6px; color: #fff; font-size: 15px; cursor: pointer; font-weight: 500; }
-    .btn-primary { background: #2563eb; width: 100%; }
+    .btn-primary { background: #2563eb; width: 100%; margin-top: 8px; }
     .btn-enable { background: #10b981; }
     .btn-disable { background: #ef4444; }
     button:hover { opacity: 0.9; }
@@ -32,6 +35,10 @@
     <!-- 控制操作介面 -->
     <div id="control-view" class="hidden">
       <h2>服務控制面板</h2>
+      <div class="field-row">
+        <label for="coin-input">Coin 數值</label>
+        <input type="number" id="coin-input" value="30" min="0" placeholder="預設 30">
+      </div>
       <input type="password" id="verify-pwd" placeholder="請輸入管理員密碼以確認操作">
       <div class="btn-group">
         <button class="btn-enable" onclick="triggerAction('enable')">Enable</button>
@@ -81,9 +88,12 @@
         return;
       }
 
-      const actionLabel = action === 'enable' ? 'Enable' : 'Disable';
+      const rawCoin = document.getElementById('coin-input').value.trim();
+      const coinVal = rawCoin !== '' && !isNaN(rawCoin) ? Number(rawCoin) : 30;
+
+      const actionLabel = action === 'enable' ? `Enable (coin=${coinVal})` : 'Disable';
       const url = action === 'enable' 
-        ? 'http://localhost:5001/enable?coin=30' 
+        ? `http://localhost:5001/enable?coin=${encodeURIComponent(coinVal)}` 
         : 'http://localhost:5001/disable';
 
       logEl.style.color = '#2563eb';
