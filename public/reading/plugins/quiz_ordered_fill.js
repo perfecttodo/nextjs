@@ -193,6 +193,7 @@ PluginManager.define('quiz_ordered_fill', (() => {
   }
 
   function getParsedStoryTokens() {
+    if (typeof currentStory === 'undefined' || !currentStory || !currentStory.tracks) return [];
     const tr = (typeof getCurrentTrack === 'function') ? getCurrentTrack() : null;
     if (!tr || !Array.isArray(tr.tokens)) return [];
     return tr.tokens;
