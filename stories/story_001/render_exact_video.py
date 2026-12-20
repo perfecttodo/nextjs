@@ -5,10 +5,12 @@ STORY_JSON = "public/reading/stories/story_001_cn.json"
 SCENES_DIR = "stories/story_001/scenes"
 COVER_IMG = "public/reading/assets/covers/story_001.png"
 BGM_WAV = "stories/story_001/soft_musicbox_bgm.wav"
+PAUSED_VOICE_WAV = "stories/story_001/paused_voice.wav"
 OUT_MP4 = "stories/story_001/story_001_cn_exact.mp4"
 ASS_PATH = "stories/story_001/story_001_cn_exact.ass"
 
 W, H, FPS = 1280, 720, 30
+COMMA_PAUSE_SEC = 0.40  # 碰到逗號增加 0.40 秒自然呼吸停頓
 
 def find_exact_audio():
     candidates = [
@@ -35,12 +37,16 @@ def format_ass_time(sec):
 def find_scene_img(idx):
     return next((os.path.join(SCENES_DIR, f"scene_{idx:02d}{ext}") for ext in (".jpg", ".jpeg", ".png", ".webp") if os.path.exists(os.path.join(SCENES_DIR, f"scene_{idx:02d}{ext}"))), None)
 
-def parse_exact_paragraphs(story_json_path):
+def parse_and_inject_comma_pauses(story_json_path, pause_sec=0.40):
+    """讀取 exact 時間軸，在每個逗號後插入自然呼吸停頓，並同步計算所有後續詞的順延時間與音軌切割點"""
     with open(story_json_path, "r", encoding="utf-8") as f:
         sdata = json.load(f)
 
     raw_tokens = sdata.get("tokens", [])
     paragraphs, cur = [], []
+    cumulative_shift = 0.0
+    pause_points = []  # 記錄原始音軌中需要切開並插入靜音的時間點（秒）
+
     for it in raw_tokens:
         if isinstance(it, list) and len(it) == 1 and it[0] == 0:
             if cur:
@@ -49,12 +55,66 @@ def parse_exact_paragraphs(story_json_path):
             continue
         if isinstance(it, list) and len(it) >= 5 and isinstance(it[0], str):
             text = it[0].strip()
-            start_sec = float(it[3]) / 1000.0
-            end_sec = float(it[4]) / 1000.0
-            cur.append({"text": text, "start": start_sec, "end": end_sec})
+            orig_start = float(it[3]) / 1000.0
+            orig_end = float(it[4]) / 1000.0
+
+            shifted_start = orig_start + cumulative_shift
+            shifted_end = orig_end + cumulative_shift
+            cur.append({"text": text, "start": shifted_start, "end": shifted_end})
+
+            # 若遇到逗號或頓號，記錄切割點並增加後續時間軸順延量
+            if text in ["，", "、", ","]:
+                pause_points.append(orig_end)
+                cumulative_shift += pause_sec
+
     if cur:
         paragraphs.append(cur)
-    return paragraphs
+    return paragraphs, pause_points, cumulative_shift
+
+def build_paused_voice_wav(src_mp3, out_wav, pause_points, pause_sec=0.40):
+    """利用 FFmpeg 將原始音軌在逗號處精準切段，中間插入自然靜音並無縫拼接"""
+    total_dur = get_audio_duration(src_mp3)
+    if not pause_points:
+        subprocess.run([
+            "ffmpeg", "-y", "-i", src_mp3, "-ar", "44100", "-ac", "2", out_wav
+        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return total_dur
+
+    # 建立切段區間 [0, p1], [p1, p2], ..., [pn, total_dur]
+    cuts = [0.0] + [p for p in pause_points if 0.05 < p < total_dur - 0.05] + [total_dur]
+    filter_parts = []
+    concat_inputs = []
+    seg_idx = 0
+
+    for i in range(len(cuts) - 1):
+        st, ed = cuts[i], cuts[i + 1]
+        # 取出該段人聲，前後加 8ms 極短微淡入淡出避免切割處出現爆音 (click)
+        dur = max(0.02, ed - st)
+        fade_d = min(0.008, dur / 3.0)
+        filter_parts.append(
+            f"[0:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+            f"atrim=start={st:.4f}:end={ed:.4f},asetpts=PTS-STARTPTS,"
+            f"afade=t=in:st=0:d={fade_d:.4f},afade=t=out:st={max(0, dur - fade_d):.4f}:d={fade_d:.4f}[v{seg_idx}];"
+        )
+        concat_inputs.append(f"[v{seg_idx}]")
+        seg_idx += 1
+
+        # 除最後一段外，每一段後面插入 pause_sec 秒的純淨呼吸停頓靜音
+        if i < len(cuts) - 2:
+            filter_parts.append(
+                f"anullsrc=r=44100:cl=stereo:d={pause_sec:.4f}[p{seg_idx}];"
+            )
+            concat_inputs.append(f"[p{seg_idx}]")
+            seg_idx += 1
+
+    filter_complex = "".join(filter_parts) + f"{''.join(concat_inputs)}concat=n={len(concat_inputs)}:v=0:a=1[outa]"
+    subprocess.run([
+        "ffmpeg", "-y", "-i", src_mp3,
+        "-filter_complex", filter_complex,
+        "-map", "[outa]", out_wav
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    return get_audio_duration(out_wav)
 
 def generate_warm_bgm(out_wav, duration_sec):
     sr = 44100
@@ -107,18 +167,15 @@ def create_bottom_gradient_bar(width, height, bar_height=155):
 BOTTOM_GRADIENT = create_bottom_gradient_bar(W, H, bar_height=155)
 
 class ForestAmbientFX:
-    """動態森林特效引擎：雙翼扇動的小蝴蝶 + 飄浮晨光微粒 + 蒲公英絨毛"""
     def __init__(self, width, height, seed=42):
         self.w = width
         self.h = height
         rng = random.Random(seed)
-
-        # 1. 初始化 4 隻不同色彩與飛行軌跡的小蝴蝶
         butterfly_palettes = [
-            ((255, 224, 102), (245, 166, 35)),  # 暖黃粉蝶
-            ((162, 217, 255), (92, 168, 230)),  # 天藍小蝶
-            ((255, 196, 214), (235, 130, 165)), # 櫻花粉蝶
-            ((255, 240, 165), (230, 185, 75)),  # 奶油金蝶
+            ((255, 224, 102), (245, 166, 35)),
+            ((162, 217, 255), (92, 168, 230)),
+            ((255, 196, 214), (235, 130, 165)),
+            ((255, 240, 165), (230, 185, 75)),
         ]
         self.butterflies = []
         for i in range(4):
@@ -126,46 +183,45 @@ class ForestAmbientFX:
             self.butterflies.append({
                 "x0": rng.uniform(0.12, 0.88) * width,
                 "y0": rng.uniform(0.18, 0.62) * height,
-                "vx": rng.choice([-1, 1]) * rng.uniform(28, 52),   # 水平飄移速度 (px/s)
-                "amp_y": rng.uniform(18, 36),                      # 上下波浪幅度
-                "freq_y": rng.uniform(1.2, 2.1),                   # 上下起伏頻率
-                "flap_freq": rng.uniform(7.5, 10.5),               # 翅膀每秒扇動次數
+                "vx": rng.choice([-1, 1]) * rng.uniform(28, 52),
+                "amp_y": rng.uniform(18, 36),
+                "freq_y": rng.uniform(1.2, 2.1),
+                "flap_freq": rng.uniform(7.5, 10.5),
                 "phase": rng.uniform(0, math.pi * 2),
                 "size": rng.uniform(11, 15),
                 "c_main": c_main,
                 "c_edge": c_edge,
             })
 
-        # 2. 初始化 24 顆金色晨光微粒
-        self.motes = []
-        for _ in range(24):
-            self.motes.append({
+        self.motes = [
+            {
                 "x0": rng.uniform(0, width),
                 "y0": rng.uniform(0, height * 0.85),
                 "vx": rng.uniform(-8, 12),
-                "vy": rng.uniform(-14, -5),  # 緩慢向上飄浮
+                "vy": rng.uniform(-14, -5),
                 "r": rng.uniform(2.0, 4.8),
                 "phase": rng.uniform(0, math.pi * 2),
                 "twinkle": rng.uniform(1.5, 3.2),
-            })
+            }
+            for _ in range(24)
+        ]
 
-        # 3. 初始化 8 朵隨風飄舞的蒲公英絨毛
-        self.dandelions = []
-        for _ in range(8):
-            self.dandelions.append({
+        self.dandelions = [
+            {
                 "x0": rng.uniform(0, width),
                 "y0": rng.uniform(0.1, 0.7) * height,
                 "vx": rng.uniform(22, 42),
                 "vy": rng.uniform(-6, 8),
                 "amp": rng.uniform(8, 16),
                 "phase": rng.uniform(0, math.pi * 2),
-            })
+            }
+            for _ in range(8)
+        ]
 
     def render_on_frame(self, rgb_frame, t_sec, is_title=False):
         overlay = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
 
-        # 繪製金色晨光微粒
         for m in self.motes:
             x = (m["x0"] + m["vx"] * t_sec + math.sin(t_sec * 1.1 + m["phase"]) * 10) % self.w
             y = (m["y0"] + m["vy"] * t_sec) % (self.h * 0.85)
@@ -173,37 +229,28 @@ class ForestAmbientFX:
             r = m["r"]
             draw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 246, 195, alpha))
 
-        # 繪製蒲公英絨毛
         for d in self.dandelions:
             x = (d["x0"] + d["vx"] * t_sec) % self.w
             y = (d["y0"] + d["vy"] * t_sec + math.sin(t_sec * 1.6 + d["phase"]) * d["amp"]) % (self.h * 0.82)
-            # 細小十字絨毛 + 中心種子
             draw.line([(x - 5, y - 4), (x + 5, y + 4)], fill=(255, 255, 255, 145), width=1)
             draw.line([(x - 5, y + 4), (x + 5, y - 4)], fill=(255, 255, 255, 145), width=1)
             draw.line([(x, y - 6), (x, y + 6)], fill=(255, 255, 255, 145), width=1)
             draw.ellipse([x - 1.5, y + 4, x + 1.5, y + 7], fill=(235, 225, 200, 190))
 
-        # 繪製扇動雙翼的小蝴蝶（封面壓暗頁減少數量避免干擾大標題）
         active_butterflies = self.butterflies[:2] if is_title else self.butterflies
         for b in active_butterflies:
             bx = (b["x0"] + b["vx"] * t_sec) % self.w
             by = b["y0"] + math.sin(t_sec * b["freq_y"] + b["phase"]) * b["amp_y"]
-            # 翅膀開合係數 (0.25 ~ 1.0)
             flap = 0.25 + 0.75 * abs(math.sin(t_sec * b["flap_freq"] + b["phase"]))
             sz = b["size"]
             w_span = sz * flap
-            tilt = math.sin(t_sec * b["freq_y"] + b["phase"]) * 0.25
-
             c_fill = (*b["c_main"], 230)
             c_out = (*b["c_edge"], 245)
 
-            # 左上翼 & 右上翼
             draw.ellipse([bx - w_span * 1.15, by - sz * 0.95, bx, by + sz * 0.1], fill=c_fill, outline=c_out, width=1)
             draw.ellipse([bx, by - sz * 0.95, bx + w_span * 1.15, by + sz * 0.1], fill=c_fill, outline=c_out, width=1)
-            # 左下翼 & 右下翼
             draw.ellipse([bx - w_span * 0.85, by, bx, by + sz * 0.75], fill=c_fill, outline=c_out, width=1)
             draw.ellipse([bx, by, bx + w_span * 0.85, by + sz * 0.75], fill=c_fill, outline=c_out, width=1)
-            # 蝴蝶小身體與觸角
             draw.line([(bx, by - sz * 0.55), (bx, by + sz * 0.65)], fill=(85, 60, 45, 240), width=2)
             draw.line([(bx, by - sz * 0.55), (bx - 3, by - sz * 0.85)], fill=(85, 60, 45, 220), width=1)
             draw.line([(bx, by - sz * 0.55), (bx + 3, by - sz * 0.85)], fill=(85, 60, 45, 220), width=1)
@@ -259,11 +306,11 @@ def build_spotlight_text(word_tokens, seg_start):
 
 def main():
     exact_mp3 = find_exact_audio()
-    total_dur = get_audio_duration(exact_mp3)
-    paragraphs = parse_exact_paragraphs(STORY_JSON)
+    paragraphs, pause_points, total_added = parse_and_inject_comma_pauses(STORY_JSON, pause_sec=COMMA_PAUSE_SEC)
+    print(f"🌬️ 偵測到 {len(pause_points)} 個逗號，已各自加入 {COMMA_PAUSE_SEC:.2f}s 自然呼吸停頓（總時長順延 +{total_added:.2f}s）")
 
-    if len(paragraphs) < 4:
-        raise RuntimeError(f"預期至少 4 個段落（1標題+3正文），實際解析到 {len(paragraphs)} 段")
+    # 生成含逗號自然呼吸停頓的新語音檔
+    total_dur = build_paused_voice_wav(exact_mp3, PAUSED_VOICE_WAV, pause_points, pause_sec=COMMA_PAUSE_SEC)
 
     title_tks = paragraphs[0]
     body_paras = paragraphs[1:4]
@@ -323,7 +370,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{W}x{H}", "-pix_fmt", "rgb24", "-r", str(FPS), "-i", "-",
-        "-i", exact_mp3,
+        "-i", PAUSED_VOICE_WAV,
         "-i", BGM_WAV,
         "-filter_complex", f"[0:v]ass={ASS_PATH}[vout];{audio_complex}",
         "-map", "[vout]",
@@ -345,7 +392,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for f in range(n):
             t_sec = global_frame_idx / float(FPS)
             frame = render_subpixel_zoom(seg["im"], f / max(1, n - 1), seg["z0"], seg["z1"])
-            # 疊加動態蝴蝶、晨光微粒與蒲公英
             frame = ambient_fx.render_on_frame(frame, t_sec, is_title=seg["is_title"])
             if not seg["is_title"]:
                 frame = apply_subtitle_bar(frame)
@@ -371,12 +417,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     proc.stdin.close()
     ret = proc.wait()
-    if os.path.exists(BGM_WAV):
-        os.remove(BGM_WAV)
+    for tmp in [BGM_WAV, PAUSED_VOICE_WAV]:
+        if os.path.exists(tmp):
+            os.remove(tmp)
     if ret != 0:
         raise RuntimeError(f"FFmpeg 執行失敗 (exit code {ret})")
 
-    print(f"✅ 動態蝴蝶＋晨光微粒版繪本影片已生成: {OUT_MP4}")
+    print(f"✅ 已完成含「逗號自然呼吸停頓」的點讀繪本影片: {OUT_MP4}")
 
 if __name__ == "__main__":
     main()
