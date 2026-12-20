@@ -1,0 +1,33 @@
+{
+  "story_id": "story_002",
+  "lang": "cn",
+  "title": "小鸭子 学 游泳",
+  "aspect_ratio": "16:9",
+  "total_scenes": 3,
+  "scenes": [
+    {
+      "scene_id": "scene_01",
+      "scene_number": 1,
+      "narration_text": "晴朗 的 早上 ， 鸭 妈妈 带着 黄色 的 小鸭子 来到 小河边 。",
+      "characters_present": ["char_01", "char_02"],
+      "visual_description_cn": "晴朗溫暖的早晨，金色陽光灑在綠草如茵的小河邊，野花點綴在岸邊。溫柔的鴨媽媽帶著毛茸茸的亮黃色小鴨子沿著草地小徑來到清澈閃亮的小河邊，鴨媽媽低頭慈愛地看着小鴨子，小鴨子好奇地探頭望向河水。",
+      "image_prompt_en": "Wide 16:9 storybook scene on a sunny bright morning beside a clear sparkling gentle river with lush green grass, blooming wildflowers, and weeping willows in the background. A gentle graceful white adult mother duck with soft fluffy white feathers, wearing a light straw sun hat decorated with a small white daisy and a warm coral-pink polka-dot neck scarf, kind and loving eyes, walks alongside a cute fluffy bright yellow baby duckling with a tiny tuft of feathers on its head, big round glossy black eyes, small orange beak and orange webbed feet, wearing a tiny sky-blue ribbon bow around its neck, cheerful and curious expression, as the baby duckling peeks curiously at the water edge. Warm children's picture book illustration style, soft watercolor and colored pencil texture, gentle morning sunlight, pastel natural colors, clean hand-drawn outlines, expressive cute character design, high quality, 2D storybook art, no text."
+    },
+    {
+      "scene_id": "scene_02",
+      "scene_number": 2,
+      "narration_text": "小鸭子 扑通一声 跳进 水里 ， 拍拍 翅膀 ， 学会了 游泳 。",
+      "characters_present": ["char_01"],
+      "visual_description_cn": "清澈碧藍的河面上濺起晶瑩可愛的水花，黃色的小鴨子「撲通一聲」跳進水裡，正開心地在水面上拍拍兩隻小翅膀，雙腳在水中划動，激起一圈圈明亮的波紋，臉上洋溢著學會游泳的得意與喜悅。",
+      "image_prompt_en": "Wide 16:9 storybook scene on the sparkling clear blue river surface with playful white water splashes and concentric ripples. A cute fluffy bright yellow baby duckling with a tiny tuft of feathers on its head, big round glossy black eyes, small orange beak and orange webbed feet, wearing a tiny sky-blue ribbon bow around its neck, cheerful and curious expression, happily splashes into the water and flaps its small yellow wings excitedly while floating and swimming joyfully on the river, lush green riverbank and sunlit reeds softly in the background. Warm children's picture book illustration style, soft watercolor and colored pencil texture, gentle morning sunlight, pastel natural colors, clean hand-drawn outlines, expressive cute character design, high quality, 2D storybook art, no text."
+    },
+    {
+      "scene_id": "scene_03",
+      "scene_number": 3,
+      "narration_text": "河里 的 小鱼 游 过来 ， 开心 地 和 小鸭子 一起 转 圈圈 。",
+      "characters_present": ["char_01", "char_03"],
+      "visual_description_cn": "陽光穿透清澈見底的河水，一隻圓潤可愛的小橙紅金魚游到水面旁，開心地和黃色小鴨子面對面一起轉圈圈嬉戲，水面上繞出心形與圓弧狀的波紋，周圍點綴著綠色的水草與漂浮的小花瓣，氣氛溫馨歡樂。",
+      "image_prompt_en": "Wide 16:9 storybook scene in a crystal-clear sunlit river showing both above and slightly beneath the gentle water surface. A cute chubby small orange-red river fish with subtle shimmering golden scales, big sparkling eyes, translucent flowing tail fin, friendly happy smile swims up beside a cute fluffy bright yellow baby duckling with a tiny tuft of feathers on its head, big round glossy black eyes, small orange beak and orange webbed feet, wearing a tiny sky-blue ribbon bow around its neck, cheerful and curious expression, as they joyfully swim and spin around in circles together creating swirling water ripples and tiny bubbles, surrounded by soft green water plants and sunlit reflections. Warm children's picture book illustration style, soft watercolor and colored pencil texture, gentle morning sunlight, pastel natural colors, clean hand-drawn outlines, expressive cute character design, high quality, 2D storybook art, no text."
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>網絡服務控制台</title>
+  <title>&#32178;&#32097;&#26381;&#21209;&#25511;&#21046;&#21488;</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: #f4f6f9; margin: 0; padding: 24px; display: flex; justify-content: center; }
@@ -20,51 +20,92 @@
     label { display: block; font-size: 13px; color: #374151; margin-bottom: 6px; font-weight: 500; }
     input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; }
     input:focus { outline: none; border-color: #3b82f6; }
+    .panel-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+    .init-box { background: #fffbeb; border-color: #fde68a; }
+    .panel-title { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 12px; }
+    .init-box .panel-title { color: #92400e; }
     .btn-row { display: flex; gap: 10px; margin-top: 16px; }
     button { flex: 1; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
     .btn-enable { background: #16a34a; color: #fff; }
     .btn-disable { background: #dc2626; color: #fff; }
-    .btn-reset { background: #e2e8f0; color: #334155; font-size: 12px; padding: 6px 10px; margin-top: 12px; width: 100%; }
+    .btn-toggle-reset { background: #e2e8f0; color: #334155; font-size: 13px; padding: 8px 10px; margin-top: 12px; width: 100%; }
     .log-box { margin-top: 16px; background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; font-size: 13px; min-height: 54px; word-break: break-all; line-height: 1.5; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h2>網絡開關控制台</h2>
+    <h2>&#32178;&#32097;&#38283;&#38364;&#25511;&#21046;&#21488;</h2>
 
     <div class="status-box">
-      <div id="statusBadge" class="status-badge status-inactive">檢查狀態中...</div>
-      <div id="countdownDisplay" class="countdown">-- 分 -- 秒</div>
+      <div id="statusBadge" class="status-badge status-inactive">&#27298;&#26597;&#29376;&#24907;&#20013;...</div>
+      <div id="countdownDisplay" class="countdown">-- &#20998; -- &#31186;</div>
       <div class="meta-list">
-        <div id="expireRow" style="display:none;">預計關閉：<span id="expireAtText">-</span></div>
-        <div id="lastEnableRow" style="display:none;">開始時間：<span id="lastEnableText">尚無紀錄</span></div>
-        <div id="lastDisableRow" style="display:none;">關閉時間：<span id="lastDisableText">尚無紀錄</span></div>
+        <div id="expireRow" style="display:none;">&#38928;&#35336;&#38364;&#38281;&#65306;<span id="expireAtText">-</span></div>
+        <div id="lastEnableRow" style="display:none;">&#38283;&#22987;&#26178;&#38291;&#65306;<span id="lastEnableText">&#23578;&#28961;&#32000;&#37636;</span></div>
+        <div id="lastDisableRow" style="display:none;">&#38364;&#38281;&#26178;&#38291;&#65306;<span id="lastDisableText">&#23578;&#28961;&#32000;&#37636;</span></div>
       </div>
     </div>
 
-    <div class="field">
-      <label for="coinInput">Coin 數量（1 coin = 2 分鐘）</label>
-      <input type="number" id="coinInput" value="30" min="0.1" step="any" />
+    <div id="initPwdSection" class="panel-box init-box" style="display:none;">
+      <div class="panel-title">&#39318;&#27425;&#20351;&#29992;&#65306;&#35531;&#20808;&#35373;&#23450;&#21069;&#31471;&#31649;&#29702;&#23494;&#30908;</div>
+      <div class="field">
+        <label for="newPwdInput">&#35373;&#23450;&#26032;&#23494;&#30908;</label>
+        <input type="password" id="newPwdInput" placeholder="&#35531;&#36664;&#20837;&#26032;&#31649;&#29702;&#23494;&#30908;" autocomplete="new-password" />
+      </div>
+      <div class="field">
+        <label for="confirmPwdInput">&#30906;&#35469;&#26032;&#23494;&#30908;</label>
+        <input type="password" id="confirmPwdInput" placeholder="&#35531;&#20877;&#27425;&#36664;&#20837;&#30456;&#21516;&#23494;&#30908;" autocomplete="new-password" />
+      </div>
+      <button id="saveInitPwdBtn" class="btn-primary" style="width:100%;">&#20786;&#23384;&#20006;&#21855;&#29992;&#23494;&#30908;</button>
     </div>
 
-    <div class="field">
-      <label for="pwdInput" id="pwdLabel">管理密碼</label>
-      <input type="password" id="pwdInput" placeholder="請輸入管理密碼" autocomplete="off" />
+    <div id="controlSection" style="display:none;">
+      <div class="field">
+        <label for="coinInput">Coin &#25976;&#37327;&#65288;1 coin = 2 &#20998;&#37912;&#65289;</label>
+        <input type="number" id="coinInput" value="30" min="0.1" step="any" />
+      </div>
+
+      <div class="field">
+        <label for="pwdInput">&#31649;&#29702;&#23494;&#30908;&#65288;&#27599;&#27425;&#25805;&#20316;&#38656;&#39511;&#35657;&#65289;</label>
+        <input type="password" id="pwdInput" placeholder="&#35531;&#36664;&#20837;&#31649;&#29702;&#23494;&#30908;" autocomplete="off" />
+      </div>
+
+      <div class="btn-row">
+        <button id="enableBtn" class="btn-enable">Enable &#38283;&#21855;</button>
+        <button id="disableBtn" class="btn-disable">Disable &#38364;&#38281;</button>
+      </div>
+
+      <button id="openResetPanelBtn" class="btn-toggle-reset">&#20462;&#25913;&#31649;&#29702;&#23494;&#30908;</button>
     </div>
 
-    <div class="btn-row">
-      <button id="enableBtn" class="btn-enable">Enable 開啟</button>
-      <button id="disableBtn" class="btn-disable">Disable 關閉</button>
+    <div id="resetPwdSection" class="panel-box" style="display:none;">
+      <div class="panel-title">&#20462;&#25913;&#31649;&#29702;&#23494;&#30908;</div>
+      <div class="field">
+        <label for="oldPwdInput">&#21407;&#26412;&#30340;&#31649;&#29702;&#23494;&#30908;</label>
+        <input type="password" id="oldPwdInput" placeholder="&#35531;&#36664;&#20837;&#21407;&#26412;&#30340;&#23494;&#30908;" autocomplete="current-password" />
+      </div>
+      <div class="field">
+        <label for="changeNewPwdInput">&#26032;&#30340;&#31649;&#29702;&#23494;&#30908;</label>
+        <input type="password" id="changeNewPwdInput" placeholder="&#35531;&#36664;&#20837;&#26032;&#23494;&#30908;" autocomplete="new-password" />
+      </div>
+      <div class="field">
+        <label for="changeConfirmPwdInput">&#30906;&#35469;&#26032;&#30340;&#31649;&#29702;&#23494;&#30908;</label>
+        <input type="password" id="changeConfirmPwdInput" placeholder="&#35531;&#20877;&#27425;&#36664;&#20837;&#26032;&#23494;&#30908;" autocomplete="new-password" />
+      </div>
+      <div class="btn-row">
+        <button id="submitResetPwdBtn" class="btn-primary">&#30906;&#35469;&#20462;&#25913;</button>
+        <button id="cancelResetPwdBtn" class="btn-secondary">&#21462;&#28040;</button>
+      </div>
     </div>
 
-    <div id="logBox" class="log-box">就緒，等待操作...</div>
-    <button id="resetPwdBtn" class="btn-reset">重設管理密碼</button>
+    <div id="logBox" class="log-box">&#23601;&#32210;&#65292;&#31561;&#24453;&#25805;&#20316;...</div>
   </div>
 
   <script>
-    const API_BASE = "http://localhost:5001";
-    const PWD_KEY = "net_ctrl_admin_pwd_hash";
+    const API_BASE = "http://192.168.3.10:5001";
 
     const statusBadge = document.getElementById("statusBadge");
     const countdownDisplay = document.getElementById("countdownDisplay");
@@ -74,59 +115,60 @@
     const lastEnableText = document.getElementById("lastEnableText");
     const lastDisableRow = document.getElementById("lastDisableRow");
     const lastDisableText = document.getElementById("lastDisableText");
+
+    const initPwdSection = document.getElementById("initPwdSection");
+    const controlSection = document.getElementById("controlSection");
+    const resetPwdSection = document.getElementById("resetPwdSection");
+
+    const newPwdInput = document.getElementById("newPwdInput");
+    const confirmPwdInput = document.getElementById("confirmPwdInput");
+    const saveInitPwdBtn = document.getElementById("saveInitPwdBtn");
+
+    const oldPwdInput = document.getElementById("oldPwdInput");
+    const changeNewPwdInput = document.getElementById("changeNewPwdInput");
+    const changeConfirmPwdInput = document.getElementById("changeConfirmPwdInput");
+    const openResetPanelBtn = document.getElementById("openResetPanelBtn");
+    const submitResetPwdBtn = document.getElementById("submitResetPwdBtn");
+    const cancelResetPwdBtn = document.getElementById("cancelResetPwdBtn");
+
     const coinInput = document.getElementById("coinInput");
     const pwdInput = document.getElementById("pwdInput");
-    const pwdLabel = document.getElementById("pwdLabel");
     const enableBtn = document.getElementById("enableBtn");
     const disableBtn = document.getElementById("disableBtn");
     const logBox = document.getElementById("logBox");
 
     let localRemaining = 0;
     let isTimerActive = false;
-
-    async function sha256(text) {
-      const data = new TextEncoder().encode(text);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
-    }
+    let isResettingPwd = false;
+    let currentSavedPwd = null;
 
     function updatePwdUI() {
-      const hasPwd = !!localStorage.getItem(PWD_KEY);
-      pwdLabel.textContent = hasPwd ? "管理密碼（每次操作需驗證）" : "首次使用：請設定管理密碼";
-      pwdInput.placeholder = hasPwd ? "請輸入已設定的管理密碼" : "輸入新密碼並點擊下方按鈕完成初始化";
-    }
-
-    async function verifyOrInitPassword() {
-      const rawPwd = pwdInput.value.trim();
-      pwdInput.value = "";
-      if (!rawPwd) {
-        logBox.textContent = "⚠️ 請先輸入管理密碼！";
-        return false;
+      if (!currentSavedPwd) {
+        isResettingPwd = false;
+        initPwdSection.style.display = "block";
+        controlSection.style.display = "none";
+        resetPwdSection.style.display = "none";
+        return;
       }
-      const hashed = await sha256(rawPwd);
-      const saved = localStorage.getItem(PWD_KEY);
-      if (!saved) {
-        localStorage.setItem(PWD_KEY, hashed);
-        updatePwdUI();
-        logBox.textContent = "🔐 管理密碼初始化完成，正在執行操作...";
-        return true;
+      initPwdSection.style.display = "none";
+      if (isResettingPwd) {
+        controlSection.style.display = "none";
+        resetPwdSection.style.display = "block";
+      } else {
+        controlSection.style.display = "block";
+        resetPwdSection.style.display = "none";
       }
-      if (hashed !== saved) {
-        logBox.textContent = "❌ 管理密碼錯誤，拒絕執行！";
-        return false;
-      }
-      return true;
     }
 
     function formatDuration(sec) {
       const m = Math.floor(sec / 60);
       const s = sec % 60;
-      return `${m} 分 ${String(s).padStart(2, "0")} 秒`;
+      return m + " \u5206 " + String(s).padStart(2, "0") + " \u79d2";
     }
 
     function renderCountdown() {
       if (!isTimerActive || localRemaining <= 0) {
-        countdownDisplay.textContent = "0 分 00 秒";
+        countdownDisplay.textContent = "0 \u5206 00 \u79d2";
         return;
       }
       countdownDisplay.textContent = formatDuration(localRemaining);
@@ -135,14 +177,17 @@
 
     async function fetchStatus() {
       try {
-        const res = await fetch(`${API_BASE}/status`);
+        const res = await fetch(API_BASE + "/status");
         const data = await res.json();
+
+        currentSavedPwd = data.frontend_pwd || null;
+        updatePwdUI();
 
         isTimerActive = !!data.active_timer;
         localRemaining = data.remaining_seconds || 0;
 
         if (isTimerActive) {
-          statusBadge.textContent = "🟢 網絡已開啟（倒數中）";
+          statusBadge.textContent = "\u7db2\u7d61\u5df2\u958b\u555f\uff08\u5012\u6578\u4e2d\uff09";
           statusBadge.className = "status-badge status-active";
           countdownDisplay.textContent = formatDuration(localRemaining);
 
@@ -150,29 +195,126 @@
           expireAtText.textContent = data.expire_at_str || "-";
 
           lastEnableRow.style.display = "block";
-          lastEnableText.textContent = data.last_enable_at_str || "尚無紀錄";
+          lastEnableText.textContent = data.last_enable_at_str || "\u5c1a\u7121\u7d00\u9304";
 
           lastDisableRow.style.display = "none";
         } else {
-          statusBadge.textContent = "🔴 網絡已關閉";
+          statusBadge.textContent = "\u7db2\u7d61\u5df2\u95dc\u9589";
           statusBadge.className = "status-badge status-inactive";
-          countdownDisplay.textContent = "0 分 00 秒";
+          countdownDisplay.textContent = "0 \u5206 00 \u79d2";
 
           expireRow.style.display = "none";
           lastEnableRow.style.display = "none";
 
           lastDisableRow.style.display = "block";
-          lastDisableText.textContent = data.last_disable_at_str || "尚無紀錄";
+          lastDisableText.textContent = data.last_disable_at_str || "\u5c1a\u7121\u7d00\u9304";
         }
       } catch (err) {
-        statusBadge.textContent = "⚠️ 無法連線至後端服務";
+        statusBadge.textContent = "\u7121\u6cd5\u9023\u7dda\u81f3\u5f8c\u7aef\u670d\u52d9";
         statusBadge.className = "status-badge status-inactive";
       }
     }
 
+    async function saveNewPwdToServer(pwdStr) {
+      const res = await fetch(API_BASE + "/save_frontend_pwd?pwd=" + encodeURIComponent(pwdStr));
+      const data = await res.json();
+      if (!res.ok || data.status !== "success") {
+        throw new Error(data.message || "Save failed");
+      }
+      currentSavedPwd = pwdStr;
+    }
+
+    saveInitPwdBtn.addEventListener("click", async () => {
+      const p1 = newPwdInput.value.trim();
+      const p2 = confirmPwdInput.value.trim();
+      newPwdInput.value = "";
+      confirmPwdInput.value = "";
+
+      if (!p1) {
+        logBox.textContent = "\u65b0\u5bc6\u78bc\u4e0d\u53ef\u70ba\u7a7a\uff01";
+        return;
+      }
+      if (p1 !== p2) {
+        logBox.textContent = "\u5169\u6b21\u8f38\u5165\u7684\u5bc6\u78bc\u4e0d\u4e00\u81f4\uff0c\u8acb\u91cd\u65b0\u8f38\u5165\uff01";
+        return;
+      }
+
+      saveInitPwdBtn.disabled = true;
+      try {
+        await saveNewPwdToServer(p1);
+        updatePwdUI();
+        logBox.textContent = "\u7ba1\u7406\u5bc6\u78bc\u8a2d\u5b9a\u5b8c\u6210\uff01\u73fe\u5728\u53ef\u8f38\u5165\u5bc6\u78bc\u9032\u884c\u64cd\u4f5c\u3002";
+      } catch (err) {
+        logBox.textContent = "\u8a2d\u5b9a\u5931\u6557\uff1a" + err.message;
+      } finally {
+        saveInitPwdBtn.disabled = false;
+      }
+    });
+
+    openResetPanelBtn.addEventListener("click", () => {
+      isResettingPwd = true;
+      oldPwdInput.value = "";
+      changeNewPwdInput.value = "";
+      changeConfirmPwdInput.value = "";
+      updatePwdUI();
+    });
+
+    cancelResetPwdBtn.addEventListener("click", () => {
+      isResettingPwd = false;
+      oldPwdInput.value = "";
+      changeNewPwdInput.value = "";
+      changeConfirmPwdInput.value = "";
+      updatePwdUI();
+      logBox.textContent = "\u5df2\u53d6\u6d88\u4fee\u6539\u5bc6\u78bc\u3002";
+    });
+
+    submitResetPwdBtn.addEventListener("click", async () => {
+      const oldPwd = oldPwdInput.value.trim();
+      const newPwd = changeNewPwdInput.value.trim();
+      const confirmPwd = changeConfirmPwdInput.value.trim();
+
+      oldPwdInput.value = "";
+      changeNewPwdInput.value = "";
+      changeConfirmPwdInput.value = "";
+
+      if (!oldPwd || !newPwd) {
+        logBox.textContent = "\u539f\u5bc6\u78bc\u8207\u65b0\u5bc6\u78bc\u7686\u4e0d\u53ef\u70ba\u7a7a\uff01";
+        return;
+      }
+      if (oldPwd !== currentSavedPwd) {
+        logBox.textContent = "\u539f\u5bc6\u78bc\u932f\u8aa4\uff0c\u62d2\u7d55\u4fee\u6539\uff01";
+        return;
+      }
+      if (newPwd !== confirmPwd) {
+        logBox.textContent = "\u5169\u6b21\u8f38\u5165\u7684\u65b0\u5bc6\u78bc\u4e0d\u4e00\u81f4\uff0c\u8acb\u91cd\u65b0\u8f38\u5165\uff01";
+        return;
+      }
+
+      submitResetPwdBtn.disabled = true;
+      try {
+        await saveNewPwdToServer(newPwd);
+        isResettingPwd = false;
+        updatePwdUI();
+        logBox.textContent = "\u7ba1\u7406\u5bc6\u78bc\u5df2\u4fee\u6539\u6210\u529f\uff01\u8acb\u4f7f\u7528\u65b0\u5bc6\u78bc\u64cd\u4f5c\u3002";
+      } catch (err) {
+        logBox.textContent = "\u4fee\u6539\u5931\u6557\uff1a" + err.message;
+      } finally {
+        submitResetPwdBtn.disabled = false;
+      }
+    });
+
     async function triggerAction(type) {
-      const ok = await verifyOrInitPassword();
-      if (!ok) return;
+      const rawPwd = pwdInput.value.trim();
+      pwdInput.value = "";
+
+      if (!rawPwd) {
+        logBox.textContent = "\u8acb\u5148\u8f38\u5165\u7ba1\u7406\u5bc6\u78bc\uff01";
+        return;
+      }
+      if (rawPwd !== currentSavedPwd) {
+        logBox.textContent = "\u7ba1\u7406\u5bc6\u78bc\u932f\u8aa4\uff0c\u62d2\u7d55\u57f7\u884c\uff01";
+        return;
+      }
 
       enableBtn.disabled = true;
       disableBtn.disabled = true;
@@ -183,26 +325,26 @@
         if (type === "enable") {
           const coin = parseFloat(coinInput.value);
           if (isNaN(coin) || coin <= 0) {
-            logBox.textContent = "⚠️ 請輸入大於 0 的有效 Coin 數值！";
+            logBox.textContent = "\u8acb\u8f38\u5165\u5927\u65bc 0 \u7684\u6709\u6548 Coin \u6578\u503c\uff01";
             return;
           }
-          path = `/enable?coin=${encodeURIComponent(coin)}`;
-          label = `Enable (coin=${coin})`;
+          path = "/enable?coin=" + encodeURIComponent(coin);
+          label = "Enable (coin=" + coin + ")";
         }
 
-        logBox.textContent = `⏳ 正在執行 ${label}，請稍候...`;
-        const res = await fetch(`${API_BASE}${path}`);
+        logBox.textContent = "\u6b63\u5728\u57f7\u884c " + label + "\uff0c\u8acb\u7a0d\u5019...";
+        const res = await fetch(API_BASE + path);
         const data = await res.json();
 
         const isFailed = !res.ok || data.status === "failed" || data.status === "timeout" || data.status === "error" || data.message === "fail";
         if (isFailed) {
-          logBox.textContent = `❌ ${label} 執行失敗：${JSON.stringify(data)}`;
+          logBox.textContent = label + " \u57f7\u884c\u5931\u6557\uff1a" + (data.message || JSON.stringify(data));
         } else {
-          logBox.textContent = `✅ ${label} 執行成功：${JSON.stringify(data)}`;
+          logBox.textContent = label + " \u57f7\u884c\u6210\u529f\uff1a" + JSON.stringify(data);
         }
         await fetchStatus();
       } catch (err) {
-        logBox.textContent = `❌ ${type} 請求異常：${err.message}`;
+        logBox.textContent = type + " \u8acb\u6c42\u7570\u5e38\uff1a" + err.message;
       } finally {
         enableBtn.disabled = false;
         disableBtn.disabled = false;
@@ -211,15 +353,7 @@
 
     enableBtn.addEventListener("click", () => triggerAction("enable"));
     disableBtn.addEventListener("click", () => triggerAction("disable"));
-    document.getElementById("resetPwdBtn").addEventListener("click", () => {
-      if (confirm("確定要清除已儲存的管理密碼並重新設定嗎？")) {
-        localStorage.removeItem(PWD_KEY);
-        updatePwdUI();
-        logBox.textContent = "🔄 管理密碼已重設，下次操作時可輸入新密碼。";
-      }
-    });
 
-    updatePwdUI();
     fetchStatus();
     setInterval(renderCountdown, 1000);
     setInterval(fetchStatus, 5000);

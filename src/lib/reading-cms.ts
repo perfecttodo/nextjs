@@ -413,6 +413,7 @@ export async function publishDbToStaticJson(options?: { forceRebuildAll?: boolea
     3: { hk: "🌳 挑戰 Lv.3", cn: "🌳 挑战 Lv.3", en: "🌳 Lv.3 Explorer" },
     4: { hk: "💰 財商 Lv.4", cn: "💰 财商 Lv.4", en: "💰 Lv.4 Finance" },
     5: { hk: "🤝 禮儀 Lv.5", cn: "🤝 礼仪 Lv.5", en: "🤝 Lv.5 Manners" },
+    6: { hk: "📚 學習 Lv.6", cn: "📚 学习 Lv.6", en: "📚 Lv.6 Study" },
   };
   const dynamicLevelsPayload = publishedLevelRows
     .map((r) => Number(r.level))

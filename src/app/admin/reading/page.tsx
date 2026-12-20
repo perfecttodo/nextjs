@@ -13,6 +13,7 @@ const LV: Record<number, { t: string; bg: string; c: string }> = {
   2: { t: "Lv.2 進階", bg: "#DBEAFE", c: "#1D4ED8" },
   3: { t: "Lv.3 挑戰", bg: "#FEF3C7", c: "#B45309" },
   4: { t: "Lv.4 自主", bg: "#F3E8FF", c: "#7E22CE" }, 5: { bg: "#FEF3C7", c: "#B45309", t: "Lv.5 禮儀" },
+  6: { bg: "#E0E7FF", c: "#4338CA", t: "Lv.6 學習" },
 };
 
 export default function ReadingAdminPage() {

@@ -19,6 +19,7 @@ const FALLBACK_LV: Record<number, { bg: string; c: string; t: string }> = {
   3: { bg: "#F3E8FF", c: "#7E22CE", t: "🌳 Lv.3 智慧寓言" },
   4: { bg: "#FFE4E6", c: "#BE123C", t: "🚀 Lv.4 進階閱讀" },
   5: { bg: "#FEF3C7", c: "#B45309", t: "🤝 Lv.5 禮儀常識" },
+  6: { bg: "#E0E7FF", c: "#4338CA", t: "📚 Lv.6 學習方法" },
 };
 
 export default function StoryLevelSidebar({ list, dbLevels, langs, selId, isFiltering, onPick, onCreateInLevel }: Props) {
