@@ -1,0 +1,14 @@
+{
+  "story_id": "story_003",
+  "title": "彩虹颜色歌",
+  "art_style_anchor": "Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful pastel and rainbow palette, soft diffused sunlight, storybook character design, clean composition, high detail, 8k",
+  "characters": [
+    {
+      "id": "char_01",
+      "name_cn": "太阳公公",
+      "name_en": "Grandpa Sun",
+      "character_prompt_cn": "慈祥可爱的拟人化太阳公公，圆润温暖的金黄色笑脸，脸颊有淡淡的红晕，戴着一副精致的金色小圆框眼镜，拥有蓬松柔和的橙黄色光芒发丝，面带和蔼可亲的微笑",
+      "character_prompt_en": "A cute and kind anthropomorphic Grandpa Sun, round warm golden-yellow smiling face with rosy cheeks, wearing tiny round gold-rimmed glasses, fluffy soft orange-yellow sunbeam hair rays, gentle friendly expression"
+    }
+  ]
+}

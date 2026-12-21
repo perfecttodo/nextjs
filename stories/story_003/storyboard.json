@@ -1,0 +1,29 @@
+{
+  "story_id": "story_003",
+  "title": "彩虹颜色歌",
+  "aspect_ratio": "16:9",
+  "scenes": [
+    {
+      "scene_id": "scene_01",
+      "sentence_cn": "下雨 过后 ， 太阳公公 出来了 ， 天空 中 出现了 一道 美丽 的 彩虹 。",
+      "characters": [
+        "char_01"
+      ],
+      "image_prompt_en": "Wide 16:9 children's picture book scene after a gentle rain, A cute and kind anthropomorphic Grandpa Sun, round warm golden-yellow smiling face with rosy cheeks, wearing tiny round gold-rimmed glasses, fluffy soft orange-yellow sunbeam hair rays, gentle friendly expression, peeking happily from behind fluffy white clouds in a clear blue sky, a vibrant seven-color rainbow arching gracefully across the sky over a fresh green meadow with tiny sparkling raindrops on grass, Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful pastel and rainbow palette, soft diffused sunlight, storybook character design, clean composition, high detail, 8k, no text"
+    },
+    {
+      "scene_id": "scene_02",
+      "sentence_cn": "红色 的 苹果 ， 橙色 的 橘子 ， 黄色 的 香蕉 ， 绿色 的 树叶 。",
+      "characters": [],
+      "image_prompt_en": "Wide 16:9 children's picture book close-up nature picnic scene on a sunlit wooden table in a lush garden, a shiny red apple, a bright orange tangerine, a curved yellow banana, and fresh green leaves arranged harmoniously together, warm dappled sunlight and soft bokeh background, Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful pastel and rainbow palette, soft diffused sunlight, storybook character design, clean composition, high detail, 8k, no text"
+    },
+    {
+      "scene_id": "scene_03",
+      "sentence_cn": "还有 蓝色 的 天空 和 紫色 的 葡萄 ， 世界 真是 五彩缤纷 ！",
+      "characters": [
+        "char_01"
+      ],
+      "image_prompt_en": "Wide 16:9 joyful children's picture book panoramic finale scene, a bunch of plump glossy purple grapes hanging from a green vine in the foreground against a vast bright blue sky with soft white clouds, A cute and kind anthropomorphic Grandpa Sun, round warm golden-yellow smiling face with rosy cheeks, wearing tiny round gold-rimmed glasses, fluffy soft orange-yellow sunbeam hair rays, gentle friendly expression smiling warmly high in the corner radiating golden light over a colorful flower meadow, Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful pastel and rainbow palette, soft diffused sunlight, storybook character design, clean composition, high detail, 8k, no text"
+    }
+  ]
+}
