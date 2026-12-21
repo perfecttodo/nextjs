@@ -10,6 +10,36 @@ function makeHash(text) {
   return crypto.createHash('sha256').update(text).digest('hex');
 }
 
+const AUTO_MERGE_WORDS = [
+  '外婆', '婆婆', '小女孩', '小男孩', '小朋友', '生病', '回答', '挽著', '提著', '抱著',
+  '森林', '開心', '快樂', '難過', '害怕', '勇敢', '聰明', '善良', '朋友', '一起',
+  '早上', '早晨', '晚上', '今天', '明天', '昨天', '從前', '以后', '以後', '突然',
+  '發現', '決定', '準備', '開始', '結束', '最後', '終於', '因為', '所以', '但是',
+  '如果', '雖然', '而且', '或者', '什麼', '怎麼', '為什麼', '哪裡', '這裡', '那裡',
+  '一個', '一隻', '一條', '一朵', '一棵', '一片', '一點', '一下', '一會兒',
+  '媽媽', '爸爸', '爺爺', '奶奶', '哥哥', '姐姐', '弟弟', '妹妹', '老師', '同學'
+];
+
+function sanitizeSegmentedText(text, langCode) {
+  let res = text.trim();
+  if (['tw', 'cn', 'hk'].includes(langCode)) {
+    for (const word of AUTO_MERGE_WORDS) {
+      const spaced = word.split('').join('\\s+');
+      res = res.replace(new RegExp(spaced, 'g'), word);
+    }
+  }
+  res = res
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/([，。！？：；、「」『』（）,.!?:;"、])/g, ' $1 ')
+        .replace(/[ \t]+/g, ' ')
+        .trim()
+    )
+    .join('\n');
+  return res;
+}
+
 function getNextStoryNumber(coverDir) {
   if (!fs.existsSync(coverDir)) return 1;
   const files = fs.readdirSync(coverDir);
@@ -36,16 +66,14 @@ function buildDefaultSvg({ bgTop = '#FFFBEB', bgBottom = '#D1FAE5', accent = '#E
 </svg>`;
 }
 
-async function main() {
-  const jsonPath = process.argv[2];
-  if (!jsonPath || !fs.existsSync(jsonPath)) {
-    console.error('❌ 請提供有效的 JSON 檔案路徑，例如：node scripts/import_story.mjs /tmp/new_story.json');
-    process.exit(1);
-  }
+async function importOneStory(payload, coverDir, existingTitleSet) {
+  const rawTwTitle = payload.locales?.tw?.title || '';
+  const cleanNewTitle = rawTwTitle.replace(/\s+/g, '');
 
-  const payload = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
-  const coverDir = path.resolve('public/reading/assets/covers');
-  fs.mkdirSync(coverDir, { recursive: true });
+  if (!payload.id && cleanNewTitle && existingTitleSet.has(cleanNewTitle)) {
+    console.warn(`⚠️ 跳過重複故事：《${cleanNewTitle}》已存在於數據庫中！`);
+    return null;
+  }
 
   const nextNum = getNextStoryNumber(coverDir);
   const storyId = payload.id || `story_${String(nextNum).padStart(3, '0')}`;
@@ -53,7 +81,8 @@ async function main() {
   const targetPng = path.join(coverDir, fileName);
   const dbCoverPath = `/reading/assets/covers/${fileName}`;
 
-  const svgContent = payload.cover?.svgCode || buildDefaultSvg(payload.cover || {});
+  let svgContent = payload.cover?.svgCode || buildDefaultSvg(payload.cover || {});
+  svgContent = svgContent.replace(/http:\/\/w3\.org/g, 'http://w3.org');
   const tmpSvg = `/tmp/${storyId}_cover.svg`;
   fs.writeFileSync(tmpSvg, svgContent, 'utf-8');
   execSync(`qlmanage -t -s 800 -o /tmp "${tmpSvg}" >/dev/null 2>&1`);
@@ -81,34 +110,62 @@ async function main() {
 
   for (const [langCode, item] of Object.entries(payload.locales || {})) {
     if (!item?.title || !item?.content) continue;
+    const cleanTitle = sanitizeSegmentedText(item.title, langCode);
+    const cleanContent = sanitizeSegmentedText(item.content, langCode);
     await prisma.readingStoryLocale.upsert({
       where: {
         storyId_langCode: { storyId, langCode },
       },
       update: {
-        title: item.title.trim(),
-        content: item.content.trim(),
-        contentHash: makeHash(item.content.trim()),
+        title: cleanTitle,
+        content: cleanContent,
+        contentHash: makeHash(cleanContent),
         pronunciationMap: item.pronunciationMap || undefined,
         status: payload.status || 'PUBLISHED',
       },
       create: {
         storyId,
         langCode,
-        title: item.title.trim(),
-        content: item.content.trim(),
-        contentHash: makeHash(item.content.trim()),
+        title: cleanTitle,
+        content: cleanContent,
+        contentHash: makeHash(cleanContent),
         pronunciationMap: item.pronunciationMap || undefined,
         status: payload.status || 'PUBLISHED',
       },
     });
   }
 
-  console.log(`✅ 新故事匯入成功！`);
-  console.log(`   - 故事 ID：${storyId}`);
-  console.log(`   - 閱讀等級：Level ${level}`);
-  console.log(`   - 封面路徑：${dbCoverPath}`);
-  console.log(`   - 寫入語種：${Object.keys(payload.locales || {}).join(', ')}`);
+  if (cleanNewTitle) existingTitleSet.add(cleanNewTitle);
+  console.log(`✅ [${storyId}] 《${cleanNewTitle}》（Level ${level}）寫入成功｜封面：${dbCoverPath}`);
+  return storyId;
+}
+
+async function main() {
+  const jsonPath = process.argv[2];
+  if (!jsonPath || !fs.existsSync(jsonPath)) {
+    console.error('❌ 請提供有效的 JSON 檔案路徑，例如：node scripts/import_story.mjs /tmp/batch_stories.json');
+    process.exit(1);
+  }
+
+  const rawData = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
+  const items = Array.isArray(rawData) ? rawData : (rawData.stories || [rawData]);
+
+  const coverDir = path.resolve('public/reading/assets/covers');
+  fs.mkdirSync(coverDir, { recursive: true });
+
+  const existingLocales = await prisma.readingStoryLocale.findMany({
+    where: { langCode: 'tw' },
+    select: { title: true },
+  });
+  const existingTitleSet = new Set(existingLocales.map((l) => l.title.replace(/\s+/g, '')));
+
+  let successCount = 0;
+  for (const item of items) {
+    const res = await importOneStory(item, coverDir, existingTitleSet);
+    if (res) successCount++;
+  }
+
+  console.log(`\n🎉 批量處理完成！本次共成功寫入 ${successCount} / ${items.length} 篇故事。`);
 }
 
 main()
