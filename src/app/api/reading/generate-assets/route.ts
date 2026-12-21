@@ -131,7 +131,8 @@ ${effectiveContent}`;
     const trimmed = line.trim();
     if (!trimmed) return;
 
-    const hasCustomSep = trimmed.includes('|') || (langCode !== 'en' && /\s/.test(trimmed));
+    const docHasSpaces = effectiveContent.includes('|') || (langCode !== 'en' && /[ \t]/.test(effectiveContent));
+    const hasCustomSep = docHasSpaces || trimmed.includes('|') || (langCode !== 'en' && /\s/.test(trimmed));
     if (hasCustomSep) {
       const isEnTitleOrLine = /^[A-Za-z0-9\s.,!?'"()\-—…:;]+$/.test(trimmed);
     const splitPattern = isEnTitleOrLine ? /\|/ : /[\|\s]+/;
