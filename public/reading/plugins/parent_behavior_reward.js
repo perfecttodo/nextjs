@@ -11,7 +11,9 @@ PluginManager.define('parent_behavior_reward', (() => {
     { id: 'study_progress', icon: '📈', hk: '學習進步 / 作業認真', cn: '学习进步 / 作业认真', en: 'Academic Progress', ja: '学習の進歩', coins: 3 },
     { id: 'exercise', icon: '🏃', hk: '積極鍛煉身體', cn: '积极锻炼身体', en: 'Active Exercise', ja: '運動・体操', coins: 2 },
     { id: 'good_eating', icon: '🥦', hk: '吃飯不挑食', cn: '吃饭不挑食', en: 'Healthy Eating', ja: '好き嫌いせず完食', coins: 2 },
-    { id: 'good_behavior', icon: '🌈', hk: '表現良好 / 乖巧懂事', cn: '表现良好 / 乖巧懂事', en: 'Great Behavior', ja: '良い行い', coins: 2 }
+    { id: 'good_behavior', icon: '🌈', hk: '表現良好 / 乖巧懂事', cn: '表现良好 / 乖巧懂事', en: 'Great Behavior', ja: '良い行い', coins: 2 },
+    { id: 'rule_late', icon: '⏰', hk: '拖拉磨蹭 / 晚睡提醒', cn: '拖拉磨蹭 / 晚睡提醒', en: 'Bedtime Delay', ja: '夜更かし・時間オーバー', coins: -1 },
+    { id: 'rule_temper', icon: '😤', hk: '亂發脾氣 / 不守規則', cn: '乱发脾气 / 不守规则', en: 'Breaking Rules', ja: 'ルール違反・かんしゃく', coins: -2 }
   ];
 
   const getLang = () => {
@@ -124,31 +126,72 @@ PluginManager.define('parent_behavior_reward', (() => {
     });
   }
 
+  function applyDeltaToMember(uid, deltaCoins, logReason) {
+    if (deltaCoins > 0) {
+      if (window.RewardHub && typeof window.RewardHub.addCoins === 'function') {
+        window.RewardHub.addCoins(deltaCoins, logReason, uid);
+      }
+      return;
+    }
+    // 負數扣幣：優先使用 RewardHub.spendCoins，若餘額不足以全額扣除則扣至 0 並寫入明細
+    const absAmt = Math.abs(deltaCoins);
+    if (window.RewardHub && typeof window.RewardHub.spendCoins === 'function') {
+      const ok = window.RewardHub.spendCoins(absAmt, logReason, uid);
+      if (!ok) {
+        // 餘額不足時直接操作帳本扣至 0，確保負數懲戒依然生效並留存紀錄
+        try {
+          const raw = JSON.parse(localStorage.getItem('reading_reward_hub_v1') || '{}');
+          const b = raw[uid] || { coins: 0, logs: [] };
+          const actualDeduct = Math.min(b.coins || 0, absAmt);
+          b.coins = Math.max(0, (b.coins || 0) - absAmt);
+          b.logs = Array.isArray(b.logs) ? b.logs : [];
+          b.logs.unshift({ ts: Date.now(), delta: -actualDeduct, reason: logReason + (actualDeduct < absAmt ? ' (已扣至0)' : '') });
+          raw[uid] = b;
+          localStorage.setItem('reading_reward_hub_v1', JSON.stringify(raw));
+          window.dispatchEvent(new CustomEvent('reading:coins-changed', { detail: { memberId: uid, delta: -actualDeduct, balance: b.coins, reason: logReason } }));
+        } catch {}
+      }
+    }
+  }
+
   async function grantBehaviorReward(targetUid, targetName, title, coins) {
-    const nCoins = Math.max(1, Math.round(Number(coins) || 1));
-    const reasonSummary = t(
-      `獎勵【${targetName}】「${title}」 +${nCoins} 枚金幣`,
-      `奖励【${targetName}】「${title}」 +${nCoins} 枚金币`,
-      `Award [${targetName}] "${title}" +${nCoins} Coin(s)`,
-      `【${targetName}】に「${title}」で +${nCoins} コインを贈る`
-    );
+    let nCoins = Math.round(Number(coins) || 0);
+    if (nCoins === 0) nCoins = 1;
+    const isDeduct = nCoins < 0;
+    const signedStr = isDeduct ? String(nCoins) : ('+' + nCoins);
+
+    const reasonSummary = isDeduct
+      ? t(
+          `扣除【${targetName}】「${title}」 <span style="color:#DC2626;font-weight:900;">${signedStr} 枚金幣</span>`,
+          `扣除【${targetName}】「${title}」 <span style="color:#DC2626;font-weight:900;">${signedStr} 枚金币</span>`,
+          `Deduct [${targetName}] "${title}" <span style="color:#DC2626;font-weight:900;">${signedStr} Coin(s)</span>`,
+          `【${targetName}】から「${title}」で <span style="color:#DC2626;font-weight:900;">${signedStr} コイン</span> を減らす`
+        )
+      : t(
+          `獎勵【${targetName}】「${title}」 <span style="color:#16A34A;font-weight:900;">${signedStr} 枚金幣</span>`,
+          `奖励【${targetName}】「${title}」 <span style="color:#16A34A;font-weight:900;">${signedStr} 枚金币</span>`,
+          `Award [${targetName}] "${title}" <span style="color:#16A34A;font-weight:900;">${signedStr} Coin(s)</span>`,
+          `【${targetName}】に「${title}」で <span style="color:#16A34A;font-weight:900;">${signedStr} コイン</span> を贈る`
+        );
 
     const verified = await verifyParentPassword(reasonSummary);
     if (!verified) return false;
 
-    const logReason = t(`家長頒獎：${title}`, `家长颁奖：${title}`, `Parent Award: ${title}`, `ごほうび：${title}`);
+    const logReason = isDeduct
+      ? t(`家長扣幣：${title}`, `家长扣币：${title}`, `Parent Deduction: ${title}`, `減点：${title}`)
+      : t(`家長頒獎：${title}`, `家长颁奖：${title}`, `Parent Award: ${title}`, `ごほうび：${title}`);
     const members = getMembersList();
 
     if (targetUid === '__ALL__') {
       for (const m of members) {
-        if (window.RewardHub && typeof window.RewardHub.addCoins === 'function') {
-          window.RewardHub.addCoins(nCoins, `${logReason} (${m.name})`, m.id);
-        }
+        applyDeltaToMember(m.id, nCoins, `${logReason} (${m.name})`);
       }
     } else {
-      if (window.RewardHub && typeof window.RewardHub.addCoins === 'function') {
-        window.RewardHub.addCoins(nCoins, logReason, targetUid);
-      }
+      applyDeltaToMember(targetUid, nCoins, logReason);
+    }
+
+    if (isDeduct && typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+      CustomUI.showToast(t(`⚠️ 已扣除【${targetName}】${Math.abs(nCoins)} 枚金幣（${title}）`, `⚠️ 已扣除【${targetName}】${Math.abs(nCoins)} 枚金币（${title}）`, `⚠️ Deducted ${Math.abs(nCoins)} coin(s) from ${targetName}`, `⚠️ 【${targetName}】から ${Math.abs(nCoins)} コイン減らしました`));
     }
 
     if (window.RewardHub && typeof window.RewardHub.refresh === 'function') {
@@ -183,19 +226,21 @@ PluginManager.define('parent_behavior_reward', (() => {
             <div style="display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:#FFF;border:1.5px solid #FDE68A;">
               <input type="text" data-edit-icon="${idx}" value="${it.icon}" style="width:34px;text-align:center;padding:4px;border-radius:6px;border:1px solid #CBD5E1;font-size:15px;">
               <input type="text" data-edit-name="${idx}" value="${label.replace(/"/g, '&quot;')}" style="flex:1;min-width:100px;padding:5px 8px;border-radius:6px;border:1px solid #CBD5E1;font-size:13px;font-weight:700;">
-              <input type="number" data-edit-coins="${idx}" min="1" max="100" value="${it.coins}" style="width:54px;text-align:center;padding:5px 4px;border-radius:6px;border:1px solid #F59E0B;font-size:13px;font-weight:900;">
+              <input type="number" data-edit-coins="${idx}" min="-50" max="100" value="${it.coins}" style="width:54px;text-align:center;padding:5px 4px;border-radius:6px;border:1px solid #F59E0B;font-size:13px;font-weight:900;">
               <span style="font-size:12px;font-weight:800;color:#B45309;">🪙</span>
               <button type="button" data-del-idx="${idx}" style="border:none;background:#FEE2E2;color:#DC2626;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:800;cursor:pointer;">✕</button>
             </div>
           `;
         }
+        const isNeg = Number(it.coins) < 0;
+        const badgeText = isNeg ? `${it.coins} 🪙` : `+${it.coins} 🪙`;
         return `
-          <button type="button" data-award-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;border:1.5px solid #FDE68A;background:linear-gradient(135deg,#FFFBEB,#FEF3C7);cursor:pointer;text-align:left;transition:transform .12s;">
-            <span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:#78350F;">
-              <span style="font-size:20px;">${it.icon || '🌟'}</span>
+          <button type="button" data-award-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;border:1.5px solid ${isNeg ? '#FECACA' : '#FDE68A'};background:${isNeg ? 'linear-gradient(135deg,#FEF2F2,#FEE2E2)' : 'linear-gradient(135deg,#FFFBEB,#FEF3C7)'};cursor:pointer;text-align:left;transition:transform .12s;">
+            <span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:${isNeg ? '#991B1B' : '#78350F'};">
+              <span style="font-size:20px;">${it.icon || (isNeg ? '⚠️' : '🌟')}</span>
               <span>${label}</span>
             </span>
-            <span style="background:#F59E0B;color:#FFF;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:900;white-space:nowrap;">+${it.coins} 🪙</span>
+            <span style="background:${isNeg ? '#DC2626' : '#F59E0B'};color:#FFF;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:900;white-space:nowrap;">${badgeText}</span>
           </button>
         `;
       }).join('');
@@ -219,7 +264,7 @@ PluginManager.define('parent_behavior_reward', (() => {
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <input type="text" id="pbr-new-icon" value="🌟" maxlength="4" style="width:40px;text-align:center;padding:6px;border-radius:8px;border:1px solid #CBD5E1;font-size:16px;">
                 <input type="text" id="pbr-new-name" placeholder="${t('項目名稱（如：主動整理玩具）', '项目名称（如：主动整理玩具）', 'Behavior name', '項目名（例：お片付け）')}" style="flex:1;min-width:140px;padding:6px 10px;border-radius:8px;border:1px solid #CBD5E1;font-size:13px;">
-                <input type="number" id="pbr-new-coins" value="2" min="1" max="100" style="width:58px;text-align:center;padding:6px;border-radius:8px;border:1px solid #F59E0B;font-size:13px;font-weight:800;">
+                <input type="number" id="pbr-new-coins" value="2" min="-50" max="100" style="width:58px;text-align:center;padding:6px;border-radius:8px;border:1px solid #F59E0B;font-size:13px;font-weight:800;">
                 <button type="button" id="pbr-add-btn" style="padding:6px 12px;border-radius:8px;border:none;background:#16A34A;color:#FFF;font-size:12px;font-weight:800;cursor:pointer;">➕ ${t('新增', '新增', 'Add', '追加')}</button>
               </div>
               <button type="button" id="pbr-save-edits" style="padding:8px;border-radius:9px;border:none;background:#2563EB;color:#FFF;font-size:13px;font-weight:900;cursor:pointer;">💾 ${t('儲存全部項目修改', '保存全部项目修改', 'Save All Changes', '変更を保存')}</button>
@@ -227,7 +272,7 @@ PluginManager.define('parent_behavior_reward', (() => {
           ` : `
             <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:9px 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <input type="text" id="pbr-custom-reason" placeholder="${t('✍️ 臨時特別表揚事由（可自填）', '✍️ 临时特别表扬事由（可自填）', '✍️ Custom praise reason', '✍️ 特別ごほうび理由')}" style="flex:1;min-width:140px;padding:6px 9px;border-radius:8px;border:1px solid #CBD5E1;font-size:12px;">
-              <input type="number" id="pbr-custom-coins" value="2" min="1" max="100" style="width:52px;text-align:center;padding:6px 4px;border-radius:8px;border:1px solid #F59E0B;font-size:12px;font-weight:900;">
+              <input type="number" id="pbr-custom-coins" value="2" min="-50" max="100" style="width:52px;text-align:center;padding:6px 4px;border-radius:8px;border:1px solid #F59E0B;font-size:12px;font-weight:900;">
               <button type="button" id="pbr-custom-send" style="padding:6px 11px;border-radius:8px;border:none;background:#D97706;color:#FFF;font-size:12px;font-weight:900;cursor:pointer;">🔐 ${t('密碼頒發', '密码颁发', 'Award', '授与')}</button>
             </div>
           `}
@@ -264,7 +309,7 @@ PluginManager.define('parent_behavior_reward', (() => {
         if (customSendBtn) {
           customSendBtn.onclick = async () => {
             const reasonTxt = (container.querySelector('#pbr-custom-reason')?.value || '').trim() || t('表現優秀特別獎', '表现优秀特别奖', 'Special Praise', '特別賞');
-            const cVal = Math.max(1, parseInt(container.querySelector('#pbr-custom-coins')?.value || '2', 10) || 2);
+            const rawC = parseInt(container.querySelector('#pbr-custom-coins')?.value || '2', 10); const cVal = (Number.isFinite(rawC) && rawC !== 0) ? Math.max(-50, Math.min(100, rawC)) : 2;
             const targetObj = selectedUid === '__ALL__' ? { name: t('全部小朋友', '全部小朋友', 'All Kids', '全員') } : members.find(m => m.id === selectedUid);
             const ok = await grantBehaviorReward(selectedUid, targetObj?.name || '', reasonTxt, cVal);
             if (ok && container.querySelector('#pbr-custom-reason')) {
@@ -289,7 +334,7 @@ PluginManager.define('parent_behavior_reward', (() => {
           addBtn.onclick = () => {
             const ic = (container.querySelector('#pbr-new-icon')?.value || '🌟').trim() || '🌟';
             const nm = (container.querySelector('#pbr-new-name')?.value || '').trim();
-            const cn = Math.max(1, parseInt(container.querySelector('#pbr-new-coins')?.value || '2', 10) || 2);
+            const rawN = parseInt(container.querySelector('#pbr-new-coins')?.value || '2', 10); const cn = (Number.isFinite(rawN) && rawN !== 0) ? Math.max(-50, Math.min(100, rawN)) : 2;
             if (!nm) return;
             const next = getItems();
             next.push({ id: 'custom_' + Date.now(), icon: ic, hk: nm, cn: nm, en: nm, ja: nm, coins: cn });
@@ -305,7 +350,7 @@ PluginManager.define('parent_behavior_reward', (() => {
             const updated = cur.map((it, idx) => {
               const ic = (container.querySelector(`[data-edit-icon="${idx}"]`)?.value || it.icon).trim() || '🌟';
               const nm = (container.querySelector(`[data-edit-name="${idx}"]`)?.value || getItemTitle(it)).trim();
-              const cn = Math.max(1, parseInt(container.querySelector(`[data-edit-coins="${idx}"]`)?.value || String(it.coins), 10) || it.coins);
+              const rawE = parseInt(container.querySelector(`[data-edit-coins="${idx}"]`)?.value || String(it.coins), 10); const cn = (Number.isFinite(rawE) && rawE !== 0) ? Math.max(-50, Math.min(100, rawE)) : it.coins;
               return { ...it, icon: ic, hk: nm, cn: nm, en: nm, ja: nm, coins: cn };
             });
             saveItems(updated);
