@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -52,7 +53,7 @@ function getNextStoryNumber(coverDir) {
 }
 
 function buildDefaultSvg({ bgTop = '#FFFBEB', bgBottom = '#D1FAE5', accent = '#EF4444', emoji = '📖' }) {
-  return `<svg xmlns="http://w3.org" viewBox="0 0 800 600" width="800" height="600">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="${bgTop}"/>
@@ -79,15 +80,15 @@ async function importOneStory(payload, coverDir, existingTitleSet) {
   const storyId = payload.id || `story_${String(nextNum).padStart(3, '0')}`;
   const fileName = `${storyId}.png`;
   const targetPng = path.join(coverDir, fileName);
-  const dbCoverPath = `/reading/assets/covers/${fileName}`;
+  const dbCoverPath = fileName;
 
   let svgContent = payload.cover?.svgCode || buildDefaultSvg(payload.cover || {});
   svgContent = svgContent.replace(/http:\/\/w3\.org/g, 'http://w3.org');
-  const tmpSvg = `/tmp/${storyId}_cover.svg`;
-  fs.writeFileSync(tmpSvg, svgContent, 'utf-8');
-  execSync(`qlmanage -t -s 800 -o /tmp "${tmpSvg}" >/dev/null 2>&1`);
-  fs.renameSync(`/tmp/${storyId}_cover.svg.png`, targetPng);
-  fs.unlinkSync(tmpSvg);
+  svgContent = svgContent.replace(/xmlns="http://www.w3.org/2000/svg"]*"/g, 'xmlns="http://www.w3.org/2000/svg"');
+  await sharp(Buffer.from(svgContent))
+    .resize(800, 600, { fit: 'fill' })
+    .png()
+    .toFile(targetPng);
 
   const level = Number(payload.level || 2);
   await prisma.readingStory.upsert({
