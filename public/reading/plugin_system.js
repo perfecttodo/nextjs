@@ -322,7 +322,7 @@ const PluginManager = (() => {
         const hasBottomBorder = !isLast || fullRowFields.length > 0;
 
         const rowDiv = document.createElement('div');
-        rowDiv.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0 7px 6px;' +
+        rowDiv.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:7px 0 7px 6px;' +
           (hasBottomBorder ? 'border-bottom:1px dashed rgba(217, 119, 6, 0.18);' : '');
 
         const left = document.createElement('div');
@@ -333,7 +333,7 @@ const PluginManager = (() => {
           '<span style="font-size:13px;font-weight:800;color:' + (enabled ? '#78350F' : '#94A3B8') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + titleText + '</span>';
 
         const right = document.createElement('div');
-        right.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+        right.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;max-width:100%;';
 
         inlineFields.forEach(field => {
           if (field.type === 'segmented' && Array.isArray(field.options)) {
@@ -378,7 +378,7 @@ const PluginManager = (() => {
         fullRowFields.forEach((field, fIdx) => {
           const subDiv = document.createElement('div');
           const subLast = isLast && (fIdx === fullRowFields.length - 1);
-          subDiv.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0 6px 20px;opacity:' + (enabled && parentOn ? '1' : '0.5') + ';' +
+          subDiv.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:6px 0 6px 18px;opacity:' + (enabled && parentOn ? '1' : '0.5') + ';' +
             (subLast ? '' : 'border-bottom:1px dashed rgba(217, 119, 6, 0.18);');
 
           const lbl = document.createElement('span');
@@ -397,7 +397,7 @@ const PluginManager = (() => {
             subDiv.appendChild(inp);
           } else if (field.type === 'multi_select' && Array.isArray(field.controls)) {
             const ctrlBox = document.createElement('div');
-            ctrlBox.style.cssText = 'display:flex;align-items:center;gap:6px;';
+            ctrlBox.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;';
             field.controls.forEach(c => {
               const sel = document.createElement('select');
               const curVal = String(typeof c.get === 'function' ? c.get() : (c.default ?? ''));
