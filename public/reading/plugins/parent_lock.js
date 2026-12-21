@@ -103,8 +103,8 @@ PluginManager.define('parent_lock', (() => {
       <div style="background:#FFFDF7;border:2px solid #0284C7;border-radius:20px;max-width:340px;width:100%;padding:20px 18px;text-align:center;">
         <h3 style="margin:0 0 8px;font-size:16px;font-weight:900;color:#0369A1;">🔑 ${t('設定家長防作弊密碼 (PIN)', '设定家长防作弊密码 (PIN)', 'Set Parent PIN')}</h3>
         <p style="margin:0 0 12px;font-size:12px;color:#475569;">${t('設定 4～6 位數字密碼（留空則改用算術題驗證）', '设定 4～6 位数字密码（留空则改用算术题验证）', 'Enter 4–6 digits (leave empty for math lock)')}</p>
-        <input id="pl-new-pin" type="text" inputmode="numeric" maxlength="6" value="${curPin}" placeholder="2580"
-          style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid #38BDF8;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;margin-bottom:12px;">
+        <input id="pl-new-pin" type="tel" inputmode="numeric" maxlength="6" value="${curPin}" placeholder="2580"
+          style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid #38BDF8;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;margin-bottom:12px;;-webkit-text-security:disc;text-security:disc;" autocomplete="off" data-lpignore="true">
         <div style="display:flex;gap:8px;">
           <button type="button" id="pl-pin-cancel" style="flex:1;padding:9px;border-radius:11px;border:1px solid #CBD5E1;background:#F8FAFC;color:#475569;font-weight:800;cursor:pointer;">${t('取消', '取消', 'Cancel')}</button>
           <button type="button" id="pl-pin-save" style="flex:1;padding:9px;border-radius:11px;border:none;background:#0284C7;color:#FFF;font-weight:900;cursor:pointer;">${t('儲存密碼', '储存密码', 'Save PIN')}</button>

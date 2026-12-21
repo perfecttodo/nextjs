@@ -391,7 +391,10 @@ const FamilyManager = (() => {
         ` : ''}
         <div style="text-align:left;margin-bottom:8px;">
           <label style="display:block;font-size:11px;font-weight:800;color:#475569;margin-bottom:3px;">${hasOldPin ? '2. 輸入新密碼（留空則取消密碼）：' : '請輸入新密碼（4～6 位數字）：'}</label>
-          <input id="ksp-new" autocomplete="off" data-lpignore="true" type="text" inputmode="numeric" maxlength="6" placeholder="${hasOldPin ? '留空＝取消密碼' : '例如：1234'}" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:2px solid #8B5CF6;background:#FAF5FF;font-size:16px;font-weight:900;text-align:center;letter-spacing:3px;">
+          <div style="position:relative;display:flex;align-items:center;">
+            <input id="ksp-new" type="tel" inputmode="numeric" maxlength="6" autocomplete="off" data-lpignore="true" placeholder="${hasOldPin ? '留空＝取消密碼' : '例如：1234'}" style="-webkit-text-security:disc;text-security:disc;width:100%;box-sizing:border-box;padding:8px 38px 8px 10px;border-radius:10px;border:2px solid #8B5CF6;background:#FAF5FF;font-size:16px;font-weight:900;text-align:center;letter-spacing:3px;">
+            <button type="button" id="ksp-new-eye" aria-label="顯示或隱藏密碼" style="position:absolute;right:8px;border:none;background:transparent;font-size:16px;cursor:pointer;padding:2px 4px;line-height:1;">👁️</button>
+          </div>
         </div>
         <div id="ksp-err" style="min-height:18px;font-size:12px;font-weight:800;color:#DC2626;margin-bottom:8px;"></div>
         <div style="display:flex;gap:8px;">
@@ -404,6 +407,16 @@ const FamilyManager = (() => {
     document.body.appendChild(overlay);
     const oldInp = overlay.querySelector('#ksp-old');
     const newInp = overlay.querySelector('#ksp-new');
+    const eyeBtn = overlay.querySelector('#ksp-new-eye');
+    if (eyeBtn && newInp) {
+      let shown = false;
+      eyeBtn.onclick = () => {
+        shown = !shown;
+        newInp.style.webkitTextSecurity = shown ? 'none' : 'disc';
+        newInp.style.textSecurity = shown ? 'none' : 'disc';
+        eyeBtn.textContent = shown ? '🙈' : '👁️';
+      };
+    }
     const errEl = overlay.querySelector('#ksp-err');
     setTimeout(() => (oldInp || newInp)?.focus(), 40);
 
