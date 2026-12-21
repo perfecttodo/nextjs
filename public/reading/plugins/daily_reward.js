@@ -19,14 +19,18 @@ PluginManager.define('daily_reward', (() => {
   function getCfg() {
     try {
       const raw = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+      const limitVal = raw.cooldownCoinLimit !== undefined ? parseInt(raw.cooldownCoinLimit, 10) : 15;
+      const hoursVal = raw.cooldownHours !== undefined ? parseFloat(raw.cooldownHours) : 1.5;
       return {
         targetNew: Math.max(1, parseInt(raw.targetNew ?? 5, 10) || 5),
         rewardCoins: Math.max(1, parseInt(raw.rewardCoins ?? 3, 10) || 3),
         bonusEveryN: Math.max(1, parseInt(raw.bonusEveryN ?? 3, 10) || 3),
         bonusRewardCoins: Math.max(1, parseInt(raw.bonusRewardCoins ?? 1, 10) || 1),
+        cooldownCoinLimit: Number.isFinite(limitVal) && limitVal >= 0 ? limitVal : 15,
+        cooldownHours: Number.isFinite(hoursVal) && hoursVal > 0 ? hoursVal : 1.5,
       };
     } catch {
-      return { targetNew: 5, rewardCoins: 3, bonusEveryN: 3, bonusRewardCoins: 1 };
+      return { targetNew: 5, rewardCoins: 3, bonusEveryN: 3, bonusRewardCoins: 1, cooldownCoinLimit: 15, cooldownHours: 1.5 };
     }
   }
 
@@ -134,11 +138,103 @@ PluginManager.define('daily_reward', (() => {
       all[uid].days[day] = rec;
     }
     if (typeof rec.bonusCyclesClaimed !== 'number') rec.bonusCyclesClaimed = 0;
+    if (typeof rec.cycleEarnedCoins !== 'number') rec.cycleEarnedCoins = 0;
+    if (typeof rec.cooldownUntil !== 'number') rec.cooldownUntil = 0;
+
+    // 若冷卻時間已到期，自動解鎖並重置本輪累計賺取金幣數
+    if (rec.cooldownUntil > 0 && Date.now() >= rec.cooldownUntil) {
+      rec.cooldownUntil = 0;
+      rec.cycleEarnedCoins = 0;
+      saveAllState(all);
+    }
     return { uid, day, cfg, all, rec };
+  }
+
+  function formatCooldownRemain(ms) {
+    const totalSec = Math.max(1, Math.ceil(ms / 1000));
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    if (hrs > 0) {
+      return t(`${hrs} 小時 ${String(mins).padStart(2, '0')} 分鐘`, `${hrs} 小时 ${String(mins).padStart(2, '0')} 分钟`, `${hrs}h ${String(mins).padStart(2, '0')}m`);
+    }
+    return t(`${mins} 分 ${String(secs).padStart(2, '0')} 秒`, `${mins} 分 ${String(secs).padStart(2, '0')} 秒`, `${mins}m ${String(secs).padStart(2, '0')}s`);
+  }
+
+  function recordCycleEarningsAndCheckCooldown(rec, cfg, earnedDelta) {
+    if (!cfg.cooldownCoinLimit || cfg.cooldownCoinLimit <= 0) return;
+    rec.cycleEarnedCoins = (rec.cycleEarnedCoins || 0) + Math.max(0, earnedDelta);
+    if (rec.cycleEarnedCoins >= cfg.cooldownCoinLimit) {
+      const cdMs = Math.round(cfg.cooldownHours * 3600 * 1000);
+      rec.cooldownUntil = Date.now() + cdMs;
+      if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast(t(
+          `⏳ 本輪已賺滿 ${rec.cycleEarnedCoins} 金幣！進入護眼休息冷卻期（${cfg.cooldownHours} 小時後恢復任務）`,
+          `⏳ 本轮已赚满 ${rec.cycleEarnedCoins} 金币！进入护眼休息冷却期（${cfg.cooldownHours} 小时后恢复任务）`,
+          `⏳ Reached ${rec.cycleEarnedCoins} coins! Cooldown active for ${cfg.cooldownHours}h`
+        ));
+      }
+    }
+  }
+
+  function promptParentOverrideCooldown() {
+    const savedPin = (localStorage.getItem('reading_parent_pin_v1') || '').trim();
+    const hasPin = /^\d{4,6}$/.test(savedPin);
+    const a = Math.floor(Math.random() * 8) + 12;
+    const b = Math.floor(Math.random() * 4) + 6;
+    const mathAns = String(a * b);
+
+    document.getElementById('modal-dr-cd-override')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-dr-cd-override';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:100999;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+    overlay.innerHTML = `
+      <div style="background:#FFFDF7;border:2.5px solid #F59E0B;border-radius:20px;max-width:340px;width:100%;padding:20px 18px;box-shadow:0 22px 45px rgba(0,0,0,0.35);text-align:center;">
+        <div style="font-size:34px;margin-bottom:4px;">🔑⏳</div>
+        <h3 style="margin:0 0 6px;font-size:17px;font-weight:900;color:#78350F;">${t('家長提前解除冷卻', '家长提前解除冷却', 'Parent Cooldown Override')}</h3>
+        <p style="margin:0 0 12px;font-size:13px;color:#92400E;line-height:1.45;">
+          ${hasPin ? t('請輸入 4～6 位家長密碼以解除冷卻：', '请输入 4～6 位家长密码以解除冷却：', 'Enter Parent PIN to clear cooldown:') : `${t('請計算驗證題以解除冷卻：', '请计算验证题以解除冷却：', 'Solve to unlock:')} <strong>${a} × ${b} = ?</strong>`}
+        </p>
+        <input id="dr-cd-inp" type="tel" inputmode="numeric" maxlength="6" autocomplete="off" style="-webkit-text-security:disc;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #F59E0B;background:#FFF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;">
+        <div id="dr-cd-err" style="min-height:18px;font-size:12px;font-weight:800;color:#DC2626;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="dr-cd-cancel" style="flex:1;padding:9px;border-radius:11px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">${t('取消', '取消', 'Cancel')}</button>
+          <button type="button" id="dr-cd-ok" style="flex:1;padding:9px;border-radius:11px;border:none;background:#D97706;color:#FFF;font-size:13px;font-weight:900;cursor:pointer;">${t('確認解除', '确认解除', 'Unlock')}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const inp = overlay.querySelector('#dr-cd-inp');
+    const err = overlay.querySelector('#dr-cd-err');
+    setTimeout(() => inp && inp.focus(), 40);
+    const close = () => overlay.remove();
+    const check = () => {
+      const val = (inp.value || '').trim();
+      const pass = hasPin ? (val === savedPin) : (val === mathAns);
+      if (pass) {
+        const { all, rec } = getTodayRecord();
+        rec.cooldownUntil = 0;
+        rec.cycleEarnedCoins = 0;
+        saveAllState(all);
+        close();
+        if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+          CustomUI.showToast(t('✅ 已提前解除任務冷卻期！', '✅ 已提前解除任务冷却期！', '✅ Cooldown cleared!'));
+        }
+        if (window.RewardHub && typeof window.RewardHub.refresh === 'function') window.RewardHub.refresh();
+      } else {
+        err.textContent = t('❌ 驗證不正確，請重試', '❌ 验证不正确，请重试', '❌ Incorrect');
+        inp.value = '';
+        inp.focus();
+      }
+    };
+    overlay.querySelector('#dr-cd-ok').onclick = check;
+    overlay.querySelector('#dr-cd-cancel').onclick = close;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') check(); else if (e.key === 'Escape') close(); };
   }
 
   function evaluateRewards(rec, cfg) {
     if (!isParentActive()) return false;
+    if (rec.cooldownUntil && Date.now() < rec.cooldownUntil) return false;
     let grantedAny = false;
     const totalToday = rec.newPassed.length;
 
@@ -155,11 +251,12 @@ PluginManager.define('daily_reward', (() => {
       if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
         CustomUI.showToast(t(`🎉 任務一達成！獲得 ${coinsEarned} 枚金幣！已解鎖任務二循環獎勵！`, `🎉 任务一达成！获得 ${coinsEarned} 枚金币！已解锁任务二循环奖励！`, `🎉 Quest 1 done! +${coinsEarned} Coins! Quest 2 unlocked!`));
       }
+      recordCycleEarningsAndCheckCooldown(rec, cfg, coinsEarned);
       grantedAny = true;
     }
 
     // 任務二：完成任務一後，之後每多過 bonusEveryN 關循環發放 bonusRewardCoins 金幣
-    if (rec.rewarded) {
+    if (rec.rewarded && !(rec.cooldownUntil && Date.now() < rec.cooldownUntil)) {
       const baseCount = typeof rec.task1CompletedAtCount === 'number' ? rec.task1CompletedAtCount : cfg.targetNew;
       const extraPassed = Math.max(0, totalToday - baseCount);
       const totalEligibleCycles = Math.floor(extraPassed / cfg.bonusEveryN);
@@ -179,6 +276,7 @@ PluginManager.define('daily_reward', (() => {
         if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
           CustomUI.showToast(t(`🔁 任務二達成！額外獲得 ${totalBonusCoins} 枚金幣！`, `🔁 任务二达成！额外获得 ${totalBonusCoins} 枚金币！`, `🔁 Quest 2 Bonus! +${totalBonusCoins} Coins!`));
         }
+        recordCycleEarningsAndCheckCooldown(rec, cfg, totalBonusCoins);
         grantedAny = true;
       }
     }
@@ -196,11 +294,14 @@ PluginManager.define('daily_reward', (() => {
       saveAllState(all);
     }
 
+    const inCooldown = Boolean(rec.cooldownUntil && Date.now() < rec.cooldownUntil);
     let changed = false;
-    for (const sid of currentPassed) {
-      if (!rec.baselinePassed.includes(sid) && !rec.newPassed.includes(sid)) {
-        rec.newPassed.push(sid);
-        changed = true;
+    if (!inCooldown) {
+      for (const sid of currentPassed) {
+        if (!rec.baselinePassed.includes(sid) && !rec.newPassed.includes(sid)) {
+          rec.newPassed.push(sid);
+          changed = true;
+        }
       }
     }
 
@@ -214,6 +315,20 @@ PluginManager.define('daily_reward', (() => {
 
   function renderQuestSection(container) {
     const { cfg, rec } = getTodayRecord();
+    const inCooldown = Boolean(rec.cooldownUntil && Date.now() < rec.cooldownUntil);
+    const remainText = inCooldown ? formatCooldownRemain(rec.cooldownUntil - Date.now()) : '';
+    const cooldownBannerHtml = (cfg.cooldownCoinLimit > 0)
+      ? (inCooldown
+          ? '<div style="padding:12px;border-radius:14px;border:2px solid #F87171;background:linear-gradient(135deg,#FEF2F2,#FEE2E2);margin-bottom:10px;text-align:center;">' +
+              '<div style="font-size:15px;font-weight:900;color:#991B1B;margin-bottom:4px;">⏳ ' + t('賺金幣任務冷卻休息中（護眼保護）', '赚金币任务冷却休息中（护眼保护）', 'Quest Cooldown Active (Eye Rest)') + '</div>' +
+              '<div style="font-size:12px;font-weight:800;color:#B91C1C;margin-bottom:8px;">' + t(`本輪已賺滿 ${rec.cycleEarnedCoins} / ${cfg.cooldownCoinLimit} 金幣，還剩 <strong>${remainText}</strong> 後恢復任務！`, `本轮已赚满 ${rec.cycleEarnedCoins} / ${cfg.cooldownCoinLimit} 金币，还剩 <strong>${remainText}</strong> 后恢复任务！`, `Earned ${rec.cycleEarnedCoins}/${cfg.cooldownCoinLimit} coins. Resumes in <strong>${remainText}</strong>`) + '</div>' +
+              '<button type="button" id="dr-btn-override-cd" style="padding:5px 12px;border-radius:999px;border:1px solid #FCA5A5;background:#FFF;color:#DC2626;font-size:11px;font-weight:900;cursor:pointer;">🔑 ' + t('家長輸入密碼提前解除', '家长输入密码提前解除', 'Parent Override') + '</button>' +
+            '</div>'
+          : '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:11px;background:#F8FAFC;border:1px solid #E2E8F0;margin-bottom:10px;font-size:12px;font-weight:800;color:#475569;">' +
+              '<span>🛡️ ' + t(`本輪任務額度（滿 ${cfg.cooldownCoinLimit} 幣休息 ${cfg.cooldownHours} 小時）`, `本轮任务额度（满 ${cfg.cooldownCoinLimit} 币休息 ${cfg.cooldownHours} 小时）`, `Cycle Limit (${cfg.cooldownHours}h rest at ${cfg.cooldownCoinLimit} coins)`) + '</span>' +
+              '<span style="color:#D97706;font-weight:900;">' + (rec.cycleEarnedCoins || 0) + ' / ' + cfg.cooldownCoinLimit + ' 🪙</span>' +
+            '</div>')
+      : '';
     const newDone = rec.newPassed.length;
     const task1Done = rec.rewarded || newDone >= cfg.targetNew;
     const baseCount = typeof rec.task1CompletedAtCount === 'number' ? rec.task1CompletedAtCount : cfg.targetNew;
@@ -267,13 +382,18 @@ PluginManager.define('daily_reward', (() => {
             }).join('')) +
       '</div>';
 
-    container.innerHTML = task1Html + task2Html + listHtml;
+    container.innerHTML = cooldownBannerHtml + '<div style="' + (inCooldown ? 'opacity:0.52;pointer-events:none;' : '') + '">' + task1Html + task2Html + '</div>' + listHtml;
+    const ovBtn = container.querySelector('#dr-btn-override-cd');
+    if (ovBtn) ovBtn.onclick = promptParentOverrideCooldown;
   }
 
   window.DailyRewardSubPlugin = {
     getBadgeText: () => {
       if (!isMounted || !isParentActive()) return '';
       const { cfg, rec } = getTodayRecord();
+      if (rec.cooldownUntil && Date.now() < rec.cooldownUntil) {
+        return t('⏳ 任務冷卻中', '⏳ 任务冷却中', '⏳ Cooldown');
+      }
       const newDone = rec.newPassed.length;
       if (!rec.rewarded && newDone < cfg.targetNew) {
         return t(`任務一 ${newDone}/${cfg.targetNew}`, `任务一 ${newDone}/${cfg.targetNew}`, `Q1 ${newDone}/${cfg.targetNew}`);
@@ -377,6 +497,47 @@ PluginManager.define('daily_reward', (() => {
           options: [1, 2, 3, 5, 10].map(m => ({
             value: String(m),
             labels: { hk: '獎' + m + '金幣', cn: '奖' + m + '金币', en: '+' + m + ' Coin' }
+          }))
+        }
+      ]
+    },
+    {
+      key: 'cooldownControl',
+      fullRow: true,
+      type: 'multi_select',
+      accentColor: '#DC2626',
+      labels: { hk: '⏳ 冷卻保護（滿額休息）：', cn: '⏳ 冷却保护（满额休息）：', en: '⏳ Cooldown Protection:' },
+      controls: [
+        {
+          get: () => String(getCfg().cooldownCoinLimit ?? 15),
+          set: (v) => {
+            const val = Math.max(0, parseInt(v, 10) || 0);
+            saveCfg({ cooldownCoinLimit: val });
+            if (val === 0) {
+              const { all, rec } = getTodayRecord();
+              rec.cooldownUntil = 0;
+              rec.cycleEarnedCoins = 0;
+              saveAllState(all);
+            }
+            syncWithLatestProgress();
+            if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
+          },
+          options: [0, 5, 8, 10, 12, 15, 20, 25, 30].map(c => ({
+            value: String(c),
+            labels: c === 0
+              ? { hk: '關閉不限制', cn: '关闭不限制', en: 'Off (No limit)' }
+              : { hk: '滿 ' + c + ' 金幣冷卻', cn: '满 ' + c + ' 金币冷却', en: 'At ' + c + ' Coins' }
+          }))
+        },
+        {
+          get: () => String(getCfg().cooldownHours || 1.5),
+          set: (v) => {
+            saveCfg({ cooldownHours: Math.max(0.5, parseFloat(v) || 1.5) });
+            if (window.RewardHub && window.RewardHub.refreshPill) window.RewardHub.refreshPill();
+          },
+          options: [0.5, 1, 1.5, 2, 2.5, 3, 4, 6, 8, 12].map(h => ({
+            value: String(h),
+            labels: { hk: '休息 ' + h + ' 小時', cn: '休息 ' + h + ' 小时', en: 'Rest ' + h + ' hrs' }
           }))
         }
       ]
