@@ -91,9 +91,10 @@ export async function compilePlainTextToCompactTokens(rawContent: string, langCo
     if (lineIdx > 0) rawUnits.push({ isBreak: true });
 
     // 若管理員在工作台調整過分詞（含 | 分隔符），嚴格按手動分詞邊界切分
-    if (line.includes("|")) {
+    const hasSpaceSeg = langCode !== "en" && /[ \t]/.test(content);
+    if (line.includes("|") || hasSpaceSeg) {
       const segs: string[] = [];
-      for (const rawChunk of line.split("|")) {
+      for (const rawChunk of line.split(/[\|\s]+/)) {
         for (const sub of rawChunk.split(/([，。！？；：「」『』（）《》、,.!?;:'"()\[\]\-—…]+)/)) {
           const st = sub.trim();
           if (st) segs.push(st);
