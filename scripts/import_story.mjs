@@ -84,7 +84,7 @@ async function importOneStory(payload, coverDir, existingTitleSet) {
 
   let svgContent = payload.cover?.svgCode || buildDefaultSvg(payload.cover || {});
   svgContent = svgContent.replace(/http:\/\/w3\.org/g, 'http://w3.org');
-  svgContent = svgContent.replace(/xmlns="http://www.w3.org/2000/svg"]*"/g, 'xmlns="http://www.w3.org/2000/svg"');
+  svgContent = svgContent.replace(/xmlns="[^"]*"/g, 'xmlns="http://www.w3.org/2000/svg"');
   await sharp(Buffer.from(svgContent))
     .resize(800, 600, { fit: 'fill' })
     .png()
