@@ -233,7 +233,7 @@ const CustomUI = (() => {
         <div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#F5F3FF;border:1.5px solid #DDD6FE;text-align:left;">
           <div style="font-size:12px;font-weight:900;color:#5B21B6;margin-bottom:6px;">🔐 專屬登入密碼（選填，4～6 位數字，留空則免密）</div>
           <div style="display:flex;gap:6px;align-items:center;">
-            <input id="mem-pin-inp" type="text" inputmode="numeric" maxlength="6" value="${(member && member.pin) ? String(member.pin).replace(/"/g, '&quot;') : ''}" placeholder="未設密碼（留空＝免密）" style="flex:1;box-sizing:border-box;padding:7px 10px;border-radius:9px;border:1.5px solid #C4B5FD;background:#FFF;font-size:14px;font-weight:900;letter-spacing:2px;color:#1E293B;">
+            <input id="mem-pin-inp" autocomplete="off" data-lpignore="true" type="text" inputmode="numeric" maxlength="6" value="${(member && member.pin) ? String(member.pin).replace(/"/g, '&quot;') : ''}" placeholder="未設密碼（留空＝免密）" style="flex:1;box-sizing:border-box;padding:7px 10px;border-radius:9px;border:1.5px solid #C4B5FD;background:#FFF;font-size:14px;font-weight:900;letter-spacing:2px;color:#1E293B;">
             <button type="button" id="mem-pin-reset-btn" style="padding:7px 10px;border-radius:9px;border:1px solid #FCA5A5;background:#FEF2F2;color:#DC2626;font-size:12px;font-weight:900;white-space:nowrap;cursor:pointer;">🔄 清空重置</button>
           </div>
         </div>

@@ -87,8 +87,8 @@ PluginManager.define('parent_behavior_reward', (() => {
           <div style="background:#FEF3C7;border:1.5px solid #FDE68A;border-radius:12px;padding:9px;margin-bottom:10px;font-size:15px;font-weight:900;color:#78350F;">
             ${hasPin ? t('🔑 請輸入 4～6 位家長密碼', '🔑 请输入 4～6 位家长密码', '🔑 Enter 4–6 digit PIN', '🔑 4〜6桁のパスワードを入力') : `🧮 ${t('請計算驗證題', '请计算验证题', 'Solve', '確認問題')}: ${a} × ${b} = ?`}
           </div>
-          <input id="pbr-pin-inp" type="password" inputmode="numeric" maxlength="6" placeholder="${hasPin ? t('輸入家長密碼', '输入家长密码', 'Enter PIN', 'パスワード') : t('輸入答案', '输入答案', 'Answer', '答え')}"
-            style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #F59E0B;background:#FFF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;">
+          <input id="pbr-pin-inp" type="tel" inputmode="numeric" maxlength="6" placeholder="${hasPin ? t('輸入家長密碼', '输入家长密码', 'Enter PIN', 'パスワード') : t('輸入答案', '输入答案', 'Answer', '答え')}"
+            style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #F59E0B;background:#FFF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;;-webkit-text-security:disc;text-security:disc;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
           <div id="pbr-pin-err" style="min-height:18px;font-size:12px;font-weight:800;color:#DC2626;margin-bottom:8px;"></div>
           <div style="display:flex;gap:8px;">
             <button type="button" id="pbr-pin-cancel" style="flex:1;padding:9px;border-radius:11px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">${t('取消', '取消', 'Cancel', 'キャンセル')}</button>

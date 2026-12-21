@@ -55,8 +55,8 @@ PluginManager.define('parent_lock', (() => {
           <div style="background:#FEF3C7;border:1.5px solid #FDE68A;border-radius:12px;padding:10px;margin-bottom:12px;font-size:16px;font-weight:900;color:#78350F;">
             ${hasPin ? t('🔑 請輸入 4～6 位家長密碼', '🔑 请输入 4～6 位家长密码', '🔑 Enter 4–6 digit PIN') : `🧮 ${t('請計算', '请计算', 'Solve')}: ${a} × ${b} = ?`}
           </div>
-          <input id="pl-verify-input" type="password" inputmode="numeric" maxlength="6" placeholder="${hasPin ? t('輸入家長密碼', '输入家长密码', 'Enter PIN') : t('輸入計算結果', '输入计算结果', 'Answer')}"
-            style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #F59E0B;background:#FFF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;">
+          <input id="pl-verify-input" type="tel" inputmode="numeric" maxlength="6" placeholder="${hasPin ? t('輸入家長密碼', '输入家长密码', 'Enter PIN') : t('輸入計算結果', '输入计算结果', 'Answer')}"
+            style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #F59E0B;background:#FFF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;;-webkit-text-security:disc;text-security:disc;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
           <div id="pl-verify-err" style="min-height:18px;font-size:12px;font-weight:800;color:#DC2626;margin-bottom:8px;"></div>
           <div style="display:flex;gap:8px;">
             <button type="button" id="pl-btn-cancel" style="flex:1;padding:9px;border-radius:11px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">${t('取消', '取消', 'Cancel')}</button>

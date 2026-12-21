@@ -94,8 +94,8 @@ const FamilyManager = (() => {
           此帳號已設定專屬保護密碼<br>
           <span style="font-size:11px;color:#7C3AED;">（請輸入專屬密碼，忘記時可輸入家長密碼解鎖）</span>
         </p>
-        <input id="mlp-inp" type="password" inputmode="numeric" maxlength="6" placeholder="輸入 4～6 位密碼"
-          style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #8B5CF6;background:#FAF5FF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;">
+        <input id="mlp-inp" type="tel" inputmode="numeric" maxlength="6" placeholder="輸入 4～6 位密碼"
+          style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #8B5CF6;background:#FAF5FF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;;-webkit-text-security:disc;text-security:disc;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
         <div id="mlp-err" style="min-height:18px;font-size:12px;font-weight:800;color:#DC2626;margin-bottom:8px;"></div>
         <div style="display:flex;gap:8px;">
           <button type="button" id="mlp-cancel" style="flex:1;padding:9px;border-radius:11px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">取消</button>
@@ -214,8 +214,8 @@ const FamilyManager = (() => {
           <div style="background:#FEF3C7;border:1.5px solid #FDE68A;border-radius:12px;padding:9px;margin-bottom:10px;font-size:15px;font-weight:900;color:#78350F;">
             ${hasPin ? tr('🔑 請輸入 4～6 位家長密碼', '🔑 请输入 4～6 位家长密码', '🔑 Enter 4–6 digit Parent PIN', '🔑 4〜6桁の保護者PINを入力') : `🧮 ${tr('請計算驗證題', '请计算验证题', 'Solve', '計算確認')}: ${a} × ${b} = ?`}
           </div>
-          <input id="fam-pin-inp" type="password" inputmode="numeric" maxlength="6" placeholder="${hasPin ? tr('輸入家長密碼', '输入家长密码', 'Enter PIN', 'PINを入力') : tr('輸入答案', '输入答案', 'Answer', '答え')}"
-            style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #F59E0B;background:#FFF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;">
+          <input id="fam-pin-inp" type="tel" inputmode="numeric" maxlength="6" placeholder="${hasPin ? tr('輸入家長密碼', '输入家长密码', 'Enter PIN', 'PINを入力') : tr('輸入答案', '输入答案', 'Answer', '答え')}"
+            style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid #F59E0B;background:#FFF;font-size:18px;font-weight:900;text-align:center;letter-spacing:4px;color:#1E293B;outline:none;margin-bottom:8px;;-webkit-text-security:disc;text-security:disc;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
           <div id="fam-pin-err" style="min-height:18px;font-size:12px;font-weight:800;color:#DC2626;margin-bottom:8px;"></div>
           <div style="display:flex;gap:8px;">
             <button type="button" id="fam-pin-cancel" style="flex:1;padding:9px;border-radius:11px;border:1.5px solid #CBD5E1;background:#F8FAFC;color:#475569;font-size:13px;font-weight:800;cursor:pointer;">${tr('取消', '取消', 'Cancel', 'キャンセル')}</button>
@@ -386,12 +386,12 @@ const FamilyManager = (() => {
         ${hasOldPin ? `
           <div style="text-align:left;margin-bottom:8px;">
             <label style="display:block;font-size:11px;font-weight:800;color:#475569;margin-bottom:3px;">1. 請先輸入目前舊密碼：</label>
-            <input id="ksp-old" type="password" inputmode="numeric" maxlength="6" placeholder="輸入舊密碼" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1.5px solid #CBD5E1;font-size:16px;font-weight:900;text-align:center;letter-spacing:3px;">
+            <input id="ksp-old" type="tel" inputmode="numeric" maxlength="6" placeholder="輸入舊密碼" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1.5px solid #CBD5E1;font-size:16px;font-weight:900;text-align:center;letter-spacing:3px;;-webkit-text-security:disc;text-security:disc;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
           </div>
         ` : ''}
         <div style="text-align:left;margin-bottom:8px;">
           <label style="display:block;font-size:11px;font-weight:800;color:#475569;margin-bottom:3px;">${hasOldPin ? '2. 輸入新密碼（留空則取消密碼）：' : '請輸入新密碼（4～6 位數字）：'}</label>
-          <input id="ksp-new" type="text" inputmode="numeric" maxlength="6" placeholder="${hasOldPin ? '留空＝取消密碼' : '例如：1234'}" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:2px solid #8B5CF6;background:#FAF5FF;font-size:16px;font-weight:900;text-align:center;letter-spacing:3px;">
+          <input id="ksp-new" autocomplete="off" data-lpignore="true" type="text" inputmode="numeric" maxlength="6" placeholder="${hasOldPin ? '留空＝取消密碼' : '例如：1234'}" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:2px solid #8B5CF6;background:#FAF5FF;font-size:16px;font-weight:900;text-align:center;letter-spacing:3px;">
         </div>
         <div id="ksp-err" style="min-height:18px;font-size:12px;font-weight:800;color:#DC2626;margin-bottom:8px;"></div>
         <div style="display:flex;gap:8px;">
