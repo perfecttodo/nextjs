@@ -1,0 +1,32 @@
+{
+  "story_id": "story_004",
+  "title": "刷牙小英雄",
+  "aspect_ratio": "16:9",
+  "scenes": [
+    {
+      "scene_id": "scene_01",
+      "sentence_cn": "每天 晚上 睡觉 前 ， 宝宝 都会 拿起 小牙刷 ， 挤上 香香 的 牙膏 。",
+      "characters": [
+        "char_01"
+      ],
+      "image_prompt_en": "Wide 16:9 cozy children's picture book bathroom scene at bedtime with a starry night window, A cute 3-year-old Chinese toddler boy with a round rosy-cheeked face, soft short black hair, wearing cozy light-blue cotton pajamas with tiny yellow star prints, holding a bright yellow kids toothbrush, cheerful determined expression, standing happily on a small wooden step stool in front of a bright ceramic sink, squeezing a ribbon of minty white toothpaste with tiny sparkles from a tube onto his bright yellow kids toothbrush, Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful pastel bathroom palette, soft warm indoor lighting, storybook character design, clean composition, high detail, 8k, no text"
+    },
+    {
+      "scene_id": "scene_02",
+      "sentence_cn": "上 刷刷 ， 下 刷刷 ， 左边 右边 都要 刷 干净 ， 把 蛀牙虫 全部 赶跑 。",
+      "characters": [
+        "char_01",
+        "char_02"
+      ],
+      "image_prompt_en": "Wide 16:9 playful action children's picture book scene in a warm sunlit bathroom, A cute 3-year-old Chinese toddler boy with a round rosy-cheeked face, soft short black hair, wearing cozy light-blue cotton pajamas with tiny yellow star prints, holding a bright yellow kids toothbrush, cheerful determined expression, brushing his teeth energetically up and down and side to side surrounded by fluffy white soap bubbles, while several Tiny round goofy purple cartoon cavity germs with silly little antennae and comical surprised expressions, miniature size smaller than a tooth, whimsical non-scary storybook style are swept away in panic by sparkling minty foam waves, Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful pastel bathroom palette, soft warm indoor lighting, storybook character design, clean composition, high detail, 8k, no text"
+    },
+    {
+      "scene_id": "scene_03",
+      "sentence_cn": "漱 漱口 ， 照照 镜子 ， 牙齿 变得 又 白 又 亮 ， 像 珍珠 一样 ！",
+      "characters": [
+        "char_01"
+      ],
+      "image_prompt_en": "Wide 16:9 joyful finale children's picture book bathroom scene, A cute 3-year-old Chinese toddler boy with a round rosy-cheeked face, soft short black hair, wearing cozy light-blue cotton pajamas with tiny yellow star prints, holding a bright yellow kids toothbrush, cheerful determined expression, holding a pastel cup after rinsing his mouth and looking into a round bathroom mirror, giving a big proud smile showing clean sparkling white teeth that shine like bright pearls with little starlight glints, Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful pastel bathroom palette, soft warm indoor lighting, storybook character design, clean composition, high detail, 8k, no text"
+    }
+  ]
+}
