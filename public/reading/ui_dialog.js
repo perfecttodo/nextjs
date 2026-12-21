@@ -230,6 +230,13 @@ const CustomUI = (() => {
           <button type="button" id="role-opt-tutor" class="role-opt-btn ${selectedTutor ? 'selected' : ''}">🎙️ 陪讀輔導者<br><span style="font-size:12px;font-weight:normal;">(父母/兄姊，可錄示範)</span></button>
           <button type="button" id="role-opt-kid" class="role-opt-btn ${!selectedTutor ? 'selected' : ''}">📖 學習小朋友<br><span style="font-size:12px;font-weight:normal;">(聽故事與跟讀練習)</span></button>
         </div>
+        <div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#F5F3FF;border:1.5px solid #DDD6FE;text-align:left;">
+          <div style="font-size:12px;font-weight:900;color:#5B21B6;margin-bottom:6px;">🔐 專屬登入密碼（選填，4～6 位數字，留空則免密）</div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="mem-pin-inp" type="text" inputmode="numeric" maxlength="6" value="${(member && member.pin) ? String(member.pin).replace(/"/g, '&quot;') : ''}" placeholder="未設密碼（留空＝免密）" style="flex:1;box-sizing:border-box;padding:7px 10px;border-radius:9px;border:1.5px solid #C4B5FD;background:#FFF;font-size:14px;font-weight:900;letter-spacing:2px;color:#1E293B;">
+            <button type="button" id="mem-pin-reset-btn" style="padding:7px 10px;border-radius:9px;border:1px solid #FCA5A5;background:#FEF2F2;color:#DC2626;font-size:12px;font-weight:900;white-space:nowrap;cursor:pointer;">🔄 清空重置</button>
+          </div>
+        </div>
       `;
 
       dlgExtra.querySelectorAll('.avatar-opt').forEach(btn => {
@@ -244,6 +251,17 @@ const CustomUI = (() => {
       const btnKid = dlgExtra.querySelector('#role-opt-kid');
       btnTutor.onclick = () => { selectedTutor = true; btnTutor.classList.add('selected'); btnKid.classList.remove('selected'); };
       btnKid.onclick = () => { selectedTutor = false; btnKid.classList.add('selected'); btnTutor.classList.remove('selected'); };
+      const resetPinBtn = dlgExtra.querySelector('#mem-pin-reset-btn');
+      const pinInputEl = dlgExtra.querySelector('#mem-pin-inp');
+      if (resetPinBtn && pinInputEl) {
+        resetPinBtn.onclick = () => {
+          pinInputEl.value = '';
+          if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+            CustomUI.showToast('🔄 已清空密碼為空（恢復免密登入）');
+          }
+          if (isEdit && btnOk) btnOk.click();
+        };
+      }
 
       if (isEdit && canDelete) {
         btnDel.classList.remove('hidden');
