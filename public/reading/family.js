@@ -2,6 +2,7 @@ const FamilyManager = (() => {
   const STORAGE_KEY = 'reading_family_members_v1';
   const ACTIVE_KEY = 'reading_active_member_id';
   const ACTIVE_TUTOR_KEY = 'reading_active_tutor_id';
+  const LOCKED_OUT_KEY = 'reading_family_logged_out_v1';
 
   const DEFAULT_MEMBERS = [
     { id: 'm_baby', name: '寶寶', avatar: '🧒', canTutor: false, level: 1, voiceIdx: 0, scriptIdx: 0, isDefault: true },
@@ -133,6 +134,7 @@ const FamilyManager = (() => {
   }
 
   function applyMemberSwitchDirect(id, list, target) {
+    try { localStorage.removeItem(LOCKED_OUT_KEY); } catch {}
     if (target.canTutor && list.some(m => !m.canTutor)) {
       const curTutor = getActiveTutor();
       if (curTutor && curTutor.id === target.id) {
@@ -457,9 +459,144 @@ const FamilyManager = (() => {
     btn.textContent = hasPin ? '🔐 改密碼' : '🔐 設密碼';
   }
 
-    return {
+  
+  // 鎖定並退出當前學習小朋友帳號，寫入持久化鎖定狀態（支援家長密碼一鍵進入）
+  function logoutCurrentMember(isRestore = false) {
+    try { localStorage.setItem(LOCKED_OUT_KEY, '1'); } catch {}
+    const cur = getActiveMember();
+    const list = getMembers();
+    const learners = list.filter(m => !m.canTutor);
+    const tutors = list.filter(m => m.canTutor);
+    const hasCurPin = cur && /^\d{4,6}$/.test(String(cur.pin || '').trim());
+
+    document.getElementById('modal-member-lock-screen')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-member-lock-screen';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:100990;background:linear-gradient(135deg,#EEF2FF 0%,#FEF3C7 100%);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;';
+
+    const kidCardsHtml = (learners.length ? learners : list).map(m => {
+      const mHasPin = /^\d{4,6}$/.test(String(m.pin || '').trim());
+      return `<button type="button" data-unlock-mid="${m.id}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:15px 10px;border-radius:18px;border:2px solid ${mHasPin ? '#C4B5FD' : '#FDE68A'};background:#FFF;box-shadow:0 8px 20px rgba(15,23,42,0.08);cursor:pointer;transition:transform .12s;">
+        <span style="font-size:38px;line-height:1;">${m.avatar || '🧒'}</span>
+        <span style="font-size:15px;font-weight:900;color:#1E293B;">${m.name}</span>
+        <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:${mHasPin ? '#F5F3FF' : '#FEF3C7'};color:${mHasPin ? '#6D28D9' : '#B45309'};">
+          ${mHasPin ? '🔒 需密碼進入' : '✨ 免密直接進入'}
+        </span>
+      </button>`;
+    }).join('');
+
+    const tutorRowHtml = tutors.length ? `
+      <div style="margin-top:6px;padding-top:12px;border-top:1px dashed #E2E8F0;">
+        <div style="font-size:11px;font-weight:800;color:#92400E;margin-bottom:8px;">👨‍👩‍👧 家長／輔導員通道（需家長密碼驗證）</div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:8px;">
+          ${tutors.map(t => `
+            <button type="button" data-unlock-tutor="${t.id}" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1.5px solid #F59E0B;background:#FFFBEB;color:#92400E;font-size:13px;font-weight:900;cursor:pointer;">
+              <span>${t.avatar || '👩'}</span>
+              <span>${t.name}</span>
+              <span style="font-size:11px;opacity:0.85;">🛡️</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    overlay.innerHTML = `
+      <div style="background:rgba(255,255,255,0.96);border:2.5px solid #DDD6FE;border-radius:26px;max-width:440px;width:100%;padding:22px 18px;box-shadow:0 24px 60px rgba(76,29,149,0.18);text-align:center;">
+        <div style="font-size:36px;margin-bottom:4px;">👋📚</div>
+        <h2 style="margin:0 0 6px;font-size:20px;font-weight:900;color:#4C1D95;">誰要開始閱讀呢？</h2>
+        <p style="margin:0 0 14px;font-size:13px;color:#64748B;">
+          ${cur ? `已安全退出【${cur.name}】的帳號${hasCurPin ? '（已鎖定保護）' : ''}` : '請點選自己的頭像開始閱讀'}
+        </p>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:11px;margin-bottom:10px;">
+          ${kidCardsHtml}
+        </div>
+        ${tutorRowHtml}
+        <button type="button" id="btn-lock-parent-bypass" style="width:100%;margin-top:6px;padding:10px 14px;border-radius:14px;border:1.5px solid #F59E0B;background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#78350F;font-size:13px;font-weight:900;cursor:pointer;">
+          🛡️ 家長密碼一鍵進入（管理／陪讀）
+        </button>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    if (!isRestore && typeof CustomUI !== 'undefined' && CustomUI.showToast && cur) {
+      CustomUI.showToast(`🚪 已退出【${cur.name}】的帳號`);
+    }
+
+    // 1. 點擊小朋友頭像
+    overlay.querySelectorAll('[data-unlock-mid]').forEach(btn => {
+      btn.onclick = () => {
+        const targetId = btn.dataset.unlockMid;
+        const target = list.find(x => x.id === targetId);
+        if (!target) return;
+        const targetPin = String(target.pin || '').trim();
+        const hasPin = /^\d{4,6}$/.test(targetPin);
+
+        if (hasPin) {
+          promptMemberPinUnlock(target, () => {
+            applyMemberSwitchDirect(targetId, list, target);
+            overlay.remove();
+            if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+              CustomUI.showToast(`🔓 歡迎回來，${target.avatar || ''} ${target.name}！`);
+            }
+            setTimeout(() => location.reload(), 200);
+          });
+        } else {
+          applyMemberSwitchDirect(targetId, list, target);
+          overlay.remove();
+          if (typeof window.switchFamilyMember === 'function') {
+            window.switchFamilyMember(targetId);
+          } else {
+            location.reload();
+          }
+        }
+      };
+    });
+
+    // 2. 點擊輔導員頭像或「🛡️ 家長密碼一鍵進入」：驗證家長密碼後立即解除鎖定進入
+    const handleParentEnter = async (tutorId) => {
+      const ok = await verifyParentForMemberChange('家長解鎖進入閱讀器');
+      if (!ok) return;
+      try { localStorage.removeItem(LOCKED_OUT_KEY); } catch {}
+      if (tutorId) {
+        localStorage.setItem(ACTIVE_TUTOR_KEY, tutorId);
+      }
+      overlay.remove();
+      if (typeof CustomUI !== 'undefined' && CustomUI.showToast) {
+        CustomUI.showToast('🛡️ 家長已驗證解鎖進入！');
+      }
+      setTimeout(() => location.reload(), 180);
+    };
+
+    overlay.querySelectorAll('[data-unlock-tutor]').forEach(btn => {
+      btn.onclick = () => handleParentEnter(btn.dataset.unlockTutor);
+    });
+
+    const bypassBtn = overlay.querySelector('#btn-lock-parent-bypass');
+    if (bypassBtn) {
+      bypassBtn.onclick = () => handleParentEnter(null);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const restoreLockIfNeeded = () => {
+      try {
+        if (localStorage.getItem(LOCKED_OUT_KEY) === '1' && !document.getElementById('modal-member-lock-screen')) {
+          logoutCurrentMember(true);
+        }
+      } catch {}
+    };
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', restoreLockIfNeeded);
+    } else {
+      setTimeout(restoreLockIfNeeded, 0);
+    }
+    window.addEventListener('load', restoreLockIfNeeded);
+  }
+
+  return {
     getDisplayName,
     openSelfPinManager,
+    logoutCurrentMember,
     getMembers,
     getActiveMember,
     getActiveTutor,
