@@ -24,6 +24,7 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
   const [genLevel, setGenLevel] = React.useState<number | null>(null);
   const [selectedLevels, setSelectedLevels] = useState<number[]>([]);
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+  const [genMode, setGenMode] = useState<"json_only" | "missing_audio" | "force_all">("json_only");
 
   useEffect(() => {
     if (open && Array.isArray(levels) && levels.length > 0) {
@@ -107,6 +108,45 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
     }
   };
 
+  const handleFastJsonLevel = async (lv: any) => {
+    const targetLevel = Number(lv.level);
+    const lvName = lv.titles?.hk || `Lv.${targetLevel}`;
+    setGenLevel(targetLevel);
+    setGenBanner({ ok: true, text: `⚡ 正在秒級更新 Level ${targetLevel}（${lvName}）的靜態 JSON...` });
+    try {
+      const listRes = await fetch(`/api/reading/cms/stories?level=${targetLevel}`);
+      const listData = await listRes.json().catch(() => ({}));
+      const rawList = Array.isArray(listData)
+        ? listData
+        : (Array.isArray(listData.stories) ? listData.stories : (Array.isArray(listData.items) ? listData.items : (Array.isArray(listData.data) ? listData.data : [])));
+      const storyIds = rawList
+        .filter((st: any) => st && st.id && Number(st.level) === targetLevel)
+        .map((st: any) => String(st.id));
+      if (storyIds.length === 0) {
+        throw new Error(`Level ${targetLevel} 目前沒有可生成的故事。`);
+      }
+      const jsonRes = await fetch("/api/reading/generate-assets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storyIds, level: targetLevel, mode: "json_only" })
+      });
+      const jsonData = await jsonRes.json().catch(() => ({}));
+      if (!jsonRes.ok || jsonData.ok === false) {
+        throw new Error(jsonData.error || `HTTP ${jsonRes.status}`);
+      }
+      if (typeof onSaved === "function") await onSaved();
+      setGenBanner({
+        ok: true,
+        text: `✅ Level ${targetLevel}（${lvName}）靜態 JSON 更新完成！共刷新 ${storyIds.length} 篇故事（未重跑音頻）。`
+      });
+      if (typeof onTip === "function") onTip(`✅ Level ${targetLevel} JSON 已同步`);
+    } catch (err: any) {
+      setGenBanner({ ok: false, text: `❌ Level ${targetLevel} JSON 更新失敗：${err?.message || "請稍後重試"}` });
+    } finally {
+      setGenLevel(null);
+    }
+  };
+
   const handleForceGenerateLevel = async (lv: any) => {
     if (genLevel !== null) return;
     const targetLevel = Number(lv.level);
@@ -133,20 +173,41 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
         throw new Error(`Level ${targetLevel} 目前沒有可生成的故事，已中止操作以保護其他等級。`);
       }
 
-      const genRes = await fetch("/api/reading/generate-assets", {
+      // 步驟 1：先秒級寫入靜態 JSON，讓文字與雙字詞分詞立即生效
+      setGenBanner({ ok: true, text: `⚡ [步驟 1/2] 正在優先生成 Level ${targetLevel}（${lvName}）的靜態 JSON（共 ${storyIds.length} 篇）...` });
+      const jsonRes = await fetch("/api/reading/generate-assets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storyIds, level: targetLevel, force: true, forceRebuild: true, engine: "edge" })
+        body: JSON.stringify({ storyIds, level: targetLevel, mode: "json_only" })
       });
-      const genData = await genRes.json().catch(() => ({}));
+      const jsonData = await jsonRes.json().catch(() => ({}));
+      if (!jsonRes.ok || jsonData.ok === false) {
+        throw new Error(`靜態 JSON 生成失敗：${jsonData.error || `HTTP ${jsonRes.status}`}`);
+      }
 
-      if (!genRes.ok || genData.ok === false) {
-        throw new Error(genData.error || `HTTP ${genRes.status}`);
+      // 步驟 2：逐篇串行生成音頻並更新時間軸，避免超時
+      let levelAudioCount = 0;
+      for (let i = 0; i < storyIds.length; i++) {
+        const sid = storyIds[i];
+        setGenBanner({
+          ok: true,
+          text: `✅ JSON 已更新！🔊 [步驟 2/2] 正在生成 Level ${targetLevel} 音頻（${i + 1}/${storyIds.length}：${sid}）...`
+        });
+        const genRes = await fetch("/api/reading/generate-assets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ storyId: sid, level: targetLevel, mode: "all", force: true, engine: "edge" })
+        });
+        const genData = await genRes.json().catch(() => ({}));
+        if (!genRes.ok || genData.ok === false) {
+          throw new Error(`${sid} 音頻生成失敗（JSON 已更新）：${genData.error || `HTTP ${genRes.status}`}`);
+        }
+        levelAudioCount += Number(genData.generatedAudioCount ?? 0);
       }
 
       setGenBanner({
         ok: true,
-        text: `✅ 僅針對 Level ${targetLevel}（${lvName}）完成強制生成！共處理 ${storyIds.length} 篇（${storyIds.join(", ")}），新生成 ${genData.generatedAudioCount ?? 0} 個音頻。`
+        text: `✅ Level ${targetLevel}（${lvName}）已完成「先 JSON、後音頻」全量更新！共處理 ${storyIds.length} 篇（${storyIds.join(", ")}），新生成 ${levelAudioCount} 個音頻。`
       });
     } catch (err: any) {
       setGenBanner({
@@ -172,7 +233,8 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
     const labelStr = targets
       .map((t) => `Lv.${t.level}（${t.titles?.hk || `Level ${t.level}`}）`)
       .join("、");
-    if (!window.confirm(`確定要依序強制重新生成以下 ${targets.length} 個等級的音頻與靜態 JSON 嗎？\n\n${labelStr}`)) {
+    const modeLabel = genMode === "json_only" ? "【僅更新靜態 JSON（秒級）】" : (genMode === "missing_audio" ? "【更新 JSON + 補齊缺失音頻】" : "【強制重算 JSON + 全量音頻】");
+    if (!window.confirm(`確定要以 ${modeLabel} 模式處理以下 ${targets.length} 個等級嗎？\n\n${labelStr}`)) {
       return;
     }
 
@@ -203,24 +265,44 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
 
         if (storyIds.length === 0) continue;
 
-        const genRes = await fetch("/api/reading/generate-assets", {
+        // 步驟 1：先秒級更新本等級靜態 JSON
+        setGenBanner({
+          ok: true,
+          text: `⚡ [${idx + 1}/${targets.length}] 步驟 1/2：優先更新 Level ${targetLevel}（${lvName}）的靜態 JSON...`
+        });
+        const jsonRes = await fetch("/api/reading/generate-assets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            storyIds,
-            level: targetLevel,
-            force: true,
-            forceRebuild: true,
-            engine: "edge"
-          })
+          body: JSON.stringify({ storyIds, level: targetLevel, mode: "json_only" })
         });
-        const genData = await genRes.json().catch(() => ({}));
-        if (!genRes.ok || genData.ok === false) {
-          throw new Error(`Level ${targetLevel} 失敗：${genData.error || `HTTP ${genRes.status}`}`);
+        const jsonData = await jsonRes.json().catch(() => ({}));
+        if (!jsonRes.ok || jsonData.ok === false) {
+          throw new Error(`Level ${targetLevel} JSON 失敗：${jsonData.error || `HTTP ${jsonRes.status}`}`);
+        }
+
+        // 步驟 2：僅在非 json_only 模式下執行逐篇音頻生成
+        if (genMode !== "json_only") {
+          const audioMode = genMode === "force_all" ? "all" : "missing";
+          for (let i = 0; i < storyIds.length; i++) {
+            const sid = storyIds[i];
+            setGenBanner({
+              ok: true,
+              text: `🔊 [${idx + 1}/${targets.length}] 步驟 2/2：Level ${targetLevel} JSON 已就緒，正在${genMode === "force_all" ? "強制重算" : "補齊"}音頻（${i + 1}/${storyIds.length}：${sid}）...`
+            });
+            const genRes = await fetch("/api/reading/generate-assets", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ storyId: sid, level: targetLevel, mode: audioMode, force: genMode === "force_all", engine: "edge" })
+            });
+            const genData = await genRes.json().catch(() => ({}));
+            if (!genRes.ok || genData.ok === false) {
+              throw new Error(`Level ${targetLevel}（${sid}）音頻失敗：${genData.error || `HTTP ${genRes.status}`}`);
+            }
+            totalAudios += Number(genData.generatedAudioCount ?? 0);
+          }
         }
 
         totalStories += storyIds.length;
-        totalAudios += Number(genData.generatedAudioCount ?? 0);
       }
 
       if (typeof onSaved === "function") await onSaved();
@@ -277,26 +359,49 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
               清空
             </button>
           </div>
-          <button
-            type="button"
-            disabled={genLevel !== null || batchProgress !== null || selectedLevels.length === 0}
-            onClick={handleBatchForceGenerate}
-            style={{
-              padding: "6px 12px",
-              borderRadius: 8,
-              border: "none",
-              background: selectedLevels.length === 0 || genLevel !== null ? "#94A3B8" : "#D97706",
-              color: "#FFF",
-              fontSize: 12,
-              fontWeight: 800,
-              cursor: selectedLevels.length === 0 || genLevel !== null ? "not-allowed" : "pointer",
-              whiteSpace: "nowrap"
-            }}
-          >
-            {batchProgress
-              ? `⏳ 批量生成中 (${batchProgress.current}/${batchProgress.total})...`
-              : `⚡ 強制生成音頻與 JSON（已選 ${selectedLevels.length} 項）`}
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <select
+              value={genMode}
+              disabled={genLevel !== null || batchProgress !== null}
+              onChange={(e) => setGenMode(e.target.value as any)}
+              style={{
+                padding: "5px 8px",
+                borderRadius: 8,
+                border: "1px solid #CBD5E1",
+                background: "#FFF",
+                color: "#1E293B",
+                fontSize: 11.5,
+                fontWeight: 700,
+                cursor: "pointer"
+              }}
+            >
+              <option value="json_only">📄 僅更新 JSON（秒級）</option>
+              <option value="missing_audio">🔊 JSON + 補齊缺失音頻</option>
+              <option value="force_all">⚡ JSON + 強制重算全量音頻</option>
+            </select>
+            <button
+              type="button"
+              disabled={genLevel !== null || batchProgress !== null || selectedLevels.length === 0}
+              onClick={handleBatchForceGenerate}
+              style={{
+                padding: "6px 12px",
+                borderRadius: 8,
+                border: "none",
+                background: selectedLevels.length === 0 || genLevel !== null ? "#94A3B8" : (genMode === "json_only" ? "#059669" : "#D97706"),
+                color: "#FFF",
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: selectedLevels.length === 0 || genLevel !== null ? "not-allowed" : "pointer",
+                whiteSpace: "nowrap"
+              }}
+            >
+              {batchProgress
+                ? `⏳ 批量執行中 (${batchProgress.current}/${batchProgress.total})...`
+                : (genMode === "json_only"
+                    ? `📄 批量更新 JSON（已選 ${selectedLevels.length} 項）`
+                    : `⚡ 執行批量生成（已選 ${selectedLevels.length} 項）`)}
+            </button>
+          </div>
         </div>
         {genBanner && (
           <div style={{ padding: "8px 12px", borderRadius: 10, background: genBanner.ok ? "#ECFDF5" : "#FEF2F2", border: `1.5px solid ${genBanner.ok ? "#6EE7B7" : "#FCA5A5"}`, color: genBanner.ok ? "#065F46" : "#B91C1C", fontSize: 12, fontWeight: 800 }}>
@@ -320,6 +425,25 @@ export default function LevelManagerModal({ open, levels, onClose, onSaved, onTi
               </label>
               <div style={{ display: "flex", gap: 6 }}>
                 <button
+                type="button"
+                disabled={genLevel !== null || batchProgress !== null}
+                onClick={() => handleFastJsonLevel(lv)}
+                style={{
+                  padding: "5px 9px",
+                  borderRadius: 7,
+                  border: "1px solid #6EE7B7",
+                  background: genLevel === lv.level ? "#D1FAE5" : "#ECFDF5",
+                  color: "#065F46",
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: genLevel !== null || batchProgress !== null ? "not-allowed" : "pointer",
+                  whiteSpace: "nowrap",
+                  marginRight: 6
+                }}
+              >
+                {genLevel === lv.level ? "⏳ 處理中..." : "📄 僅更新 JSON"}
+              </button>
+              <button
                   type="button"
                   disabled={genLevel !== null}
                   onClick={() => handleForceGenerateLevel(lv)}

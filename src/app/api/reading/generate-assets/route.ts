@@ -196,9 +196,11 @@ export async function POST(req: Request) {
     }
 
     const storyId = body.storyId ? String(body.storyId) : '';
+    const storyIds: string[] = Array.isArray(body.storyIds) ? body.storyIds.map((x: unknown) => String(x)).filter(Boolean) : [];
     const lang = body.lang ? String(body.lang) : '';
     const level = body.level ? Number(body.level) : 0;
-    const mode = body.mode === 'all' ? 'all' : 'missing';
+    const isJsonOnly = body.mode === 'json_only';
+    const mode = (body.mode === 'all' || body.force === true || body.forceRebuild === true) ? 'all' : 'missing';
 
     const audioDir = path.join(process.cwd(), 'public', 'reading', 'assets', 'audio');
     const wordsDir = path.join(process.cwd(), 'public', 'reading', 'assets', 'words');
@@ -207,7 +209,35 @@ export async function POST(req: Request) {
 
     const whereStory: any = {};
     if (storyId) whereStory.id = storyId;
+    else if (storyIds.length > 0) whereStory.id = { in: storyIds };
     else if (level > 0) whereStory.level = level;
+
+    // 步驟 1 快速通道：優先秒級更新最新靜態 JSON（先清舊 .align.json 確保採用最新分詞）
+    if (isJsonOnly) {
+      const targetList = await prisma.readingStory.findMany({ where: whereStory, select: { id: true } });
+      const ids = targetList.map((x) => x.id);
+      if (ids.length > 0) {
+        for (const sub of fs.readdirSync(audioDir)) {
+          const subDir = path.join(audioDir, sub);
+          if (fs.statSync(subDir).isDirectory()) {
+            for (const f of fs.readdirSync(subDir)) {
+              if (f.endsWith('.align.json') && ids.some((id) => f.startsWith(id))) {
+                fs.unlinkSync(path.join(subDir, f));
+              }
+            }
+          }
+        }
+        await publishDbToStaticJson({ forceRebuildAll: false, storyIds: ids });
+      }
+      return NextResponse.json({
+        ok: true,
+        mode: 'json_only',
+        storiesCount: ids.length,
+        generatedAudioCount: 0,
+        generatedWordCount: 0,
+        engine: 'JSON-FastSync',
+      });
+    }
 
     const stories = await prisma.readingStory.findMany({
       where: whereStory,
