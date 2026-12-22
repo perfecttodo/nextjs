@@ -1,0 +1,36 @@
+{
+  "story_id": "story_006",
+  "lang": "cn",
+  "title": "三只小猪",
+  "art_style_anchor": "Warm watercolor and colored pencil children's picture book illustration, soft natural daylight, hand-painted gouache textures, gentle expressive faces, cozy whimsical forest fairy-tale atmosphere, clean linework, no text or watermarks",
+  "characters": [
+    {
+      "id": "char_01",
+      "name_cn": "猪大哥",
+      "role": "老大，图省事用稻草搭草房",
+      "appearance_cn": "圆润胖乎乎的粉红色小猪，戴着一顶黄色草编太阳帽，穿着天蓝色背带裤和白色短袖T恤，神情悠闲俏皮",
+      "character_prompt_en": "Chubby round pink piglet boy wearing a woven yellow straw sun hat, sky-blue denim overalls over a crisp white short-sleeve t-shirt, relaxed cheerful expression, curled pink tail"
+    },
+    {
+      "id": "char_02",
+      "name_cn": "猪二哥",
+      "role": "老二，用木头拼木屋",
+      "appearance_cn": "中等体型的粉红色小猪，系着一条红色波点小领巾，穿着草绿色工装背心和棕色短裤，腰间别着一把小木锤，神情活泼机灵",
+      "character_prompt_en": "Medium-build pink piglet boy wearing a red polka-dot neckerchief, sage-green utility vest, brown shorts, and a small wooden toy hammer tucked into his belt, lively clever expression"
+    },
+    {
+      "id": "char_03",
+      "name_cn": "猪小弟",
+      "role": "老三，不怕辛苦盖红砖房",
+      "appearance_cn": "小巧结实的粉红色小猪，戴着一顶橙色小布帽，穿着深蓝色工装连体裤和黄色条纹长袖衬衫，手戴白色棉布工作手套，眼神坚定勤劳",
+      "character_prompt_en": "Sturdy little pink piglet boy wearing an orange flat cap, navy-blue canvas work overalls over a yellow-and-white striped long-sleeve shirt, white cotton work gloves, determined hardworking expression"
+    },
+    {
+      "id": "char_04",
+      "name_cn": "大野狼",
+      "role": "反派，吹倒草房和木屋",
+      "appearance_cn": "体型高大瘦长的深灰色大野狼，有着蓬松的尾巴、尖尖的耳朵和琥珀色眼睛，穿着一件破旧的紫色条纹马甲和深棕色长裤，神情狡黠凶恶又略带滑稽",
+      "character_prompt_en": "Tall lanky dark-grey cartoon wolf with fluffy tail, pointed ears, and amber eyes, wearing a tattered purple-striped waistcoat and dark brown trousers, sly fierce yet slightly comical storybook villain expression"
+    }
+  ]
+}
