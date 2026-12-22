@@ -1,0 +1,304 @@
+{
+  "story_id": "story_050",
+  "lang": "cn",
+  "aspect_ratio": "16:9",
+  "art_style_anchor": "Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes",
+  "total_scenes": 34,
+  "scenes": [
+    {
+      "scene_id": "scene_01",
+      "text": "从前，在森林旁边的小村子里，住着一个可爱的小女孩。",
+      "character_ids": [
+        "char_01"
+      ],
+      "scene_prompt_en": "Wide shot of a cozy fairytale village nestled beside a lush green forest under warm morning sunlight, Little Red Riding Hood standing happily by a flower-lined stone cottage gate. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_02",
+      "text": "因为她最喜欢戴外婆送的红色帽子，大家都叫她「小红帽」。",
+      "character_ids": [
+        "char_01"
+      ],
+      "scene_prompt_en": "Medium portrait of Little Red Riding Hood smiling cheerfully and adjusting her bright red hooded cape while friendly villagers wave warmly in the sunlit village square. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_03",
+      "text": "有一天，妈妈烤了香喷喷的饼干，放进篮子里对小红帽说：「外婆生病了，你把饼干送去给她吧！",
+      "character_ids": [
+        "char_01",
+        "char_02"
+      ],
+      "scene_prompt_en": "Inside a warm rustic cottage kitchen, Mother places freshly baked golden cookies wrapped in a cloth into a woven basket and hands it gently to Little Red Riding Hood. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; A gentle kind young mother with light brown hair tied in a low bun, wearing a warm cream linen long-sleeve blouse, a sage green maxi skirt, a crisp white ruffled apron, and brown flat shoes. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_04",
+      "text": "路上要沿着大路走，不要乱跑，也不要跟陌生人说话喔！」",
+      "character_ids": [
+        "char_01",
+        "char_02"
+      ],
+      "scene_prompt_en": "At the cottage front doorway, Mother kneels slightly and points along the wide dirt road leading toward the woods, giving caring advice to Little Red Riding Hood holding the basket. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; A gentle kind young mother with light brown hair tied in a low bun, wearing a warm cream linen long-sleeve blouse, a sage green maxi skirt, a crisp white ruffled apron, and brown flat shoes. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_05",
+      "text": "小红帽点点头，提着篮子出发了。",
+      "character_ids": [
+        "char_01"
+      ],
+      "scene_prompt_en": "Little Red Riding Hood nods with a bright smile, carrying her woven basket as she walks down the wide sun-dappled forest path away from the village. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_06",
+      "text": "森林里阳光暖暖的，小鸟在树上唱歌，小红帽一边走一边开心地哼着歌。",
+      "character_ids": [
+        "char_01"
+      ],
+      "scene_prompt_en": "Golden sunbeams filter through tall green forest trees as colorful little birds sing on branches above Little Red Riding Hood happily skipping and humming along the woodland trail. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_07",
+      "text": "走着走着，一只大灰狼从树后面跳出来，笑嘻嘻地问：「早上好呀，小红帽！",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "On the forest path, The Big Bad Wolf jumps out from behind a thick oak tree trunk with a sly grinning face, greeting a surprised Little Red Riding Hood. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_08",
+      "text": "你要去哪里呢？」",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "Medium two-shot in the sunlit woods where The Big Bad Wolf leans forward pretending to be polite and curious, asking Little Red Riding Hood where she is going. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_09",
+      "text": "小红帽忘记了妈妈的话，大声回答：「我要去森林另一头的外婆家，送饼干给生病的外婆！」",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "Little Red Riding Hood innocently smiles and points toward the far side of the forest while showing her cookie basket to The Big Bad Wolf listening intently. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_10",
+      "text": "大灰狼心里想着坏主意，指着路边说：「你看，草地上有好多漂亮的野花，采一束送给外婆，她一定会很开心！」",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "The Big Bad Wolf with a scheming expression points his paw toward a colorful meadow of blooming wildflowers beside the forest path while Little Red Riding Hood looks over. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_11",
+      "text": "小红帽觉得这个主意真棒，便离开大路，跑进树林里采花。",
+      "character_ids": [
+        "char_01"
+      ],
+      "scene_prompt_en": "Little Red Riding Hood leaves the main path and runs joyfully into a sunlit woodland clearing full of colorful wildflowers, bending down to pick a bouquet. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_12",
+      "text": "大灰狼趁这个机会，抄近路飞快地跑到外婆家。",
+      "character_ids": [
+        "char_03"
+      ],
+      "scene_prompt_en": "The Big Bad Wolf sprints rapidly along a shadowy narrow shortcut through the trees toward a small wooden cottage in the distance. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_13",
+      "text": "「咚、咚、咚！」",
+      "character_ids": [
+        "char_03"
+      ],
+      "scene_prompt_en": "Close-up outside Grandmother's cozy wooden cottage door as The Big Bad Wolf raises his paw and knocks gently three times on the door. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_14",
+      "text": "大灰狼敲了敲门，捏着细细的声音说：「外婆，我是小红帽，我来看您了！」",
+      "character_ids": [
+        "char_03"
+      ],
+      "scene_prompt_en": "Standing on the porch of Grandmother's wooden cottage, The Big Bad Wolf leans close to the door with paws together, speaking in a high squeaky voice. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_15",
+      "text": "外婆在床上说：「门没锁，进来吧！」",
+      "character_ids": [
+        "char_04"
+      ],
+      "scene_prompt_en": "Inside the cozy wooden bedroom, Grandmother rests propped up on pillows in a quilted bed, calling gently toward the bedroom door. Characters present: A kind elderly grandmother with silver-white curly hair, small round wire-rimmed glasses, gentle wrinkles, wearing a soft lavender floral cotton nightgown, a cream knitted shawl, a frilly pastel pink sleeping cap, and cozy cloth slippers. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_16",
+      "text": "大灰狼冲进去，一口就把外婆吞进肚子里！",
+      "character_ids": [
+        "char_03",
+        "char_04"
+      ],
+      "scene_prompt_en": "Whimsical non-violent fairytale action scene inside the bedroom as The Big Bad Wolf bursts through the door and leaps toward the bed while Grandmother gasps in surprise. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style; A kind elderly grandmother with silver-white curly hair, small round wire-rimmed glasses, gentle wrinkles, wearing a soft lavender floral cotton nightgown, a cream knitted shawl, a frilly pastel pink sleeping cap, and cozy cloth slippers. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_17",
+      "text": "接着，它穿上外婆的睡衣，戴上睡帽，躲进被窝里等小红帽。",
+      "character_ids": [
+        "char_03"
+      ],
+      "scene_prompt_en": "Inside the cottage bedroom, The Big Bad Wolf wears Grandmother's pastel pink frilly sleeping cap and lavender nightgown, tucked up to his chin under the patchwork quilt. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_18",
+      "text": "过了一会儿，小红帽抱着一大束野花走进屋里。",
+      "character_ids": [
+        "char_01"
+      ],
+      "scene_prompt_en": "Little Red Riding Hood enters Grandmother's cozy cottage room holding a large bouquet of colorful wildflowers and her basket, looking toward the bed. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_19",
+      "text": "她觉得今天的外婆怪怪的，便走到床边问：「外婆，您的耳朵怎么这么大呀？」",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "By the bedside, Little Red Riding Hood tilts her head curiously looking at The Big Bad Wolf disguised in Grandmother's pink sleeping cap with large pointed ears poking out. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_20",
+      "text": "大灰狼压低声音说：「这样才能听清楚你说话呀！」",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "Tucked under the quilt in Grandmother's nightgown and sleeping cap, The Big Bad Wolf cups a paw to his big ear and answers Little Red Riding Hood in a low gruff voice. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_21",
+      "text": "小红帽又问：「外婆，您的眼睛怎么这么大呀？」",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "Standing closer to the bed, Little Red Riding Hood points curiously toward the disguised Big Bad Wolf's big amber eyes peering from under the pink sleeping cap. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_22",
+      "text": "大灰狼说：「这样才能看清楚你呀！」",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "The Big Bad Wolf in Grandmother's sleeping cap opens his big amber eyes wide under the covers, grinning slyly at Little Red Riding Hood. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_23",
+      "text": "小红帽再问：「外婆，您的嘴巴怎么这么大呀？」",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "Little Red Riding Hood steps back slightly in surprise at the bedside as the disguised Big Bad Wolf begins to grin widely under the quilt. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_24",
+      "text": "「这样才可以一口把你吃掉！」",
+      "character_ids": [
+        "char_03"
+      ],
+      "scene_prompt_en": "Dramatic fairytale close-up as The Big Bad Wolf throws off the pink sleeping cap and quilt, roaring with a giant open mouth. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_25",
+      "text": "大灰狼大叫一声，跳起来把小红帽也吞进肚子里！",
+      "character_ids": [
+        "char_01",
+        "char_03"
+      ],
+      "scene_prompt_en": "Playful non-gory storybook scene of The Big Bad Wolf leaping off the wooden bed toward a startled Little Red Riding Hood. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_26",
+      "text": "大灰狼吃得饱饱的，躺在床上呼呼大睡。",
+      "character_ids": [
+        "char_03"
+      ],
+      "scene_prompt_en": "The Big Bad Wolf lies fast asleep on top of Grandmother's quilted bed with a huge round full belly, snoring peacefully with eyes shut. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_27",
+      "text": "这时，一位猎人刚好经过，听见屋里有好大声的呼噜声，推门一看，发现大灰狼挺着圆滚滚的肚子躺在床上。",
+      "character_ids": [
+        "char_03",
+        "char_05"
+      ],
+      "scene_prompt_en": "The Huntsman pushes open Grandmother's cottage door and looks in surprise at The Big Bad Wolf sleeping on the bed with a giant round belly. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style; A brave friendly middle-aged woodsman huntsman with a neat brown beard, wearing a forest-green felt hat with a small feather, an olive-green hunting jacket over a brown leather vest, dark brown trousers, tall leather boots, and a pair of large silver shears tucked at his belt. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_28",
+      "text": "猎人赶紧拿出大剪刀，轻轻剪开大灰狼的肚子。",
+      "character_ids": [
+        "char_03",
+        "char_05"
+      ],
+      "scene_prompt_en": "Beside the bed, The Huntsman carefully holds large silver shears near the sleeping Big Bad Wolf's round belly with a focused gentle expression, clean non-gory storybook style. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style; A brave friendly middle-aged woodsman huntsman with a neat brown beard, wearing a forest-green felt hat with a small feather, an olive-green hunting jacket over a brown leather vest, dark brown trousers, tall leather boots, and a pair of large silver shears tucked at his belt. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_29",
+      "text": "小红帽和外婆平安地跳了出来！",
+      "character_ids": [
+        "char_01",
+        "char_04",
+        "char_05"
+      ],
+      "scene_prompt_en": "Little Red Riding Hood and Grandmother hop out safe and unharmed onto the cozy cottage rug, smiling with relief beside The Huntsman. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; A kind elderly grandmother with silver-white curly hair, small round wire-rimmed glasses, gentle wrinkles, wearing a soft lavender floral cotton nightgown, a cream knitted shawl, a frilly pastel pink sleeping cap, and cozy cloth slippers; A brave friendly middle-aged woodsman huntsman with a neat brown beard, wearing a forest-green felt hat with a small feather, an olive-green hunting jacket over a brown leather vest, dark brown trousers, tall leather boots, and a pair of large silver shears tucked at his belt. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_30",
+      "text": "他们一起捡了许多重重的石头，放进大灰狼的肚子里，再把肚子缝好。",
+      "character_ids": [
+        "char_01",
+        "char_04",
+        "char_05"
+      ],
+      "scene_prompt_en": "Little Red Riding Hood, Grandmother, and The Huntsman quietly gather smooth heavy river stones from a basket beside the sleeping Big Bad Wolf before stitching up neatly. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; A kind elderly grandmother with silver-white curly hair, small round wire-rimmed glasses, gentle wrinkles, wearing a soft lavender floral cotton nightgown, a cream knitted shawl, a frilly pastel pink sleeping cap, and cozy cloth slippers; A brave friendly middle-aged woodsman huntsman with a neat brown beard, wearing a forest-green felt hat with a small feather, an olive-green hunting jacket over a brown leather vest, dark brown trousers, tall leather boots, and a pair of large silver shears tucked at his belt. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_31",
+      "text": "大灰狼睡醒后觉得好口渴，走到井边想喝水。",
+      "character_ids": [
+        "char_03"
+      ],
+      "scene_prompt_en": "Outside the cottage in the late afternoon light, The Big Bad Wolf wakes up looking dizzy and thirsty, stumbling heavily toward an old stone water well. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_32",
+      "text": "没想到肚子里的石头太重，「扑通」一声，大灰狼掉进井里，再也爬不上来了。",
+      "character_ids": [
+        "char_03"
+      ],
+      "scene_prompt_en": "At the stone water well, the heavy stones pull The Big Bad Wolf forward as he splashes down into the well water with a big comical splash. Characters present: An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_33",
+      "text": "最后，小红帽、外婆和猎人一起开心地吃着香喷喷的饼干。",
+      "character_ids": [
+        "char_01",
+        "char_04",
+        "char_05"
+      ],
+      "scene_prompt_en": "Inside the warm sunlit cottage, Little Red Riding Hood, Grandmother, and The Huntsman sit together around a wooden table happily eating freshly baked cookies and drinking tea. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; A kind elderly grandmother with silver-white curly hair, small round wire-rimmed glasses, gentle wrinkles, wearing a soft lavender floral cotton nightgown, a cream knitted shawl, a frilly pastel pink sleeping cap, and cozy cloth slippers; A brave friendly middle-aged woodsman huntsman with a neat brown beard, wearing a forest-green felt hat with a small feather, an olive-green hunting jacket over a brown leather vest, dark brown trousers, tall leather boots, and a pair of large silver shears tucked at his belt. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    },
+    {
+      "scene_id": "scene_34",
+      "text": "小红帽抱着外婆说：「我以后一定会乖乖听妈妈的话，不再随便跟陌生人说话了！」",
+      "character_ids": [
+        "char_01",
+        "char_04",
+        "char_05"
+      ],
+      "scene_prompt_en": "Inside the sunlit cottage by the table of cookies, Little Red Riding Hood warmly hugs Grandmother with a sincere happy smile while The Huntsman nods approvingly. Characters present: A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes; A kind elderly grandmother with silver-white curly hair, small round wire-rimmed glasses, gentle wrinkles, wearing a soft lavender floral cotton nightgown, a cream knitted shawl, a frilly pastel pink sleeping cap, and cozy cloth slippers; A brave friendly middle-aged woodsman huntsman with a neat brown beard, wearing a forest-green felt hat with a small feather, an olive-green hunting jacket over a brown leather vest, dark brown trousers, tall leather boots, and a pair of large silver shears tucked at his belt. Art style: Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes, 16:9 widescreen composition, no text or subtitles."
+    }
+  ]
+}
