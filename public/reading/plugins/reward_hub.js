@@ -468,6 +468,9 @@ PluginManager.define('reward_hub', (() => {
               '</button>' +
             '</div>';
           }).join('') +
+          ((typeof PluginManager === 'undefined' || !PluginManager.isEnabled || PluginManager.isEnabled('gift_physical_rewards'))
+            ? '<button type="button" id="rh-btn-manage-phys-gifts" style="margin-top:4px;padding:9px 12px;border-radius:12px;border:1.5px dashed #F59E0B;background:#FFF;color:#B45309;font-size:12px;font-weight:900;cursor:pointer;">⚙️ ' + t('輔導員管理實物禮物 / 核銷兌換券', '辅导员管理实物礼物 / 核销兑换券', 'Manage Physical Gifts & Vouchers') + '</button>'
+            : '') +
         '</div>';
       }
     } else if (activeTab === 'parent_award') {
@@ -515,6 +518,14 @@ PluginManager.define('reward_hub', (() => {
       '</div>';
 
     document.body.appendChild(overlay);
+    const physMgrHook = overlay.querySelector('#rh-btn-manage-phys-gifts');
+    if (physMgrHook) {
+      physMgrHook.onclick = () => {
+        if (window.PhysicalGiftPlugin && typeof window.PhysicalGiftPlugin.openManagerModal === 'function') {
+          window.PhysicalGiftPlugin.openManagerModal();
+        }
+      };
+    }
     if (activeTab === 'parent_award') {
       const awardSlot = overlay.querySelector('#rh-parent-award-slot');
       if (awardSlot) {
