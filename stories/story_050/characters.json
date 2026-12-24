@@ -1,0 +1,49 @@
+{
+  "story_id": "story_050",
+  "lang": "cn",
+  "title": "小红帽",
+  "exact_audio_hint": "cn/little-red-riding-hood_exact.mp3",
+  "art_style_anchor": "Warm watercolor and colored pencil children's picture book illustration, soft textured paper grain, gentle golden sunlight, hand-drawn ink outlines, cozy fairytale palette, rich storytelling details, consistent character proportions across scenes",
+  "characters": [
+    {
+      "id": "char_01",
+      "name_cn": "小红帽",
+      "name_en": "Little Red Riding Hood",
+      "role": "protagonist",
+      "appearance_cn": "约7岁的活泼可爱小女孩，圆脸大眼睛，梳着两条棕色麻花辫，头戴外婆送的标志性亮红色连帽小斗篷，身穿白色泡泡袖棉布衬衫、深蓝色背带裙与棕色小皮鞋，常提着一只编织藤篮。",
+      "character_prompt_en": "A cute 7-year-old girl with big bright brown eyes, rosy cheeks, two neat brown braided pigtails, wearing an iconic bright red hooded cape tied with a ribbon at the neck, a white puff-sleeve cotton blouse, a navy blue pinafore dress, white knee socks, and brown Mary Jane shoes"
+    },
+    {
+      "id": "char_02",
+      "name_cn": "妈妈",
+      "name_en": "Mother",
+      "role": "supporting",
+      "appearance_cn": "温柔亲切的年轻母亲，浅棕色长发盘成低发髻，身穿米黄色亚麻长袖上衣、鼠尾草绿长裙与白色蕾丝花边围裙。",
+      "character_prompt_en": "A gentle kind young mother with light brown hair tied in a low bun, wearing a warm cream linen long-sleeve blouse, a sage green maxi skirt, a crisp white ruffled apron, and brown flat shoes"
+    },
+    {
+      "id": "char_03",
+      "name_cn": "大灰狼",
+      "name_en": "The Big Bad Wolf",
+      "role": "antagonist",
+      "appearance_cn": "拟人化的大灰狼，毛发呈深浅灰褐色、胸口与下巴为浅米灰色，尖耳朵、琥珀色狡黠眼睛与大嘴巴，身穿一件略显破旧的深棕色背心，表情狡猾。",
+      "character_prompt_en": "An anthropomorphic big grey wolf with shaggy slate-grey and warm taupe fur, a light cream-grey muzzle and chest, pointed ears, sly amber eyes, a long snout, wearing a slightly worn dark brown waistcoat vest, expressive fairytale storybook style"
+    },
+    {
+      "id": "char_04",
+      "name_cn": "外婆",
+      "name_en": "Grandmother",
+      "role": "supporting",
+      "appearance_cn": "慈祥和蔼的老奶奶，银白色卷发盘在脑后，戴着细框圆眼镜，身穿淡紫色碎花棉布睡袍或针织开衫、浅粉色睡帽与柔软棉布拖鞋。",
+      "character_prompt_en": "A kind elderly grandmother with silver-white curly hair, small round wire-rimmed glasses, gentle wrinkles, wearing a soft lavender floral cotton nightgown, a cream knitted shawl, a frilly pastel pink sleeping cap, and cozy cloth slippers"
+    },
+    {
+      "id": "char_05",
+      "name_cn": "猎人",
+      "name_en": "The Huntsman",
+      "role": "supporting",
+      "appearance_cn": "正义勇敢的中年森林猎人，留着整齐的棕色络腮胡，头戴插着小羽毛的森林绿毡帽，身穿橄榄绿猎装外套、棕色皮背心、深棕色长裤与高筒皮靴，腰间挂着一把银色大剪刀。",
+      "character_prompt_en": "A brave friendly middle-aged woodsman huntsman with a neat brown beard, wearing a forest-green felt hat with a small feather, an olive-green hunting jacket over a brown leather vest, dark brown trousers, tall leather boots, and a pair of large silver shears tucked at his belt"
+    }
+  ]
+}

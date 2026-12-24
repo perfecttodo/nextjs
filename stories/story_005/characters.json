@@ -1,0 +1,21 @@
+{
+  "story_id": "story_005",
+  "title": "龟兔赛跑",
+  "art_style_anchor": "Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful woodland meadow palette, soft dappled forest sunlight, storybook character design, clean composition, high detail, 8k",
+  "characters": [
+    {
+      "id": "char_01",
+      "name_cn": "兔子先生",
+      "name_en": "Mr. Rabbit",
+      "character_prompt_cn": "拟人化的骄傲小白兔先生，长长的竖起大耳朵，雪白蓬松的毛发，身穿亮橙色运动背心和深蓝色短裤，脚穿红白相间的小跑鞋，神情得意又自信",
+      "character_prompt_en": "An anthropomorphic proud white rabbit named Mr. Rabbit, tall upright bunny ears, fluffy snow-white fur, wearing a bright orange athletic vest, navy blue shorts, and red-and-white running sneakers, confident boastful expression"
+    },
+    {
+      "id": "char_02",
+      "name_cn": "乌龟先生",
+      "name_en": "Mr. Tortoise",
+      "character_prompt_cn": "拟人化的憨厚小乌龟先生，圆润的橄榄绿龟壳上有温暖的棕色花纹，头顶戴着一顶小巧的编织草帽，脖子上系着天蓝色小领巾，眼神坚定温和",
+      "character_prompt_en": "An anthropomorphic earnest little tortoise named Mr. Tortoise, round olive-green shell with warm brown patterns, wearing a tiny woven straw hat and a sky-blue neckerchief, gentle determined expression"
+    }
+  ]
+}

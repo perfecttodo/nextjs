@@ -1,0 +1,33 @@
+{
+  "story_id": "story_006",
+  "lang": "cn",
+  "title": "三只小猪",
+  "aspect_ratio": "16:9",
+  "art_style_anchor": "Warm watercolor and colored pencil children's picture book illustration, soft natural daylight, hand-painted gouache textures, gentle expressive faces, cozy whimsical forest fairy-tale atmosphere, clean linework, no text or watermarks",
+  "scenes": [
+    {
+      "scene_id": "scene_01",
+      "sentence_index": 1,
+      "narration_cn": "森林里住着三只小猪，它们决定各自盖一间坚固的新房子。",
+      "characters_present": ["char_01", "char_02", "char_03"],
+      "scene_description_cn": "阳光明媚的森林空地上，三只小猪并排站在一起，兴奋地指着前方的空地商量着要各自盖新房子。",
+      "image_prompt_en": "Wide 16:9 children's picture book scene in a sunlit lush forest clearing: three little piglet brothers standing together happily discussing plans to build new houses. Left: Chubby round pink piglet boy wearing a woven yellow straw sun hat, sky-blue denim overalls over a crisp white short-sleeve t-shirt, relaxed cheerful expression, curled pink tail. Center: Medium-build pink piglet boy wearing a red polka-dot neckerchief, sage-green utility vest, brown shorts, and a small wooden toy hammer tucked into his belt, lively clever expression. Right: Sturdy little pink piglet boy wearing an orange flat cap, navy-blue canvas work overalls over a yellow-and-white striped long-sleeve shirt, white cotton work gloves, determined hardworking expression. Warm watercolor and colored pencil children's picture book illustration, soft natural daylight, hand-painted gouache textures, gentle expressive faces, cozy whimsical forest fairy-tale atmosphere, clean linework, no text or watermarks"
+    },
+    {
+      "scene_id": "scene_02",
+      "sentence_index": 2,
+      "narration_cn": "猪大哥用稻草盖房子，猪二哥用木头盖房子，只有猪小弟用砖头慢慢盖。",
+      "characters_present": ["char_01", "char_02", "char_03"],
+      "scene_description_cn": "同一片森林草地上并排分布着三座正在建造的小屋：左边猪大哥轻松搭好金黄色的稻草屋，中间猪二哥正在钉木头小屋，右边猪小弟正认真地一砖一瓦砌着结实的红砖房。",
+      "image_prompt_en": "Wide 16:9 children's picture book panoramic scene across a forest meadow showing three houses side by side: on the left, a golden straw hut next to Chubby round pink piglet boy wearing a woven yellow straw sun hat, sky-blue denim overalls over a crisp white short-sleeve t-shirt, relaxed cheerful expression, curled pink tail; in the middle, a wooden plank cabin being hammered by Medium-build pink piglet boy wearing a red polka-dot neckerchief, sage-green utility vest, brown shorts, and a small wooden toy hammer tucked into his belt, lively clever expression; on the right, a sturdy red brick house being carefully laid brick by brick by Sturdy little pink piglet boy wearing an orange flat cap, navy-blue canvas work overalls over a yellow-and-white striped long-sleeve shirt, white cotton work gloves, determined hardworking expression. Warm watercolor and colored pencil children's picture book illustration, soft natural daylight, hand-painted gouache textures, gentle expressive faces, cozy whimsical forest fairy-tale atmosphere, clean linework, no text or watermarks"
+    },
+    {
+      "scene_id": "scene_03",
+      "sentence_index": 3,
+      "narration_cn": "大野狼来了，吹倒了稻草屋和木头屋，最后三只小猪都躲进了安全的砖头屋。",
+      "characters_present": ["char_04", "char_01", "char_02", "char_03"],
+      "scene_description_cn": "画面左侧，大野狼鼓起腮帮子吹出狂风，吹散了稻草屋和木头屋的碎片；画面右侧，三只小猪安全地躲在坚固红砖屋的窗户后微笑看着。",
+      "image_prompt_en": "Wide 16:9 children's picture book scene in the forest meadow: on the left, Tall lanky dark-grey cartoon wolf with fluffy tail, pointed ears, and amber eyes, wearing a tattered purple-striped waistcoat and dark brown trousers, sly fierce yet slightly comical storybook villain expression, puffing his cheeks blowing a strong gust of wind that scatters straw and wooden planks from a collapsed straw hut and wooden cabin; on the right stands a sturdy intact red brick house with warm glowing windows where Chubby round pink piglet boy wearing a woven yellow straw sun hat, Medium-build pink piglet boy wearing a red polka-dot neckerchief, and Sturdy little pink piglet boy wearing an orange flat cap peek out safely together from behind the brick window. Warm watercolor and colored pencil children's picture book illustration, soft natural daylight, hand-painted gouache textures, gentle expressive faces, cozy whimsical forest fairy-tale atmosphere, clean linework, no text or watermarks"
+    }
+  ]
+}

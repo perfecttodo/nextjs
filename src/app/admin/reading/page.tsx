@@ -13,6 +13,7 @@ const LV: Record<number, { t: string; bg: string; c: string }> = {
   2: { t: "Lv.2 進階", bg: "#DBEAFE", c: "#1D4ED8" },
   3: { t: "Lv.3 挑戰", bg: "#FEF3C7", c: "#B45309" },
   4: { t: "Lv.4 自主", bg: "#F3E8FF", c: "#7E22CE" }, 5: { bg: "#FEF3C7", c: "#B45309", t: "Lv.5 禮儀" },
+  6: { bg: "#E0E7FF", c: "#4338CA", t: "Lv.6 學習" },
 };
 
 export default function ReadingAdminPage() {
@@ -114,8 +115,24 @@ export default function ReadingAdminPage() {
     }).then((r) => r.json());
     setBusy(false);
     if (!res.ok) return tip("❌ " + res.error);
-    setDirty(false); setSelId(form.id.trim());
-    tip(autoPublish ? `✅ 已儲存並發布《${form.id}》！` : `✅ 已存為草稿！`);
+    const savedId = form.id.trim();
+    delete detailCache.current[savedId];
+    setDirty(false); setSelId(savedId);
+    if (autoPublish) {
+      tip(`⏳ 資料庫已儲存，正在秒級同步《${savedId}》靜態 JSON...`);
+      try {
+        await fetch("/api/reading/generate-assets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ storyId: savedId, mode: "json_only" }),
+        });
+        tip(`✅ 已儲存並秒速同步《${savedId}》最新靜態 JSON（未重跑音頻）！`);
+      } catch {
+        tip(`✅ 已儲存《${savedId}》（靜態 JSON 同步稍後重試）`);
+      }
+    } else {
+      tip(`✅ 已存為草稿！`);
+    }
     loadAll();
   }, [form, lMap, loadAll, tip]);
 

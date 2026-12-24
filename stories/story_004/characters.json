@@ -1,0 +1,21 @@
+{
+  "story_id": "story_004",
+  "title": "刷牙小英雄",
+  "art_style_anchor": "Warm whimsical children's picture book illustration, soft watercolor and colored pencil texture, gentle gouache brushstrokes, bright cheerful pastel bathroom palette, soft warm indoor lighting, storybook character design, clean composition, high detail, 8k",
+  "characters": [
+    {
+      "id": "char_01",
+      "name_cn": "宝宝",
+      "name_en": "Little Hero Kid",
+      "character_prompt_cn": "可爱的3岁中国小男孩宝宝，圆圆的脸蛋带着健康红晕，乌黑柔软的短发，身穿印有小星星图案的浅蓝色棉质睡衣，手里握着一支亮黄色的小牙刷，神情认真又充满活力",
+      "character_prompt_en": "A cute 3-year-old Chinese toddler boy with a round rosy-cheeked face, soft short black hair, wearing cozy light-blue cotton pajamas with tiny yellow star prints, holding a bright yellow kids toothbrush, cheerful determined expression"
+    },
+    {
+      "id": "char_02",
+      "name_cn": "蛀牙虫",
+      "name_en": "Tiny Cavity Bugs",
+      "character_prompt_cn": "迷你圆滚滚的紫色小蛀牙虫，长着滑稽的小触角和调皮的表情，个头比牙齿还要小，看起来一点也不可怕反而滑稽可爱",
+      "character_prompt_en": "Tiny round goofy purple cartoon cavity germs with silly little antennae and comical surprised expressions, miniature size smaller than a tooth, whimsical non-scary storybook style"
+    }
+  ]
+}

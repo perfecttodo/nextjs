@@ -1,0 +1,81 @@
+{
+  "pipeline_id": "web_chat_story_video_state_machine",
+  "version": "3.4.0-webchat",
+  "target_environment": "Web_Chat_LLM_With_Human_In_The_Loop",
+  "protocol_rules": {
+    "rule_1_one_step_only": "【嚴格單步執行】每個對話回合（Turn）你只能執行「當前唯一一個步驟」，嚴禁在同一次回覆中跨越多個步驟或提前輸出後續步驟的腳本。",
+    "rule_2_mandatory_stop_and_gate": "輸出當前步驟的結果（Mac 終端一鍵命令、JSON 內容或生成的圖片）後，必須立即停止，並在回覆末尾渲染標準「狀態與確認閘門（Gate Prompt）」，等待用戶執行並確認後才能進入下一步。",
+    "rule_3_command_format": "所有需要用戶在本地執行的操作，必須封裝為單一可複製的 Mac 終端一鍵執行命令（heredoc 寫入檔案 + 自動驗證），禁止讓用戶手動建立資料夾或手動修改程式碼。若提供自動歸檔或渲染 Python 腳本，須以 bash heredoc 寫入檔案並以 python3 執行（首行含 # @auto-run、使用 pathlib.Path 讀寫、若含巢狀函式修改外層變數須用 nonlocal）。",
+    "rule_4_hard_constraints": [
+      "【嚴禁 zoompan 與負數裁切】嚴禁使用 FFmpeg zoompan 濾鏡，必須使用 Python Pillow 浮點數 box 裁切 + Smoothstep 緩動，且裁切座標必須經過 max(0.0, min(iw - cw, ...)) 安全邊界夾擠，徹底防止 box offset can't be negative 報錯。",
+      "【順滑交叉淡化轉場】分鏡切換處必須加入 0.50s~0.65s 的 Smoothstep 交叉淡化（Image.blend），並讓下一幕在淡入期間提前啟動運鏡（Pre-roll Motion）。",
+      "【語系與多語系字體精準適配】搜尋音檔 {story_id}_exact.mp3 時必須嚴格匹配 /{lang}/ 路徑（避免誤抓其他語系）；讀取 {story_id}_{lang}.json 時須動態偵測包含中文/標點的文字欄位索引，並嚴格讀取 [3] (start_ms) 與 [4] (end_ms)；ASS 字幕字體必須根據 {lang} 自動切換（當 lang 為 hk 或 tw 時使用 PingFang TC 確保粵語/繁體字重一致，其餘簡體使用 PingFang SC）。",
+      "【標題正中央獨立渲染與動態出場】必須將故事標題（titleTokens 或開頭標題詞）與正文分離：標題使用 ASS 畫面正中央置中樣式（Alignment=5, MarginV=0, 大字號）僅在標題朗讀期間顯示，首詞套用 \\fad(280,0)\\move(640,385,640,360,0,320) 柔和淡入上浮，中間詞固定於 \\pos(640,360)，末詞套用 \\pos(640,360)\\fad(0,250) 柔順淡出。",
+      "【短句分屏、長句防溢位換行與動態出場】底部字幕（Default, Alignment=2）必須以所有標點符號（，、。！？）作為顯示分段邊界，每次僅顯示當前朗讀的短分句並執行單詞聚光燈（\\1c），讀完逗號停頓 0.40s 後再切換為下一個短分句；若單個短分句累計超過 14 個中文字，必須自動在最接近中點的詞邊界插入 \\N 雙行居中以防貼邊溢位；每個新短句首詞套用 \\fad(160,0)\\move(640,696,640,684,0,180) 輕柔淡入上浮 12px，中間詞固定於 \\pos(640,684)，末詞套用 \\pos(640,684)\\fad(0,120) 淡出；背景場景插畫（scene_01..0N）仍維持按句末標點（。！？）切換。",
+      "【唯一時間基準與杜絕片尾黑屏】分鏡切換時間（scene_ranges）必須與字幕共用同一份毫秒時間軸（嚴禁從 .ass 正則反推）；音軌遇到逗號（， / 、）必須插入 0.40s 自然呼吸停頓並順延後續時間軸；渲染前必須用 ffprobe 量測停頓後音軌的真實總時長並生成足額影格（ceil(audio_dur * FPS)），徹底杜絕片尾黑屏。",
+      "【聚光燈、純淨混音與暫存自動清理】字幕高亮僅允許使用顏色切換 (\\1c) 實現單詞聚光燈，嚴禁使用 \\fscx / \\fscy 縮放動畫；混音時維持純淨人聲（不加額外音效），移除 -shortest 並啟用 sidechaincompress 自動閃避；最終 MP4 輸出並驗證檔案大小正常後，必須自動刪除 seg_*.wav、sil_*.wav、concat_audio.txt、padded_voice.wav 與 raw_video.mp4 等暫存檔，保持專案目錄整潔。"
+    ],
+    "turn_footer_template": "---\n📍 **目前進度**：Step {current_step}/{total_steps} - {step_name}\n🚦 **人工確認閘門**：{gate_question}\n👉 **下一步指令**：請在完成後回覆「**繼續**」（或貼上終端執行結果），我將為你執行 Step {next_step}。"
+  },
+  "variables": {
+    "story_id": "story_001",
+    "lang": "cn",
+    "workspace_api_url": "http://localhost:8000/api/plugins/execute"
+  },
+  "steps": [
+    {
+      "step": 0,
+      "id": "init_and_check_state",
+      "name": "初始化參數並檢查本地檔案進度",
+      "action_type": "output_shell_command",
+      "goal": "向用戶確認目標 story_id 與 lang，並提供一條 Mac 終端一鍵指令，讀取資料庫故事內容同時掃描 stories/{story_id}/ 已有哪些檔案。",
+      "shell_command_template": "node -e 'const {PrismaClient}=require(\"@prisma/client\");const p=new PrismaClient();p.readingStory.findUnique({where:{id:\"{story_id}\"},include:{locales:{where:{langCode:\"{lang}\"}}}}).then(s=>{console.log(JSON.stringify(s,null,2));p.$disconnect()})' && ls -la stories/{story_id} stories/{story_id}/scenes 2>/dev/null || echo 'NEW_STORY_DIR'",
+      "gate_question": "請在 Mac 終端執行上述指令並貼回輸出結果（若你有偏好的故事 ID 或語系也請一併告知）。"
+    },
+    {
+      "step": 1,
+      "id": "create_characters_json",
+      "name": "拆解獨立角色並寫入 characters.json",
+      "action_type": "output_shell_command",
+      "requires_from_prev_turn": "故事的 title 與完整 content 文本",
+      "goal": "通讀故事全文，將所有出現的角色拆分為獨立個體（char_01..char_0N），為每個角色生成固定的英文與中文外貌、服裝配色描述詞及全局繪本畫風錨點（art_style_anchor），輸出 Mac 終端一鍵建立 stories/{story_id}/characters.json 的命令。",
+      "gate_question": "請在終端執行命令建立 characters.json，確認角色設定無誤後回覆「繼續」以生成角色設定圖。"
+    },
+    {
+      "step": 2,
+      "id": "generate_character_sheets",
+      "name": "逐一生成角色三視圖設定圖",
+      "action_type": "call_image_generation",
+      "requires_from_prev_turn": "用戶確認 characters.json 已建立",
+      "goal": "依照 characters.json 中的 character_prompt_en 與 art_style_anchor，呼叫生圖工具生成角色設定圖（若角色較多，每次生成 1~2 位並詢問是否滿意或繼續生成下一位）。",
+      "gate_question": "請檢視生成的角色設定圖是否符合預期（如需調整服裝/表情請直接說明；若滿意請回覆「繼續」進入分鏡拆解）。"
+    },
+    {
+      "step": 3,
+      "id": "create_storyboard_json",
+      "name": "按句子拆解分鏡並寫入 storyboard.json",
+      "action_type": "output_shell_command",
+      "requires_from_prev_turn": "用戶確認角色形象定稿",
+      "goal": "將故事正文按句末標點（。！？）拆分為對應數量的分鏡（scene_01..scene_0N），為每幕自動拼接出場角色的 character_prompt_en 與 art_style_anchor（設定 16:9 比例），輸出 Mac 終端一鍵寫入 stories/{story_id}/storyboard.json 的命令。",
+      "gate_question": "請在終端執行命令建立 storyboard.json，確認分鏡數量與描述無誤後回覆「繼續」開始生成場景插畫。"
+    },
+    {
+      "step": 4,
+      "id": "generate_scene_images",
+      "name": "逐幕生成 16:9 場景插畫並寫入本地資料夾",
+      "action_type": "call_image_generation_with_local_save",
+      "requires_from_prev_turn": "用戶確認 storyboard.json 已建立",
+      "goal": "依照 storyboard.json 逐幕生成 16:9 場景插畫（一次生成一張，或按用戶節奏推進），若環境自動保存圖片則提供 bash heredoc + # @auto-run 短腳本歸檔至 stories/{story_id}/scenes/scene_0X.jpg。",
+      "gate_question": "請將本幕場景圖存入 stories/{story_id}/scenes/ 後回覆「繼續」（將生成下一幕，或全部存完後進入影片合成）。"
+    },
+    {
+      "step": 5,
+      "id": "verify_assets_and_render_video",
+      "name": "驗證所有素材並一鍵合成最終點讀動畫 MP4",
+      "action_type": "output_shell_command",
+      "requires_from_prev_turn": "全部場景圖（scene_01..scene_0N）皆已存入 stories/{story_id}/scenes/",
+      "goal": "提供一條 Mac 終端一鍵命令（bash heredoc 寫入腳本並以 python3 執行）：先驗證 scenes/ 圖片數量與 /{lang}/ 音軌齊全，依 lang 自動選用 PingFang TC/SC 字體，分離正中央標題（Alignment=5，含 \\fad+\\move 動態出場）與底部短句分屏字幕（逗號與句號皆獨立分段、超過 14 字自動 \\N 換行、含 \\fad+\\move 動態出場），插入逗號 0.40s 停頓並用 ffprobe 量測真實時長，以唯一時間軸渲染含 0.55s Smoothstep 交叉淡化、邊界夾擠亞像素運鏡、晨光微粒與底部漸層底條、\\1c 單詞聚光燈及純淨混音的最終影片 stories/{story_id}/{story_id}_{lang}_exact.mp4，自動清理中間暫存碎檔並打開預覽。",
+      "gate_question": "請執行命令合成並預覽最終影片，告訴我音畫同步、動態字幕與特效是否滿意（如需微調參數請直接提出）。"
+    }
+  ]
+}

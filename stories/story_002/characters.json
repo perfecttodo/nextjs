@@ -1,0 +1,32 @@
+{
+  "story_id": "story_002",
+  "lang": "cn",
+  "title": "小鸭子 学 游泳",
+  "art_style_anchor": "Warm children's picture book illustration style, soft watercolor and colored pencil texture, gentle morning sunlight, pastel natural colors, clean hand-drawn outlines, expressive cute character design, high quality, 2D storybook art",
+  "characters": [
+    {
+      "char_id": "char_01",
+      "name_cn": "黄色的小鸭子",
+      "name_en": "Little Yellow Duckling",
+      "role": "protagonist",
+      "description_cn": "毛茸茸的亮黄色小鸭子，头顶有几根翘起的小绒毛，圆溜溜的黑眼睛，橙色扁嘴巴和脚蹼，脖子上系着一条天蓝色小丝带，活泼好奇。",
+      "character_prompt_en": "a cute fluffy bright yellow baby duckling with a tiny tuft of feathers on its head, big round glossy black eyes, small orange beak and orange webbed feet, wearing a tiny sky-blue ribbon bow around its neck, cheerful and curious expression"
+    },
+    {
+      "char_id": "char_02",
+      "name_cn": "鸭妈妈",
+      "name_en": "Mother Duck",
+      "role": "supporting",
+      "description_cn": "温柔优雅的纯白色成年母鸭，羽毛蓬松洁白，戴着一顶带小雏菊装饰的淡黄色草帽，围着一条温暖的珊瑚粉波点小围巾，眼神慈爱。",
+      "character_prompt_en": "a gentle graceful white adult mother duck with soft fluffy white feathers, wearing a light straw sun hat decorated with a small white daisy and a warm coral-pink polka-dot neck scarf, kind and loving eyes"
+    },
+    {
+      "char_id": "char_03",
+      "name_cn": "河里的小鱼",
+      "name_en": "Little River Fish",
+      "role": "supporting",
+      "description_cn": "圆润可爱的小橙红金鱼，身上有淡淡的金色鳞片光点，大大的水灵眼睛，半透明飘逸的尾鳍，笑容灿烂友善。",
+      "character_prompt_en": "a cute chubby small orange-red river fish with subtle shimmering golden scales, big sparkling eyes, translucent flowing tail fin, friendly happy smile"
+    }
+  ]
+}
