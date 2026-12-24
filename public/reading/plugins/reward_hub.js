@@ -478,20 +478,7 @@ PluginManager.define('reward_hub', (() => {
     } else if (activeTab === 'quests') {
       bodyHtml = '<div id="reward-hub-quests-slot"></div>';
     } else {
-      if (wallet.logs.length === 0) {
-        bodyHtml = '<div style="text-align:center;padding:24px;color:#64748B;font-size:13px;">' + t('還沒有金幣收支紀錄，快去完成任務賺取金幣吧！', '还没有金币收支纪录，快去完成任务赚取金币吧！', 'No coin records yet. Complete quests to earn coins!') + '</div>';
-      } else {
-        bodyHtml = '<div style="display:flex;flex-direction:column;gap:6px;">' +
-          wallet.logs.slice(0, 25).map(item => {
-            const isPlus = item.delta > 0;
-            const dStr = new Date(item.ts).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-            return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;font-size:12px;">' +
-              '<div><div style="font-weight:700;color:#1E293B;">' + item.reason + '</div><div style="color:#94A3B8;font-size:11px;">' + dStr + '</div></div>' +
-              '<span style="display:inline-flex;align-items:center;gap:3px;font-weight:900;font-size:14px;color:' + (isPlus ? '#16A34A' : '#DC2626') + ';">' + (isPlus ? '+' : '') + item.delta + ' <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span></span>' +
-            '</div>';
-          }).join('') +
-        '</div>';
-      }
+      bodyHtml = '<div id="rh-coin-logs-slot"></div>';
     }
 
     overlay.innerHTML =
@@ -525,6 +512,65 @@ PluginManager.define('reward_hub', (() => {
           window.PhysicalGiftPlugin.openManagerModal();
         }
       };
+    }
+    if (activeTab === 'logs') {
+      const logsSlot = overlay.querySelector('#rh-coin-logs-slot');
+      if (logsSlot) {
+        const allLogs = Array.isArray(wallet.logs) ? wallet.logs : [];
+        if (allLogs.length === 0) {
+          logsSlot.innerHTML = '<div style="text-align:center;padding:28px 12px;color:#64748B;font-size:14px;font-weight:800;">🪙 ' + t('還沒有金幣紀錄，快去讀故事賺金幣吧！', '还没有金币纪录，快去读故事赚金币吧！', 'No coin records yet! Read stories to earn coins!') + '</div>';
+        } else {
+          let showLimit = 12;
+          const now = new Date();
+          const todayStr = `${now.getMonth() + 1}/${now.getDate()}`;
+
+          const renderSimpleList = () => {
+            const visible = allLogs.slice(0, showLimit);
+            const remain = Math.max(0, allLogs.length - visible.length);
+
+            const rowsHtml = visible.map(item => {
+              const delta = Number(item.delta) || 0;
+              const isPlus = delta >= 0;
+              const reason = String(item.reason || '');
+              let icon = isPlus ? '🎉' : '🛍️';
+              if (/簽到|签到|Check-in/i.test(reason)) icon = '📅';
+              else if (/任務|任务|Quest/i.test(reason)) icon = '🚀';
+              else if (/家長|家长|Parent/i.test(reason)) icon = isPlus ? '🏅' : '⚠️';
+              else if (/兌換|兑换|Redeemed/i.test(reason)) icon = '🎁';
+
+              const d = new Date(item.ts || Date.now());
+              const md = `${d.getMonth() + 1}/${d.getDate()}`;
+              const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+              const timeLabel = (md === todayStr ? t('今天 ', '今天 ', 'Today ') : (md + ' ')) + hm;
+
+              return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:' + (isPlus ? '#F0FDF4' : '#FEF2F2') + ';border:1.5px solid ' + (isPlus ? '#BBF7D0' : '#FECACA') + ';">' +
+                '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+                  '<span style="font-size:22px;flex-shrink:0;">' + icon + '</span>' +
+                  '<div style="min-width:0;">' +
+                    '<div style="font-size:13px;font-weight:900;color:#1E293B;line-height:1.35;word-break:break-word;">' + reason + '</div>' +
+                    '<div style="font-size:11px;color:#64748B;margin-top:2px;">' + timeLabel + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<span style="flex-shrink:0;display:inline-flex;align-items:center;gap:3px;font-size:16px;font-weight:900;color:' + (isPlus ? '#16A34A' : '#DC2626') + ';">' +
+                  (isPlus ? '+' + delta : delta) + ' <span class="rh-coin-spin" aria-hidden="true"><span class="rh-coin-face"></span></span>' +
+                '</span>' +
+              '</div>';
+            }).join('');
+
+            const moreBtn = remain > 0
+              ? '<button type="button" id="rh-btn-simple-more" style="width:100%;margin-top:8px;padding:9px;border-radius:12px;border:1.5px dashed #CBD5E1;background:#FFF;color:#475569;font-size:12px;font-weight:900;cursor:pointer;">⬇️ ' + t('看更早的紀錄（還有 ' + remain + ' 筆）', '看更早的纪录（还有 ' + remain + ' 笔）', 'Show More (' + remain + ' left)') + '</button>'
+              : '';
+
+            logsSlot.innerHTML = '<div style="display:flex;flex-direction:column;gap:8px;">' + rowsHtml + '</div>' + moreBtn;
+            const btn = logsSlot.querySelector('#rh-btn-simple-more');
+            if (btn) {
+              btn.onclick = () => { showLimit += 12; renderSimpleList(); };
+            }
+          };
+
+          renderSimpleList();
+        }
+      }
     }
     if (activeTab === 'parent_award') {
       const awardSlot = overlay.querySelector('#rh-parent-award-slot');
